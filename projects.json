@@ -7,7 +7,7 @@
       "kind": "android-app",
       "module": "app",
       "package_expected": "com.vanipy.tindak",
-      "package_note": "App and launcher name are tindak; the applicationId stays com.vanipy.tindak because changing it would orphan installed data/widgets.",
+      "package_note": "App family renamed to tindak 2026-11-18 with his approval; applicationId com.vanipy.tindak unchanged, so installed apps update in place.",
       "label_expected": "tindak",
       "permissions_baseline": [
         "android.permission.FOREGROUND_SERVICE",
