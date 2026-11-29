@@ -171,7 +171,7 @@ class Checksums(unittest.TestCase):
 
 
 class DefaultBranchTests(unittest.TestCase):
-    RULE = {"expected": "main", "exceptions": {"python-docs-id": "upstream convention"}}
+    RULE = {"expected": "main"}
 
     def rows(self, repos):
         r = patuh.Report()
@@ -189,14 +189,9 @@ class DefaultBranchTests(unittest.TestCase):
         self.assertEqual(sorted(fails), ["kota", "old"])
         self.assertFalse(any(row[1] == patuh.PASS for row in rows))
 
-    def test_named_exception_is_info_not_fail(self):
-        rows = self.rows([{"name": "python-docs-id", "default_branch": "3.14"}, {"name": "ok", "default_branch": "main"}])
-        self.assertFalse(any(row[1] == patuh.FAIL for row in rows))
-        self.assertTrue(any(row[0] == "python-docs-id" and row[1] == patuh.INFO for row in rows))
-
-    def test_exception_does_not_cover_other_repos(self):
-        rows = self.rows([{"name": "python-docs-id-2", "default_branch": "3.14"}])
-        self.assertTrue(any(row[1] == patuh.FAIL for row in rows))
+    def test_fork_with_other_branch_fails(self):
+        rows = self.rows([{"name": "some-fork", "default_branch": "3.14"}, {"name": "ok", "default_branch": "main"}])
+        self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["some-fork"])
 
 
 class RegistryCoverageTests(unittest.TestCase):
