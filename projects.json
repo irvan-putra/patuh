@@ -522,6 +522,17 @@
       "archived": false
     },
     {
+      "app": "satpam",
+      "repo": "satpam",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Registered but not qualified. Private repository: only its name and this status are listed. No package, permission, license or icon baseline is claimed. Absent from the public listing patuh checks.",
+      "fork": true,
+      "archived": false,
+      "visibility": "private"
+    },
+    {
       "app": "pustaka",
       "repo": "pustaka",
       "kind": "inventory",
