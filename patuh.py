@@ -599,8 +599,8 @@ def asset_digest(asset):
 
     The trusted checksum source per Irvan (WhatsApp 2026-11-23 13:54, "yes,
     let's trust Github here"): the family no longer publishes its own
-    .apk.sha256 sidecars or SHA256SUMS files. Sidecars on already-published
-    releases are kept but ignored - history is not rewritten."""
+    .apk.sha256 sidecars or SHA256SUMS files. The latest release of an app
+    must not carry one (release-sidecar); older releases are kept and ignored."""
     digest = asset.get("digest") or ""
     algo, _, hexd = digest.partition(":")
     if algo == "sha256" and re.fullmatch(r"[0-9a-fA-F]{64}", hexd or ""):
@@ -624,6 +624,11 @@ def pick_latest_release(releases, tag_prefix=None):
 def latest_release(owner, repo, tag_prefix=None):
     rels = api_get("%s/repos/%s/%s/releases?per_page=100" % (GH_API, owner, repo))
     return pick_latest_release(rels, tag_prefix)
+
+
+def release_sidecars(asset_names):
+    """Names of checksum sidecar assets (.sha256 files or SHA256SUMS) among a release's assets."""
+    return sorted(n for n in asset_names if n.lower().endswith(".sha256") or n.lower() in ("sha256sums", "sha256sums.txt"))
 
 
 def check_release(rep, proj, conv, gallery_card, verify_downloads, workdir):
@@ -656,6 +661,12 @@ def check_release(rep, proj, conv, gallery_card, verify_downloads, workdir):
         rep.add(app, FAIL, "release-apk-name", "assets %s; want %s" % (sorted(assets), want_apk))
     else:
         rep.add(app, FAIL, "release-apk-name", "release has no assets; want " + want_apk)
+    sidecars = release_sidecars(assets)
+    if sidecars:
+        rep.add(app, FAIL, "release-sidecar",
+                "release carries checksum file(s) %s; publish the signed APK only, GitHub's digest is the checksum" % ", ".join(sidecars))
+    else:
+        rep.add(app, PASS, "release-sidecar", "no checksum sidecar asset")
     sha_declared = asset_digest(assets.get(want_apk) or {})
     if sha_declared:
         rep.add(app, PASS, "release-digest",
@@ -882,14 +893,11 @@ def check_default_branch(rep, repositories, rule):
                 "all %d owner repositories use %s" % (len(repositories), expected))
 
 
-def discovery_new_repos(projects, removed, repositories):
-    """Owner repositories the registry does not know: neither registered nor
-    recorded as removed. Discovery reports and proposes; enrollment stays a
-    human decision (Irvan, WhatsApp 2026-11-23 13:13)."""
+def discovery_new_repos(projects, repositories):
+    """Owner repositories the registry does not know. Discovery reports and
+    proposes; enrollment stays a human decision (Irvan, WhatsApp 2026-11-23 13:13)."""
     registered = {p["repo"] for p in projects}
-    gone = {r["repo"] for r in removed}
-    return sorted(r["name"] for r in repositories
-                  if r["name"] not in registered and r["name"] not in gone)
+    return sorted(r["name"] for r in repositories if r["name"] not in registered)
 
 
 def weekly_audit_overdue(scheduled_runs, now, max_age_days=7):

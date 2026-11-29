@@ -233,9 +233,8 @@ New package/permission baselines have not been silently approved or invented.
 
 Every online run compares the whole registry with the live, paginated owner repository
 list. A new unregistered repository fails `registry-missing`, even with `--only`.
-An unavailable listing or offline run is SKIP. Removed/renamed entries are REVIEW.
-Removed tumbuh-app is recorded separately with its canonical destination, not as a current
-repository. Its direct URL is unavailable; consolidated Tumbuh source/releases remain. Current supported checks still cover native Android and website hygiene;
+An unavailable listing or offline run is SKIP. Registered entries missing from the listing are REVIEW.
+Current supported checks still cover native Android and website hygiene;
 Flutter, other types and unqualified projects need further checker work.
 
 Report status is NOT CLEAN for failures, INCOMPLETE for skips/reviews, WARNINGS for
