@@ -170,6 +170,35 @@ class Checksums(unittest.TestCase):
         self.assertIsNone(patuh.asset_digest(self.asset("sha256:nothex")))
 
 
+class DefaultBranchTests(unittest.TestCase):
+    RULE = {"expected": "main", "exceptions": {"python-docs-id": "upstream convention"}}
+
+    def rows(self, repos):
+        r = patuh.Report()
+        patuh.check_default_branch(r, repos, self.RULE)
+        return r.rows
+
+    def test_all_main_passes(self):
+        rows = self.rows([{"name": "a", "default_branch": "main"}, {"name": "b", "default_branch": "main"}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_gh_pages_and_master_fail(self):
+        rows = self.rows([{"name": "kota", "default_branch": "gh-pages"}, {"name": "old", "default_branch": "master"},
+                          {"name": "ok", "default_branch": "main"}])
+        fails = [row[0] for row in rows if row[1] == patuh.FAIL]
+        self.assertEqual(sorted(fails), ["kota", "old"])
+        self.assertFalse(any(row[1] == patuh.PASS for row in rows))
+
+    def test_named_exception_is_info_not_fail(self):
+        rows = self.rows([{"name": "python-docs-id", "default_branch": "3.14"}, {"name": "ok", "default_branch": "main"}])
+        self.assertFalse(any(row[1] == patuh.FAIL for row in rows))
+        self.assertTrue(any(row[0] == "python-docs-id" and row[1] == patuh.INFO for row in rows))
+
+    def test_exception_does_not_cover_other_repos(self):
+        rows = self.rows([{"name": "python-docs-id-2", "default_branch": "3.14"}])
+        self.assertTrue(any(row[1] == patuh.FAIL for row in rows))
+
+
 class RegistryCoverageTests(unittest.TestCase):
     def test_new_inventory_entries_do_not_seed_baselines(self):
         registry_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")
