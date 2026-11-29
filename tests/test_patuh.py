@@ -170,6 +170,14 @@ class Checksums(unittest.TestCase):
         self.assertIsNone(patuh.asset_digest(self.asset("sha256:nothex")))
 
 
+class SidecarTests(unittest.TestCase):
+    def test_sidecars_found(self):
+        self.assertEqual(patuh.release_sidecars(["a-v1.apk", "a-v1.apk.sha256", "SHA256SUMS"]), ["SHA256SUMS", "a-v1.apk.sha256"])
+
+    def test_apk_only_is_clean(self):
+        self.assertEqual(patuh.release_sidecars(["a-v1.apk"]), [])
+
+
 class DefaultBranchTests(unittest.TestCase):
     RULE = {"expected": "main"}
 
@@ -183,10 +191,10 @@ class DefaultBranchTests(unittest.TestCase):
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
 
     def test_gh_pages_and_master_fail(self):
-        rows = self.rows([{"name": "kota", "default_branch": "gh-pages"}, {"name": "old", "default_branch": "master"},
+        rows = self.rows([{"name": "old-pages", "default_branch": "gh-pages"}, {"name": "old", "default_branch": "master"},
                           {"name": "ok", "default_branch": "main"}])
         fails = [row[0] for row in rows if row[1] == patuh.FAIL]
-        self.assertEqual(sorted(fails), ["kota", "old"])
+        self.assertEqual(sorted(fails), ["old-pages", "old"])
         self.assertFalse(any(row[1] == patuh.PASS for row in rows))
 
     def test_fork_with_other_branch_fails(self):
@@ -773,17 +781,16 @@ class DiscoveryTests(unittest.TestCase):
     """Discovery diffs the live account against the registry and proposes a
     tier per new repo. It never enrolls on its own."""
 
-    def test_new_repos_exclude_registered_and_removed(self):
+    def test_new_repos_exclude_registered(self):
         projects = [{"repo": "tumbuh"}, {"repo": "unggun"}]
-        removed = [{"repo": "tumbuh-app"}]
-        repos = [{"name": "tumbuh"}, {"name": "unggun"}, {"name": "tumbuh-app"},
+        repos = [{"name": "tumbuh"}, {"name": "unggun"},
                  {"name": "brand-new"}, {"name": "another-new"}]
-        self.assertEqual(patuh.discovery_new_repos(projects, removed, repos),
+        self.assertEqual(patuh.discovery_new_repos(projects, repos),
                          ["another-new", "brand-new"])
 
     def test_nothing_new(self):
         projects = [{"repo": "tumbuh"}]
-        self.assertEqual(patuh.discovery_new_repos(projects, [], [{"name": "tumbuh"}]), [])
+        self.assertEqual(patuh.discovery_new_repos(projects, [{"name": "tumbuh"}]), [])
 
     def test_propose_android_app(self):
         tier, _ = patuh.propose_coverage({"name": "x"},
