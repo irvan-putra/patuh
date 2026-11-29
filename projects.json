@@ -753,7 +753,7 @@
         "android.permission.INTERNET"
       ],
       "icon_mode": "family",
-      "baseline_source": "Baseline updated 2026-11-29 on the owner's request of the same day: self-update is cancelled and the in-app updater (UpdateCheck, UpdateInstall, InstallStatusReceiver) is removed, so the REQUEST_INSTALL_PACKAGES permission goes with it; updates are manual downloads from Releases. INTERNET stays for feed sync. An earlier 2026-11-29 baseline had dropped the removed bot runtime's permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)."
+      "baseline_source": "Re-seeded 2026-11-29 on the owner's request of the same day: self-update is cancelled and the in-app updater (UpdateCheck, UpdateInstall, InstallStatusReceiver) is removed, so the REQUEST_INSTALL_PACKAGES permission goes with it; updates are manual downloads from Releases. INTERNET stays for feed sync. An earlier 2026-11-29 baseline had dropped the removed bot runtime's permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)."
     },
     {
       "app": "tuju",
