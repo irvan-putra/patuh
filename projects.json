@@ -368,16 +368,6 @@
       "permissions_note": "Rebaselined 2026-11-20 to the actual shipped implementation (kokok e7143def, released as v0.2.1): ACCESS_NETWORK_STATE (normal, install-time) supports the existing network-constrained JobScheduler feed sync required on Android 14; MODIFY_AUDIO_SETTINGS (normal) backs the explicit alarm-volume UI action adjustStreamVolume(STREAM_ALARM, ADJUST_SAME, FLAG_SHOW_UI) - no programmatic volume set; ACTIVITY_RECOGNITION (runtime) powers the optional sleep updates requested 2026-11-20 - off by default, requested only when the user enables it, denial keeps it off, on-device only, no mic/camera/location. No new permission grant is implied; this records what already shipped."
     },
     {
-      "app": "kota",
-      "repo": "kota",
-      "kind": "inventory",
-      "source_type": "repository",
-      "coverage": "inventory-only",
-      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
-      "fork": false,
-      "archived": false
-    },
-    {
       "app": "kunjung",
       "repo": "kunjung",
       "kind": "web-site",
@@ -928,6 +918,12 @@
       "repo": "vault-cli",
       "canonical_repo": null,
       "reason": "Absent from owner inventory; repository API returns 404 (deleted from the account, owner-confirmed registry prune 2026-11-28).",
+      "coverage": "not-current"
+    },
+    {
+      "repo": "kota",
+      "canonical_repo": "fantasi",
+      "reason": "Deleted by the owner on 2026-11-29 (WhatsApp). It was a one-page redirect to https://vanipy.com/fantasi/; vanipy.com/kota/ now returns 404.",
       "coverage": "not-current"
     }
   ]
