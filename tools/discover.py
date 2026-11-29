@@ -2,7 +2,7 @@
 """Repository discovery for patuh.
 
 Lists the owner's repositories, diffs them against the registry
-(projects.json minus removed_repositories) and keeps ONE GitHub issue on
+(projects.json) and keeps ONE GitHub issue on
 this repository up to date with whatever patuh has not enrolled yet, each
 with a best-guess coverage tier. It reports and proposes - patuh never
 enrolls a repository, writes a baseline or adds a gate workflow on its own;
@@ -114,9 +114,7 @@ def main():
             break
         page += 1
 
-    new_names = patuh.discovery_new_repos(registry["projects"],
-                                          registry.get("removed_repositories", []),
-                                          repositories)
+    new_names = patuh.discovery_new_repos(registry["projects"], repositories)
     rows = []
     by_name = {r["name"]: r for r in repositories}
     for name in new_names:

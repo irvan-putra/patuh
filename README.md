@@ -19,7 +19,8 @@ For each Android app:
 - **Permissions.** Must equal the approved list. Any extra or missing one fails.
 - **App name.** Must be the approved lowercase name.
 - **Checksum.** Uses GitHub's own file digest. We no longer publish
-  `.sha256` files. With `--apk`, patuh downloads the APK and compares it.
+  `.sha256` or `SHA256SUMS` files, and a latest release that carries one fails
+  the `release-sidecar` check. With `--apk`, patuh downloads the APK and compares it.
 
 For every repo:
 
@@ -30,7 +31,7 @@ For every repo:
 - **Gallery.** Every app has a card in kaji's gallery, and the card version
   matches the latest release.
 - **Registry.** Every repo on GitHub must be in `projects.json`. A new repo
-  that is missing fails. A repo that was removed must be listed as removed.
+  that is missing fails.
 
 ## What it does not check
 
@@ -66,8 +67,7 @@ run means something drifted between releases.
 
 - `conventions.json`: the shared rules, each with its source.
 - `projects.json`: the list of repos, with app ID, name, permissions and
-  notes about exceptions. Repos that were deleted are under
-  `removed_repositories`.
+  notes about exceptions.
 - A repo can add its own `patuh.json` (example in `examples/patuh.json`).
 
 A baseline changes only by a deliberate commit, never by running patuh.
