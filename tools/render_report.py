@@ -167,7 +167,7 @@ td.cell span { display: inline-block; width: 18px; height: 18px; line-height: 18
 td.na { background: #f5f5f5; }
 td.cell { position: relative; }
 td.cell.hit::after { content: ""; position: absolute; inset: 0; border: 2px solid #f9a825; pointer-events: none; }
-td.cell.cur::after { border-width: 3px; border-color: #ad1457; }
+td.cell.cur::after { border-width: 4px; border-color: #ad1457; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ad1457; z-index: 1; }
 [data-sev] { cursor: pointer; }
 [data-sev]:hover { text-decoration: underline; }
 .legend li.on, .chips span.on, .counts span.on { outline: 2px solid #1a1a1a; outline-offset: 1px; border-radius: 4px; font-weight: 700; }
@@ -315,12 +315,25 @@ audit and on every push to this repo.</p>
       el.classList.toggle("on", on && el.getAttribute("data-sev") === hsev);
     });
   }
+  function reveal(td) {
+    // Scroll the table box so the cell sits in the free area, clear of the
+    // sticky header row and the sticky project column. Instant, not smooth:
+    // a smooth scroll is cut short by the next tap and leaves the cell hidden.
+    var w = document.querySelector(".wrap");
+    var wr = w.getBoundingClientRect(), tr = td.getBoundingClientRect();
+    var head = document.querySelector("thead th").getBoundingClientRect().height;
+    var left = document.querySelector("th.proj").getBoundingClientRect().width;
+    var freeW = wr.width - left, freeH = wr.height - head;
+    var dx = (tr.left - wr.left - left) - (freeW - tr.width) / 2;
+    var dy = (tr.top - wr.top - head) - (freeH - tr.height) / 2;
+    w.scrollLeft += dx; w.scrollTop += dy;
+  }
   function step(dir) {
     if (!hits.length) { label(); return; }
     hi = (hi + dir + hits.length) % hits.length;
     hits.forEach(function (td, i) { td.classList.toggle("cur", i === hi); });
     var td = hits[hi];
-    td.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+    reveal(td);
     showCell(td);
     label();
   }
