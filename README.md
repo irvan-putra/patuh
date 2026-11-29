@@ -53,6 +53,19 @@ Per Android app in `projects.json`:
   published checksum, and pixel-checks the launcher icon that actually
   ships.
 
+## Gallery and map sync (the one place patuh writes)
+
+patuh checks and reports; it never modifies an app repo. Since 2026-11-29
+(Irvan's request) it also has one manual workflow, `sync-gallery.yml`, that
+writes only two derived listings, never an app: the card in kaji's
+`gallery/apps.json` (version, APK link, release link, sha256 from GitHub's
+asset digest, icon) and the inline icon in the semestanya map site. It
+rebuilds both pages, then commits and pushes using the secret
+`GALLERY_SYNC_TOKEN` (fine-grained, kaji + semestanya, Contents write only).
+Default is a dry run. Card text (`tag`, `about`) is never touched and stays
+a human review item. `tools/sync_gallery.py` is the script; the
+gallery-version and gallery-sha256 checks above then verify the result.
+
 ## Coverage: source configuration vs built APK
 
 Being explicit about where each fact is checked:
