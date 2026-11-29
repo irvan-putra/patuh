@@ -24,9 +24,7 @@ For each Android app:
 For every repo:
 
 - **Basics.** Public, has a README, and the latest commit has the right author.
-- **Default branch.** Must be `main`. The only exception is `python-docs-id`,
-  which follows the upstream project's branch. It is listed in
-  `conventions.json` with the reason.
+- **Default branch.** Must be `main`, forks included. No exceptions.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version

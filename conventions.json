@@ -3,10 +3,7 @@
   "owner": "irvan-putra",
   "default_branch": {
     "expected": "main",
-    "exceptions": {
-      "python-docs-id": "fork of the CPython docs translation; its default branch (3.14) follows the upstream convention and must keep tracking it"
-    },
-    "decided": "2026-11-29, Irvan (WhatsApp): all repos use main, python-docs-id excluded"
+    "decided": "2026-11-30, Irvan (WhatsApp): all repos use main, forks included, no exceptions"
   },
   "commit_author": {
     "email": "irvan.putra@gmail.com",
