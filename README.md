@@ -1,11 +1,7 @@
 # patuh
 
-Patuh checks that all of Irvan's apps and repos follow the same rules.
+Patuh checks that all apps and repos in this account follow the same rules.
 It only reads and reports. It never changes a project.
-
-Why it exists: Tumbuh 0.1.0 shipped with a different icon badge than the
-other apps. Nobody noticed until a real phone showed it. Patuh now catches
-this kind of mistake before release.
 
 **Live report:** https://vanipy.com/patuh/ (every check for every project in one table)
 
@@ -42,10 +38,10 @@ For every repo:
 
 - Whether the art looks good, the app works, or the wording is right. A human
   looks at those. Such items show as REVIEW.
-- Secrets. Use [gitsafescan](https://github.com/irvan-putra/gitsafescan).
+- Secrets. Use a separate secret scanner.
 - Inside the built APK, it does not read the app ID, permissions or name. It
   reads those from source. It does check the APK file, checksum and icon.
-- Licenses. This check was removed on request.
+- Licenses.
 
 Reading the result: CLEAN means every check ran and passed. Skipped or REVIEW
 items are always listed, so a green run is not proof that everything is fine.
@@ -55,7 +51,7 @@ items are always listed, so a green run is not proof that everything is fine.
 ```bash
 python3 patuh.py                 # all checks, online
 python3 patuh.py --apk           # also download and check the APKs
-python3 patuh.py --only tumbuh   # one project
+python3 patuh.py --only myapp   # one project
 python3 patuh.py --offline       # source checks only
 python3 patuh.py --json report.json
 ```
@@ -122,8 +118,8 @@ for release workflows only.
 
 `projects.json` lists every owner repo. Most are `inventory-only`: patuh knows
 they exist but runs no real checks. They show REVIEW, never PASS. Qualified
-apps and websites get the full checks above. Adding a new app to the full
-checks is Irvan's decision.
+apps and websites get the full checks above. Moving an app to the full
+checks is the owner's decision.
 
 ---
 
