@@ -194,7 +194,7 @@ class DefaultBranchTests(unittest.TestCase):
         rows = self.rows([{"name": "old-pages", "default_branch": "gh-pages"}, {"name": "old", "default_branch": "master"},
                           {"name": "ok", "default_branch": "main"}])
         fails = [row[0] for row in rows if row[1] == patuh.FAIL]
-        self.assertEqual(sorted(fails), ["old-pages", "old"])
+        self.assertEqual(sorted(fails), ["old", "old-pages"])
         self.assertFalse(any(row[1] == patuh.PASS for row in rows))
 
     def test_fork_with_other_branch_fails(self):
