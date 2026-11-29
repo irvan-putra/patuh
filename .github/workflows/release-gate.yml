@@ -61,7 +61,7 @@ jobs:
         # Pin the exact reviewed checker commit - a version tag is movable,
         # so a tag here would let the executed patuh.py change under an
         # otherwise immutable caller pin. Advance only by reviewed commits.
-        with: { repository: irvan-putra/patuh, ref: a4507e8fec647bb74b8737af130b0fed055ac566, path: patuh }
+        with: { repository: irvan-putra/patuh, ref: 32b905992df44b7aa84273f808b92cb5b377c8e9, path: patuh }
       - name: check out the caller's exact candidate tree
         uses: actions/checkout@v4
         with: { path: caller-clone }
