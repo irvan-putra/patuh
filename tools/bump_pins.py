@@ -10,8 +10,7 @@ holds a signing key). This script is the one controlled way to move all pins at 
 
 Needs `gh` and `git` with GH_TOKEN set (repo write on the owner's repos).
 Target = patuh's main HEAD. Refused unless the checker code HEAD would run (the commit named in
-release-gate.yml's own `ref:`) has the same patuh.py, conventions.json, projects.json and fonts
-as HEAD; otherwise bump that inner ref in a patuh commit first. Repos that already use the
+release-gate.yml's own `ref:`) has the same patuh.py and conventions.json as HEAD (the registry is read live at run time); otherwise bump that inner ref in a patuh commit first. Repos that already use the
 target are left alone. Does not touch release assets, tags or app code.
 """
 import json
@@ -41,7 +40,7 @@ def main():
     gate = run("gh", "api", "repos/%s/contents/.github/workflows/release-gate.yml?ref=%s" % (PATUH, head),
                "-H", "Accept: application/vnd.github.raw")
     inner = re.search(r"repository: irvan-putra/patuh, ref: ([0-9a-f]{40})", gate).group(1)
-    for f in ("patuh.py", "conventions.json", "projects.json"):
+    for f in ("patuh.py", "conventions.json"):
         a = run("gh", "api", "repos/%s/contents/%s?ref=%s" % (PATUH, f, inner), "-H", "Accept: application/vnd.github.raw")
         b = run("gh", "api", "repos/%s/contents/%s?ref=%s" % (PATUH, f, head), "-H", "Accept: application/vnd.github.raw")
         if a != b:
