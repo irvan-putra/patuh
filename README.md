@@ -41,6 +41,10 @@ Per Android app in `projects.json`:
   license check: it was removed on 2026-11-24 at the owner's request (it had
   flagged saku's Apache-2.0 change). The old code and baselines stay in git
   history.
+- **Default branch.** Every owner repository's default branch is `main`
+  (Irvan, 2026-11-29). Exception, named in `conventions.json` with its
+  reason: `python-docs-id`, a fork of the CPython docs translation that keeps
+  upstream's `3.14`. Read-only; it only reports.
 - **Naming.** New names contain no L/R and don't start with I. Existing
   names are grandfathered: violations are warnings.
 - **Gallery agreement.** Every app has a card in kaji's `gallery/apps.json`;
