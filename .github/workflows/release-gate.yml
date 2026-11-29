@@ -30,6 +30,9 @@ name: patuh release gate
 # release. The post-publish verify below can only detect a defect that
 # already shipped.
 #
+# Registry: projects.json is fetched live from patuh main (data only, fail closed);
+# patuh.py and conventions.json stay pinned to the reviewed ref below.
+#
 # published=true (post-publish verify): the new release must be live first;
 # runs the full online suite for this app including APK download, sha256
 # against the published checksum, the packaged icon's pixels, and the
@@ -62,6 +65,28 @@ jobs:
         # so a tag here would let the executed patuh.py change under an
         # otherwise immutable caller pin. Advance only by reviewed commits.
         with: { repository: irvan-putra/patuh, ref: a955add8526fc9c353c83f137cd3b1a165d6f888, path: patuh }
+      - name: fetch the current registry (data only, fail closed)
+        # The registry (projects.json) is read from patuh main at run time so a newly
+        # registered repo is never judged against a stale list. Only data crosses:
+        # it is parsed with json and never executed; the checker code and
+        # conventions.json stay at the pinned reviewed commit above. No token is sent.
+        # Any fetch, parse or shape problem fails the gate (no silent pass).
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            https://raw.githubusercontent.com/irvan-putra/patuh/main/projects.json -o registry-live.json
+          python3 - "${{ inputs.app }}" <<'PY'
+          import json, re, sys
+          app = sys.argv[1]
+          d = json.load(open("registry-live.json"))
+          ps = d["projects"]
+          assert isinstance(ps, list) and ps, "registry has no projects"
+          ok = re.compile(r"^[A-Za-z0-9._-]+$")
+          for p in ps:
+              assert isinstance(p, dict) and ok.match(str(p.get("app", ""))) and ok.match(str(p.get("repo", ""))), "bad registry entry: %r" % (p,)
+          assert any(p["app"] == app or p["repo"] == app for p in ps), "app %s is not in the live registry" % app
+          print("live registry ok: %d projects" % len(ps))
+          PY
       - name: check out the caller's exact candidate tree
         uses: actions/checkout@v4
         with: { path: caller-clone }
@@ -71,7 +96,7 @@ jobs:
       - run: pip install pillow==12.3.0
       - name: pre-publish source gate
         if: ${{ !inputs.published }}
-        run: python3 patuh/patuh.py --only "${{ inputs.app }}" --offline --workdir clones
+        run: python3 patuh/patuh.py --only "${{ inputs.app }}" --offline --workdir clones --registry registry-live.json
       - name: fetch the candidate APK bytes
         if: ${{ !inputs.published && inputs.candidate_apk_artifact != '' }}
         uses: actions/download-artifact@v4
@@ -84,9 +109,9 @@ jobs:
           test -n "$APK" || { echo "no .apk in artifact ${{ inputs.candidate_apk_artifact }}"; exit 1; }
           VER_ARG=()
           if [ -n "${{ inputs.candidate_version }}" ]; then VER_ARG=(--apk-version "${{ inputs.candidate_version }}"); fi
-          python3 patuh/patuh.py --only "${{ inputs.app }}" --offline --workdir clones --apk-file "$APK" "${VER_ARG[@]}"
+          python3 patuh/patuh.py --only "${{ inputs.app }}" --offline --workdir clones --registry registry-live.json --apk-file "$APK" "${VER_ARG[@]}"
       - name: post-publish verification
         if: inputs.published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 patuh/patuh.py --only "${{ inputs.app }}" --apk --workdir clones
+        run: python3 patuh/patuh.py --only "${{ inputs.app }}" --apk --workdir clones --registry registry-live.json
