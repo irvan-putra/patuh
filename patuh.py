@@ -869,21 +869,17 @@ def check_registry_coverage(rep, projects, repositories):
 
 def check_default_branch(rep, repositories, rule):
     """Every owner repository's default branch is the expected one (main).
-    Read-only: reports only. Listed exceptions are named, with the reason."""
+    Read-only: reports only. No exceptions: forks follow the same rule."""
     expected = rule.get("expected", "main")
-    exceptions = rule.get("exceptions", {})
     bad = 0
     for r in sorted(repositories, key=lambda x: x["name"]):
         name, branch = r["name"], r.get("default_branch")
-        if name in exceptions:
-            rep.add(name, INFO, "default-branch",
-                    "default branch %s is an approved exception: %s" % (branch, exceptions[name]))
-        elif branch != expected:
+        if branch != expected:
             bad += 1
             rep.add(name, FAIL, "default-branch", "default branch is %s; the family uses %s" % (branch, expected))
     if not bad:
         rep.add("(registry)", PASS, "default-branch",
-                "all %d owner repositories use %s (exceptions: %s)" % (len(repositories), expected, ", ".join(sorted(exceptions)) or "none"))
+                "all %d owner repositories use %s" % (len(repositories), expected))
 
 
 def discovery_new_repos(projects, removed, repositories):
