@@ -750,15 +750,11 @@
    "package_note": "Full identity rename intodo -> tindak, decision 2026-11-20: alias/redirect setups were rejected and losing unused config/browser state was accepted. Same GitHub repo ID 1454664250, history preserved; migration commit 3fbfc42 moves package, updater, webxdc miniapp (0.4.10) and release artifact prefix (tindak-v*) together. applicationId com.vanipy.tindak means Android treats it as a NEW separate install, not an in-place update of com.vanipy.intodo; same signing key, no pairing-key export (fresh local setup key after install). Old com.vanipy.intodo releases stay published as historical artifacts and do not update to the new package.",
    "label_expected": "tindak",
    "permissions_baseline": [
-    "android.permission.FOREGROUND_SERVICE",
-    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.INTERNET",
-    "android.permission.POST_NOTIFICATIONS",
-    "android.permission.RECEIVE_BOOT_COMPLETED",
-    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     "android.permission.REQUEST_INSTALL_PACKAGES"
    ],
-   "icon_mode": "family"
+   "icon_mode": "family",
+   "baseline_source": "Baseline updated 2026-11-29 on the owner's request of the same day: the review-canvas prototype, history view and embedded DeltaChat bot were removed from the app (menu slimmed for friends running it with their own Instinct). The dropped permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) belonged to the removed bot runtime."
   },
   {
    "app": "tuju",
