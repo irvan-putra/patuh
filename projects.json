@@ -832,9 +832,19 @@
    "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
    "fork": false,
    "archived": false
+  },
+  {
+   "app": "peta",
+   "repo": "peta",
+   "kind": "inventory",
+   "source_type": "repository",
+   "coverage": "inventory-only",
+   "coverage_note": "Registered by Instinct on 2026-11-29 when the repo was created (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Best guess: web-site - HTML pages present (GitHub Pages map at vanipy.com/peta); web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
+   "fork": false,
+   "archived": false
   }
  ],
- "inventory_as_of": "2026-11-28",
+ "inventory_as_of": "2026-11-29",
  "inventory_source": "GitHub owner repository list, including forks and archives",
  "removed_repositories": [
   {
