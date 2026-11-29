@@ -193,7 +193,7 @@
     },
     {
       "app": "irvan",
-      "repo": "irvan",
+      "repo": "semestanya",
       "kind": "inventory",
       "source_type": "android-app",
       "coverage": "inventory-only",
