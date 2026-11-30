@@ -26,6 +26,10 @@ For every repo:
 
 - **Basics.** Public, has a README, and the latest commit has the right author.
 - **Default branch.** Must be `main`, forks included. No exceptions.
+- **Fork names.** A fork's repo name must differ from its upstream's repo name. If the
+  upstream name cannot be read, the check fails; it never skips. A private fork,
+  which the public listing does not show, is checked against the `upstream_repo`
+  name pinned in its registry entry.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version
