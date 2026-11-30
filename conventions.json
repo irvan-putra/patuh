@@ -13,6 +13,10 @@
     ],
     "source": "instinct-working-style preference; the email is the load-bearing half, both name forms appear in approved history. github-actions[bot] deploy commits are allowed."
   },
+  "fork_names": {
+    "owner": "irvan-putra",
+    "source": "Decided 2026-11-30 13:13, Irvan (WhatsApp): all forks must have a repo name different from the upstream's. Fail closed: an unreadable upstream is a failure, not a skip."
+  },
   "naming": {
     "forbid_chars": [
       "l",
