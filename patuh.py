@@ -897,9 +897,9 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
     """Every fork's repo name differs from its upstream's repo name
     (Irvan, WhatsApp 2026-11-30 13:13). Fail closed: a fork whose upstream
     name cannot be read is a FAIL, never a skip or a pass. The public
-    listing does not carry the parent, so each fork is read one by one; a
-    registered private fork, absent from that listing, is checked against
-    the upstream_repo name pinned in its registry entry."""
+    listing does not carry the parent, so each fork is read one by one. A
+    registered private fork, absent from that listing, is read live with the
+    audit token; no upstream name is stored in this repository."""
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
     seen, bad, checked = set(), 0, 0
@@ -923,11 +923,13 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
         if not proj.get("fork") or name in seen:
             continue
         checked += 1
-        upstream = proj.get("upstream_repo")
-        if not upstream:
+        try:
+            upstream = get("%s/repos/%s/%s" % (GH_API, owner, name))["parent"]["name"]
+        except Exception as e:
             bad += 1
-            rep.add(name, FAIL, "fork-name", "registered fork is not in the public listing and the registry pins no upstream_repo, so its name is not verified")
-        elif upstream.lower() == name.lower():
+            rep.add(name, FAIL, "fork-name", "registered private fork: upstream name not verified (the audit token must be able to read it), so the fork name is not proven different: %s" % e)
+            continue
+        if upstream.lower() == name.lower():
             bad += 1
             rep.add(name, FAIL, "fork-name", "fork name %s is the same as its upstream's repo name; rename the fork" % name)
     if not bad:
