@@ -22,8 +22,8 @@
       "archived": false
     },
     {
-      "app": "animate",
-      "repo": "animate",
+      "app": "bayang",
+      "repo": "bayang",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
@@ -132,8 +132,8 @@
       "icon_mode": "family"
     },
     {
-      "app": "encore",
-      "repo": "encore",
+      "app": "senyap",
+      "repo": "senyap",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
