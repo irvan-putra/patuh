@@ -492,8 +492,8 @@
       "archived": false
     },
     {
-      "app": "pelokalan",
-      "repo": "pelokalan",
+      "app": "tembung",
+      "repo": "tembung",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
