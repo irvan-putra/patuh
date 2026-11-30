@@ -832,8 +832,28 @@
       "coverage_note": "Renamed to bendang on 2026-11-30; registered by Instinct on 2026-11-29 when the repo was created (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Best guess: web-site - HTML pages present (GitHub Pages map at vanipy.com/bendang); web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
       "archived": false
+    },
+    {
+      "app": "saksi",
+      "repo": "saksi",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
+      "fork": false,
+      "archived": false
+    },
+    {
+      "app": "sumo",
+      "repo": "sumo",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
+      "fork": false,
+      "archived": false
     }
   ],
-  "inventory_as_of": "2026-11-29",
+  "inventory_as_of": "2026-11-30",
   "inventory_source": "GitHub owner repository list, including forks and archives"
 }
