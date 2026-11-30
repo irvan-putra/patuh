@@ -235,14 +235,21 @@ class ForkNameTests(unittest.TestCase):
         patuh.check_fork_names(r, [], [{"name": "a", "fork": True}], self.RULE, get=lambda u: {})
         self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
 
-    def test_private_fork_uses_pinned_upstream(self):
-        ok = self.run_check([], {}, [{"repo": "p", "fork": True, "upstream_repo": "q"}])
+    def test_private_fork_is_read_live(self):
+        ok = self.run_check([], {"p": "q"}, [{"repo": "p", "fork": True}])
         self.assertEqual([row[1] for row in ok], [patuh.PASS])
-        same = self.run_check([], {}, [{"repo": "p", "fork": True, "upstream_repo": "p"}])
+        same = self.run_check([], {"p": "P"}, [{"repo": "p", "fork": True}])
         self.assertEqual([row[1] for row in same], [patuh.FAIL])
-        none = self.run_check([], {}, [{"repo": "p", "fork": True}])
-        self.assertEqual([row[1] for row in none], [patuh.FAIL])
 
+    def test_private_fork_unreadable_fails_closed(self):
+        rows = self.run_check([], {"p": OSError("404 without access")}, [{"repo": "p", "fork": True}])
+        self.assertEqual([row[0:2] for row in rows], [("p", patuh.FAIL)])
+
+    def test_registry_stores_no_upstream_names(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")
+        with open(path, encoding="utf-8") as f:
+            for entry in json.load(f)["projects"]:
+                self.assertNotIn("upstream_repo", entry)
 
 
 class RegistryCoverageTests(unittest.TestCase):
