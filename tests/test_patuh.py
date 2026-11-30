@@ -202,6 +202,49 @@ class DefaultBranchTests(unittest.TestCase):
         self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["some-fork"])
 
 
+class ForkNameTests(unittest.TestCase):
+    RULE = {"owner": "me"}
+
+    def run_check(self, repos, parents, projects=()):
+        def get(url):
+            name = url.rsplit("/", 1)[1]
+            v = parents[name]
+            if isinstance(v, Exception):
+                raise v
+            return {"parent": {"name": v}}
+        r = patuh.Report()
+        patuh.check_fork_names(r, list(projects), repos, self.RULE, get=get)
+        return r.rows
+
+    def test_different_names_pass(self):
+        rows = self.run_check([{"name": "a", "fork": True}, {"name": "x", "fork": False}], {"a": "b"})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_same_name_fails_even_with_other_case(self):
+        rows = self.run_check([{"name": "Animate", "fork": True}, {"name": "ok", "fork": True}],
+                              {"Animate": "animate", "ok": "other"})
+        self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["Animate"])
+        self.assertFalse(any(row[1] == patuh.PASS for row in rows))
+
+    def test_unreadable_upstream_fails_closed(self):
+        rows = self.run_check([{"name": "a", "fork": True}], {"a": OSError("rate limited")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_missing_parent_field_fails_closed(self):
+        r = patuh.Report()
+        patuh.check_fork_names(r, [], [{"name": "a", "fork": True}], self.RULE, get=lambda u: {})
+        self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
+
+    def test_private_fork_uses_pinned_upstream(self):
+        ok = self.run_check([], {}, [{"repo": "p", "fork": True, "upstream_repo": "q"}])
+        self.assertEqual([row[1] for row in ok], [patuh.PASS])
+        same = self.run_check([], {}, [{"repo": "p", "fork": True, "upstream_repo": "p"}])
+        self.assertEqual([row[1] for row in same], [patuh.FAIL])
+        none = self.run_check([], {}, [{"repo": "p", "fork": True}])
+        self.assertEqual([row[1] for row in none], [patuh.FAIL])
+
+
+
 class RegistryCoverageTests(unittest.TestCase):
     def test_new_inventory_entries_do_not_seed_baselines(self):
         registry_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")
