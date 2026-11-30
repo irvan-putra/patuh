@@ -260,8 +260,12 @@ About description already fits, so neither needed a change.
 
 ## tembung website field (before 2026-11-30 cleanup)
 
-https://pelokalan.blankon.id — upstream pelokalan's own site, left over from the fork. Cleared; the fork has no site of its own.
+https://pelokalan.blankon.id — upstream pelokalan's own site. Cleared 2026-11-30, restored the same day: upstream-pointing website fields on forks are intentional (his call).
 
 ## satpam website field (before 2026-11-30 cleanup)
 
-https://t.me/PythonID — upstream PythonID-bot's Telegram link, left over from the fork. Cleared; the private fork has no site of its own.
+https://t.me/PythonID — upstream PythonID-bot's Telegram link. Cleared 2026-11-30, restored the same day: upstream-pointing website fields on forks are intentional (his call).
+
+## Convention recorded 2026-11-30 (his call)
+
+A fork's website field pointing at the UPSTREAM project's own site is intentional and should be left alone — it tells visitors where the real project lives. tembung's and satpam's fields were restored the same day they were cleared. Do not treat upstream-pointing website fields on forks as stale in future audits.
