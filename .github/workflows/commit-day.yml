@@ -1,0 +1,28 @@
+name: commit-day
+# Daily at 23:30 WIB: FAILs when the WIB day has no commit on any
+# repository, public or private. Moved from saksi on 2026-12-01 at his
+# ask. A run delayed past midnight evaluates the day that just ended
+# (see boundary_hour_wib in conventions.json), never the new day.
+# This is the one check that needs a user-scoped token for private
+# commit counts; the precedence below mirrors the audit's CADANG_TOKEN
+# pattern and fails closed when no token can read contributions.
+# Report-only: it never acts on what it finds.
+on:
+  schedule:
+    - cron: "30 16 * * *"   # 23:30 WIB; github may delay scheduled runs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      COMMIT_DAY_TOKEN: ${{ secrets.PRIVATE_READ_TOKEN || secrets.CADANG_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: tests (positive and known-bad cases)
+        run: python3 tests/test_patuh.py
+      - name: commit-day check
+        run: python3 patuh.py --commit-day --json "$RUNNER_TEMP/commit-day.json"
