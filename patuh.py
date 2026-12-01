@@ -92,6 +92,16 @@ def api_get(url):
         return json.loads(r.read().decode("utf-8"))
 
 
+def api_post(url, payload, token):
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode(),
+        headers={"Authorization": "Bearer " + token,
+                 "Content-Type": "application/json",
+                 "User-Agent": "patuh-check"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
 def fetch_bytes(url):
     req = urllib.request.Request(url, headers={"User-Agent": "patuh"})
     if GH_TOKEN and "api.github.com" in url:
@@ -936,6 +946,59 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
         rep.add("(registry)", PASS, "fork-name", "all %d forks have a repo name different from their upstream's" % checked)
 
 
+def check_commit_day(rep, rule, post=None, now=None):
+    """Every WIB day has at least one commit on some repository, public or
+    private; private repositories are counted, never named. Moved from
+    saksi's commit-day check (Irvan, WhatsApp 2026-12-01 10:41). Runs
+    daily on its own workflow, not in the weekly audit: a consistency run
+    early in the day would read the day as commit-less before it has
+    begun. Day boundary: a run before boundary_hour_wib (a schedule
+    delayed past midnight) evaluates the day that just ended, never the
+    barely-started new day, so it cannot flag the new day falsely.
+    Fail closed: an unreadable contributions API is a FAIL, never a
+    skip."""
+    import datetime
+    from zoneinfo import ZoneInfo
+    WIB = ZoneInfo("Asia/Jakarta")
+    now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(WIB)
+    boundary = rule.get("boundary_hour_wib", 6)
+    target = now.date()
+    if now.hour < boundary:
+        target -= datetime.timedelta(days=1)
+    start = datetime.datetime(target.year, target.month, target.day, tzinfo=WIB)
+    end = min(now, start + datetime.timedelta(days=1))
+    token = os.environ.get("COMMIT_DAY_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
+    if not token:
+        rep.add("(owner)", FAIL, "commit-day",
+                "no token available to read the contributions API")
+        return
+    query = ("query($from: DateTime!, $to: DateTime!) { user(login: \"%s\") { "
+             "contributionsCollection(from: $from, to: $to) { "
+             "commitContributionsByRepository(maxRepositories: 100) { "
+             "repository { isPrivate } contributions(first: 1) { totalCount } } } } }"
+             % rule.get("owner", "irvan-putra"))
+    post = post or (lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token))
+    try:
+        resp = post(query, {"from": start.isoformat(), "to": end.isoformat()})
+        if resp.get("errors"):
+            raise RuntimeError("graphql-errors")
+        cc = resp["data"]["user"]["contributionsCollection"]["commitContributionsByRepository"]
+        public = sum(c["contributions"]["totalCount"] for c in cc if not c["repository"]["isPrivate"])
+        private = sum(c["contributions"]["totalCount"] for c in cc if c["repository"]["isPrivate"])
+    except Exception as e:
+        rep.add("(owner)", FAIL, "commit-day",
+                "contributions API not read, so the day is not proven: %s" % e)
+        return
+    total = public + private
+    if total > 0:
+        rep.add("(owner)", PASS, "commit-day",
+                "%s (WIB): %d commits (%d on private repositories, never named)"
+                % (target.isoformat(), total, private))
+    else:
+        rep.add("(owner)", FAIL, "commit-day",
+                "%s (WIB): no commits on any repository" % target.isoformat())
+
+
 def check_idle_workflows(rep, projects, repositories, rule, get=None):
     """No workflow sits in the disabled_inactivity state, and no active
     scheduled workflow runs in a repository inactive idle_days or longer
@@ -1090,10 +1153,21 @@ def main(argv):
                          "Default: versionName read from the source.")
     ap.add_argument("--offline", action="store_true",
                     help="skip GitHub API/release/gallery checks; source checks only")
+    ap.add_argument("--commit-day", action="store_true",
+                    help="run only the daily commit-day check (its own workflow)")
     ap.add_argument("--json", help="write the machine-readable report here")
     args = ap.parse_args(argv)
 
     conv = load_json(args.conventions)
+    if args.commit_day:
+        rep = Report()
+        check_commit_day(rep, conv.get("commit_day", {"owner": conv["owner"]}))
+        print(rep.text())
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump([{"project": p, "severity": s, "check": c, "message": m}
+                           for p, s, c, m in rep.rows], f, indent=2)
+        return 1 if rep.counts()[FAIL] else 0
     projects = load_json(args.registry)["projects"]
     all_projects = projects[:]
     if args.only:
