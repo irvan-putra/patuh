@@ -889,5 +889,90 @@ class WeeklyAuditOverdueTests(unittest.TestCase):
         self.assertFalse(patuh.weekly_audit_overdue(runs, self.NOW))
 
 
+class IdleWorkflowTests(unittest.TestCase):
+    RULE = {"owner": "me", "idle_days": 45}
+
+    def run_check(self, repos, api, projects=()):
+        def get(url):
+            if url.endswith("actions/workflows?per_page=100"):
+                name = url.split("/repos/me/")[1].split("/")[0]
+                v = api.get(("workflows", name), {"workflows": []})
+                if isinstance(v, Exception):
+                    raise v
+                return v
+            if "/contents/" in url:
+                name = url.split("/repos/me/")[1].split("/")[0]
+                path = url.split("/contents/")[1].split("?")[0]
+                v = api[("contents", name, path)]
+                if isinstance(v, Exception):
+                    raise v
+                import base64
+                return {"content": base64.b64encode(v.encode()).decode()}
+            name = url.rsplit("/", 1)[1]
+            v = api[("repo", name)]
+            if isinstance(v, Exception):
+                raise v
+            return v
+        r = patuh.Report()
+        patuh.check_idle_workflows(r, list(projects), repos, self.RULE, get=get)
+        return r.rows
+
+    OLD = "2020-01-01T00:00:00Z"
+
+    def test_active_repos_pass(self):
+        rows = self.run_check(
+            [{"name": "a", "pushed_at": "2999-01-01T00:00:00Z", "default_branch": "main"}],
+            {("workflows", "a"): {"workflows": [{"name": "w", "state": "active", "path": ".github/workflows/w.yml"}]}})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_disabled_inactivity_fails(self):
+        rows = self.run_check(
+            [{"name": "a", "pushed_at": "2999-01-01T00:00:00Z", "default_branch": "main"}],
+            {("workflows", "a"): {"workflows": [{"name": "w", "state": "disabled_inactivity", "path": "x"}]}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_scheduled_workflow_in_idle_repo_fails(self):
+        rows = self.run_check(
+            [{"name": "a", "pushed_at": self.OLD, "default_branch": "main"}],
+            {("workflows", "a"): {"workflows": [{"name": "w", "state": "active", "path": "w.yml"}]},
+             ("contents", "a", "w.yml"): "on:\n  schedule:\n"})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_unscheduled_workflow_in_idle_repo_passes(self):
+        rows = self.run_check(
+            [{"name": "a", "pushed_at": self.OLD, "default_branch": "main"}],
+            {("workflows", "a"): {"workflows": [{"name": "w", "state": "active", "path": "w.yml"}]},
+             ("contents", "a", "w.yml"): "on: push\n"})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_unreadable_workflows_fail_closed(self):
+        rows = self.run_check(
+            [{"name": "a", "pushed_at": self.OLD, "default_branch": "main"}],
+            {("workflows", "a"): OSError("rate limited")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_archived_repo_skipped(self):
+        rows = self.run_check(
+            [{"name": "a", "archived": True, "pushed_at": self.OLD, "default_branch": "main"}],
+            {("workflows", "a"): {"workflows": [{"name": "w", "state": "disabled_inactivity", "path": "x"}]}})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_registered_private_repo_read_live(self):
+        rows = self.run_check(
+            [],
+            {("repo", "p"): {"name": "p", "pushed_at": self.OLD, "default_branch": "main"},
+             ("workflows", "p"): {"workflows": [{"name": "w", "state": "active", "path": "w.yml"}]},
+             ("contents", "p", "w.yml"): "on:\n  schedule:\n"},
+            projects=[{"repo": "p", "visibility": "private"}])
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_registered_private_repo_unreadable_fails_closed(self):
+        rows = self.run_check(
+            [],
+            {("repo", "p"): OSError("404 without access")},
+            projects=[{"repo": "p", "visibility": "private"}])
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)

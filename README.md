@@ -30,6 +30,10 @@ For every repo:
   upstream name cannot be read, the check fails; it never skips. A private fork,
   which the public listing does not show, is read live with the audit token, so
   no upstream name is stored here; if the token cannot read it, the check fails.
+- **Idle workflows.** No workflow is disabled by GitHub for inactivity, and no
+  scheduled workflow sits in a repository inactive 45+ days (GitHub disables
+  schedules after 60). Registered private repos are read live with the audit
+  token. This check moved here from saksi on 2026-12-01.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version

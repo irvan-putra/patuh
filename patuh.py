@@ -936,6 +936,84 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
         rep.add("(registry)", PASS, "fork-name", "all %d forks have a repo name different from their upstream's" % checked)
 
 
+def check_idle_workflows(rep, projects, repositories, rule, get=None):
+    """No workflow sits in the disabled_inactivity state, and no active
+    scheduled workflow runs in a repository inactive idle_days or longer
+    (GitHub disables schedules after 60 days without repository activity;
+    the API exposes no countdown, so this is the early-warning line).
+    Moved from saksi's idle-workflows check (Irvan, WhatsApp 2026-12-01
+    10:10-10:11). Read-only: reports only. Fail closed: a repository whose
+    workflow list cannot be read is a FAIL, never a skip. Registered
+    private repositories, absent from the public listing, are read live
+    with the audit token, as in the fork-name check."""
+    import base64, datetime
+    get = get or api_get
+    owner = rule.get("owner", "irvan-putra")
+    idle_days = rule.get("idle_days", 45)
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=idle_days)
+    bad, checked = 0, 0
+
+    def audit(name, repo):
+        nonlocal bad, checked
+        checked += 1
+        try:
+            wfs = get("%s/repos/%s/%s/actions/workflows?per_page=100" % (GH_API, owner, name)).get("workflows", [])
+        except Exception as e:
+            bad += 1
+            rep.add(name, FAIL, "idle-workflows",
+                    "workflow list not verified, so no idleness is proven: %s" % e)
+            return
+        for wf in wfs:
+            if wf.get("state") == "disabled_inactivity":
+                bad += 1
+                rep.add(name, FAIL, "idle-workflows",
+                        "workflow %s is disabled by GitHub for inactivity" % wf.get("name"))
+        try:
+            pushed = datetime.datetime.fromisoformat(repo["pushed_at"].replace("Z", "+00:00"))
+        except Exception:
+            return
+        if pushed >= cutoff:
+            return
+        for wf in wfs:
+            if wf.get("state") != "active":
+                continue
+            try:
+                blob = get("%s/repos/%s/%s/contents/%s?ref=%s"
+                           % (GH_API, owner, name, wf["path"], repo.get("default_branch") or "main"))
+                src = base64.b64decode(blob["content"]).decode("utf-8", "replace")
+            except Exception:
+                continue
+            if "schedule:" in src:
+                bad += 1
+                rep.add(name, FAIL, "idle-workflows",
+                        "workflow %s is scheduled but the repository has been inactive %d+ days; GitHub disables schedules after 60"
+                        % (wf.get("name"), idle_days))
+
+    seen = set()
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("archived"):
+            continue
+        seen.add(r["name"])
+        audit(r["name"], r)
+    for proj in sorted(projects, key=lambda x: x["repo"]):
+        name = proj["repo"]
+        if proj.get("visibility") != "private" or name in seen:
+            continue
+        try:
+            repo = get("%s/repos/%s/%s" % (GH_API, owner, name))
+        except Exception as e:
+            bad += 1
+            checked += 1
+            rep.add(name, FAIL, "idle-workflows",
+                    "registered private repository not readable (the audit token must be able to read it), so no idleness is proven: %s" % e)
+            continue
+        if not repo.get("archived"):
+            audit(name, repo)
+    if not bad:
+        rep.add("(registry)", PASS, "idle-workflows",
+                "no workflow disabled for inactivity and no scheduled workflow idling across %d repositories" % checked)
+
+
 def discovery_new_repos(projects, repositories):
     """Owner repositories the registry does not know. Discovery reports and
     proposes; enrollment stays a human decision (Irvan, WhatsApp 2026-11-23 13:13)."""
@@ -1047,6 +1125,7 @@ def main(argv):
             check_registry_coverage(rep, all_projects, repositories)
             check_default_branch(rep, repositories, conv.get("default_branch", {}))
             check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))
+            check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
         try:

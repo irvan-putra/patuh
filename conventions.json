@@ -17,6 +17,11 @@
     "owner": "irvan-putra",
     "source": "Decided 2026-11-30 13:13, Irvan (WhatsApp): all forks must have a repo name different from the upstream's. Fail closed: an unreadable upstream is a failure, not a skip."
   },
+  "idle_workflows": {
+    "owner": "irvan-putra",
+    "idle_days": 45,
+    "source": "Moved from saksi's idle-workflows check 2026-12-01, Irvan (WhatsApp 10:10-10:11): the idle scheduled workflow audit belongs to patuh. Fail closed: an unreadable workflow list is a failure, not a skip. GitHub disables schedules after 60 days without repository activity; 45 days is the early-warning line."
+  },
   "naming": {
     "forbid_chars": [
       "l",
