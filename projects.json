@@ -351,10 +351,12 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
         "android.permission.INTERNET",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.RECORD_AUDIO",
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",
@@ -365,7 +367,7 @@
       "icon_mode": "family",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
       "notes": "Published releases v0.1.2-v0.1.4 lack checksum assets - a real drift this qualification now surfaces.",
-      "permissions_note": "Rebaselined 2026-11-20 to the actual shipped implementation (kokok e7143def, released as v0.2.1): ACCESS_NETWORK_STATE (normal, install-time) supports the existing network-constrained JobScheduler feed sync required on Android 14; MODIFY_AUDIO_SETTINGS (normal) backs the explicit alarm-volume UI action adjustStreamVolume(STREAM_ALARM, ADJUST_SAME, FLAG_SHOW_UI) - no programmatic volume set; ACTIVITY_RECOGNITION (runtime) powers the optional sleep updates requested 2026-11-20 - off by default, requested only when the user enables it, denial keeps it off, on-device only, no mic/camera/location. No new permission grant is implied; this records what already shipped."
+      "permissions_note": "Rebaselined 2026-11-20 to the actual shipped implementation (kokok e7143def, released as v0.2.1): ACCESS_NETWORK_STATE (normal, install-time) supports the existing network-constrained JobScheduler feed sync required on Android 14; MODIFY_AUDIO_SETTINGS (normal) backs the explicit alarm-volume UI action adjustStreamVolume(STREAM_ALARM, ADJUST_SAME, FLAG_SHOW_UI) - no programmatic volume set; ACTIVITY_RECOGNITION (runtime) powers the optional sleep updates requested 2026-11-20 - off by default, requested only when the user enables it, denial keeps it off, on-device only, no mic/camera/location. No new permission grant is implied; this records what already shipped. Updated 2026-12-01 for kokok 0.4.0 at the owner's explicit yes to an optional night noise level feature (WhatsApp, 2026-12-01 22:34): RECORD_AUDIO (runtime) and FOREGROUND_SERVICE_MICROPHONE (normal) are used only by a user-started foreground session that computes per-minute loudness levels on the phone; no audio is saved or sent, it stops on user stop, any alarm or after 10 hours, and nothing listens otherwise."
     },
     {
       "app": "kunjung",
