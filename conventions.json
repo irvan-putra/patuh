@@ -22,6 +22,10 @@
     "idle_days": 45,
     "source": "Moved from saksi's idle-workflows check 2026-12-01, Irvan (WhatsApp 10:10-10:11): the idle scheduled workflow audit belongs to patuh. Fail closed: an unreadable workflow list is a failure, not a skip. GitHub disables schedules after 60 days without repository activity; 45 days is the early-warning line."
   },
+  "commit_day": {
+    "owner": "irvan-putra",
+    "boundary_hour_wib": 6
+  },
   "naming": {
     "forbid_chars": [
       "l",

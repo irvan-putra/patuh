@@ -34,6 +34,11 @@ For every repo:
   scheduled workflow sits in a repository inactive 45+ days (GitHub disables
   schedules after 60). Registered private repos are read live with the audit
   token. This check moved here from saksi on 2026-12-01.
+- **Commit-day.** Its own daily workflow (23:30 WIB), not the weekly audit:
+  the WIB day must have at least one commit on some repository, public or
+  private, counted via the contributions API. Private repositories are
+  counted, never named. A run delayed past midnight evaluates the day that
+  just ended. This check moved here from saksi on 2026-12-01.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version

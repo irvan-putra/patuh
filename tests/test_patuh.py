@@ -889,6 +889,98 @@ class WeeklyAuditOverdueTests(unittest.TestCase):
         self.assertFalse(patuh.weekly_audit_overdue(runs, self.NOW))
 
 
+class CommitDayTests(unittest.TestCase):
+    RULE = {"owner": "me", "boundary_hour_wib": 6}
+
+    def run_check(self, resp, now, token="t"):
+        import os
+        def post(query, variables):
+            self.variables = variables
+            if isinstance(resp, Exception):
+                raise resp
+            return resp
+        old = os.environ.get("COMMIT_DAY_TOKEN")
+        os.environ["COMMIT_DAY_TOKEN"] = token
+        try:
+            r = patuh.Report()
+            patuh.check_commit_day(r, self.RULE, post=post, now=now)
+            return r.rows
+        finally:
+            if old is None:
+                os.environ.pop("COMMIT_DAY_TOKEN", None)
+            else:
+                os.environ["COMMIT_DAY_TOKEN"] = old
+
+    def cc(self, repos):
+        return {"data": {"user": {"contributionsCollection": {
+            "commitContributionsByRepository": [
+                {"repository": {"isPrivate": priv},
+                 "contributions": {"totalCount": n}}
+                for priv, n in repos]}}}}
+
+    def test_commits_today_pass(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 3)]),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))  # 23:30 WIB
+        self.assertEqual([r[1] for r in rows], [patuh.PASS])
+        self.assertIn("2026-12-01", rows[0][3])
+        self.assertTrue(self.variables["from"].startswith("2026-12-01T00:00:00"))
+
+    def test_no_commits_fails(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([]),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+        self.assertIn("no commits", rows[0][3])
+
+    def test_post_midnight_run_evaluates_yesterday(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 1)]),
+                              datetime(2026, 12, 1, 17, 45, tzinfo=timezone.utc))  # 00:45 WIB Dec 2
+        self.assertEqual([r[1] for r in rows], [patuh.PASS])
+        self.assertIn("2026-12-01", rows[0][3])
+        self.assertTrue(self.variables["from"].startswith("2026-12-01T00:00:00"))
+
+    def test_after_boundary_evaluates_today(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 1)]),
+                              datetime(2026, 12, 2, 0, 5, tzinfo=timezone.utc))  # 07:05 WIB
+        self.assertIn("2026-12-02", rows[0][3])
+
+    def test_private_commits_count_and_stay_unnamed(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(True, 2)]),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual([r[1] for r in rows], [patuh.PASS])
+        self.assertIn("2 on private", rows[0][3])
+
+    def test_api_error_fails_closed(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(RuntimeError("boom"),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+
+    def test_graphql_errors_fail_closed(self):
+        from datetime import datetime, timezone
+        rows = self.run_check({"errors": [{"message": "x"}]},
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+
+    def test_missing_token_fails_closed(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 1)]),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc), token="")
+        import os
+        old = os.environ.pop("GITHUB_TOKEN", None)
+        try:
+            rows = self.run_check(self.cc([(False, 1)]),
+                                  datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc), token="")
+        finally:
+            if old is not None:
+                os.environ["GITHUB_TOKEN"] = old
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+
+
 class IdleWorkflowTests(unittest.TestCase):
     RULE = {"owner": "me", "idle_days": 45}
 
