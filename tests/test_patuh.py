@@ -235,14 +235,18 @@ class ForkNameTests(unittest.TestCase):
         patuh.check_fork_names(r, [], [{"name": "a", "fork": True}], self.RULE, get=lambda u: {})
         self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
 
-    def test_private_fork_is_read_live(self):
-        ok = self.run_check([], {"p": "q"}, [{"repo": "p", "fork": True}])
-        self.assertEqual([row[1] for row in ok], [patuh.PASS])
-        same = self.run_check([], {"p": "P"}, [{"repo": "p", "fork": True}])
-        self.assertEqual([row[1] for row in same], [patuh.FAIL])
+    def test_private_fork_is_excluded(self):
+        rows = self.run_check([], {"p": "P"}, [{"repo": "p", "fork": True, "visibility": "private"}])
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("excluded", rows[0][3])
 
-    def test_private_fork_unreadable_fails_closed(self):
-        rows = self.run_check([], {"p": OSError("404 without access")}, [{"repo": "p", "fork": True}])
+    def test_private_fork_is_never_read(self):
+        rows = self.run_check([], {"p": OSError("would 404 without access")},
+                              [{"repo": "p", "fork": True, "visibility": "private"}])
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+
+    def test_public_fork_missing_from_listing_still_fails_closed(self):
+        rows = self.run_check([], {"p": OSError("404")}, [{"repo": "p", "fork": True}])
         self.assertEqual([row[0:2] for row in rows], [("p", patuh.FAIL)])
 
     def test_registry_stores_no_upstream_names(self):
@@ -1049,21 +1053,22 @@ class IdleWorkflowTests(unittest.TestCase):
             {("workflows", "a"): {"workflows": [{"name": "w", "state": "disabled_inactivity", "path": "x"}]}})
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
 
-    def test_registered_private_repo_read_live(self):
+    def test_registered_private_repo_is_excluded(self):
         rows = self.run_check(
             [],
             {("repo", "p"): {"name": "p", "pushed_at": self.OLD, "default_branch": "main"},
              ("workflows", "p"): {"workflows": [{"name": "w", "state": "active", "path": "w.yml"}]},
              ("contents", "p", "w.yml"): "on:\n  schedule:\n"},
             projects=[{"repo": "p", "visibility": "private"}])
-        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("excluded", rows[0][3])
 
-    def test_registered_private_repo_unreadable_fails_closed(self):
+    def test_registered_private_repo_is_never_read(self):
         rows = self.run_check(
             [],
-            {("repo", "p"): OSError("404 without access")},
+            {("repo", "p"): OSError("would 404 without access")},
             projects=[{"repo": "p", "visibility": "private"}])
-        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
 
 
 if __name__ == "__main__":

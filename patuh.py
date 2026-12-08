@@ -907,12 +907,16 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
     """Every fork's repo name differs from its upstream's repo name
     (Irvan, WhatsApp 2026-11-30 13:13). Fail closed: a fork whose upstream
     name cannot be read is a FAIL, never a skip or a pass. The public
-    listing does not carry the parent, so each fork is read one by one. A
-    registered private fork, absent from that listing, is read live with the
-    audit token; no upstream name is stored in this repository."""
+    listing does not carry the parent, so each fork is read one by one.
+    Registered private forks are excluded entirely (Irvan, WhatsApp
+    2026-12-08 21:11: "let's exclude private repos then"): the gate has no
+    token that can read them, and they can never leak into the public
+    listing this check guards. No upstream name is stored in this
+    repository."""
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
     seen, bad, checked = set(), 0, 0
+    excluded = 0
     for r in sorted(repositories, key=lambda x: x["name"]):
         if not r.get("fork"):
             continue
@@ -932,18 +936,24 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
         name = proj["repo"]
         if not proj.get("fork") or name in seen:
             continue
+        if proj.get("visibility") == "private":
+            excluded += 1
+            rep.add(name, INFO, "fork-name",
+                    "private fork, excluded from the fork-name check (private repositories are out of scope since 2026-12-08)")
+            continue
         checked += 1
         try:
             upstream = get("%s/repos/%s/%s" % (GH_API, owner, name))["parent"]["name"]
         except Exception as e:
             bad += 1
-            rep.add(name, FAIL, "fork-name", "registered private fork: upstream name not verified (the audit token must be able to read it), so the fork name is not proven different: %s" % e)
+            rep.add(name, FAIL, "fork-name", "registered fork missing from the public listing: upstream name not verified, so the fork name is not proven different: %s" % e)
             continue
         if upstream.lower() == name.lower():
             bad += 1
             rep.add(name, FAIL, "fork-name", "fork name %s is the same as its upstream's repo name; rename the fork" % name)
     if not bad:
-        rep.add("(registry)", PASS, "fork-name", "all %d forks have a repo name different from their upstream's" % checked)
+        rep.add("(registry)", PASS, "fork-name",
+                "all %d public forks have a repo name different from their upstream's (%d private forks excluded)" % (checked, excluded))
 
 
 def check_commit_day(rep, rule, post=None, now=None):
@@ -1007,12 +1017,13 @@ def check_idle_workflows(rep, projects, repositories, rule, get=None):
     Moved from saksi's idle-workflows check (Irvan, WhatsApp 2026-12-01
     10:10-10:11). Read-only: reports only. Fail closed: a repository whose
     workflow list cannot be read is a FAIL, never a skip. Registered
-    private repositories, absent from the public listing, are read live
-    with the audit token, as in the fork-name check."""
+    private repositories are excluded entirely (Irvan, WhatsApp 2026-12-08
+    21:11): the gate has no token that can read them."""
     import base64, datetime
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
     idle_days = rule.get("idle_days", 45)
+    excluded = 0
     cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=idle_days)
     bad, checked = 0, 0
 
@@ -1062,19 +1073,12 @@ def check_idle_workflows(rep, projects, repositories, rule, get=None):
         name = proj["repo"]
         if proj.get("visibility") != "private" or name in seen:
             continue
-        try:
-            repo = get("%s/repos/%s/%s" % (GH_API, owner, name))
-        except Exception as e:
-            bad += 1
-            checked += 1
-            rep.add(name, FAIL, "idle-workflows",
-                    "registered private repository not readable (the audit token must be able to read it), so no idleness is proven: %s" % e)
-            continue
-        if not repo.get("archived"):
-            audit(name, repo)
+        excluded += 1
+        rep.add(name, INFO, "idle-workflows",
+                "private repository, excluded from the idle-workflows check (private repositories are out of scope since 2026-12-08)")
     if not bad:
         rep.add("(registry)", PASS, "idle-workflows",
-                "no workflow disabled for inactivity and no scheduled workflow idling across %d repositories" % checked)
+                "no workflow disabled for inactivity and no scheduled workflow idling across %d public repositories (%d private excluded)" % (checked, excluded))
 
 
 def discovery_new_repos(projects, repositories):
