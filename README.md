@@ -50,7 +50,10 @@ For every repo:
 - **Gallery.** Every app has a card in kaji's gallery, and the card version
   matches the latest release.
 - **Registry.** Every repo on GitHub must be in `projects.json`. A new repo
-  that is missing fails.
+  that is missing fails, and so does an entry for a repo that no longer
+  exists on GitHub (`registry-gone`): a deleted repo is pruned, not left as
+  an open question. Only GitHub's own 404 counts as deleted, so an
+  unanswered lookup shows as REVIEW instead of guessing either way.
 
 ## What it does not check
 
