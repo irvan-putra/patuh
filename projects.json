@@ -898,12 +898,9 @@
     {
       "app": "bakat",
       "repo": "bakat",
-      "kind": "inventory",
-      "source_type": "repository",
-      "coverage": "inventory-only",
-      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
-      "fork": false,
-      "archived": false
+      "kind": "web-site",
+      "baseline_source": "Enrolled 2026-12-09 at his ask: he asked what the full web-site checks were, was told they are the repo clone, a README, the commit author and the naming rule, and answered \"want it\" (WhatsApp 2026-12-09 19:01 WIB). Web hygiene and naming checks only - no package, icon, permission or release baseline is claimed, and a website has none to seed.",
+      "notes": "Public list of job postings, calls for papers (cfp) and capture-the-flag competitions (ctf) for engineers, data and security people (vanipy.com/bakat/). postings.json is the data, scripts/build.py renders site/index.html, github pages serves it. No Android artifacts and no release."
     }
   ],
   "inventory_as_of": "2026-12-04",
