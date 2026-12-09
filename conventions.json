@@ -20,17 +20,10 @@
   "ai_declaration": {
     "owner": "irvan-putra",
     "path": "AI-DECLARATION.md",
-    "source": "Irvan, WhatsApp 2026-12-09 18:25: 'let's add AI-DECLARATION.md in all our repos', then 18:26: 'also add Patuh to check all repos have that'. Read-only: patuh reports a missing file and never adds one. Fail closed: an unreadable file is a failure, not a skip. Repositories under 'exempt' hold no AI-written content to declare, or are the owner's own words; each one is reported as INFO with its reason, so an exemption is always visible.",
+    "source": "Irvan, WhatsApp 2026-12-09 18:25: 'let's add AI-DECLARATION.md in all our repos', then 18:26: 'also add Patuh to check all repos have that'. Read-only: patuh reports a missing file and never adds one. Fail closed: an unreadable file is a failure, not a skip. Repositories under 'exempt' are out of scope for a reason that is written down; each one is reported as INFO, so an exemption is always visible. The six hand-written, third-party and profile repositories left this list on 2026-12-09 when he asked for a declaration there too, and tembung did when it stopped being a zero-commit mirror.",
     "exempt": {
-      "PL101ProjectTemplate": "hand-written 2012 coursework, no AI content to declare",
-      "adaptek": "hand-written 2020 page, no AI content to declare",
-      "haskell-intro": "Erik Dominikus's 2015 slides, none of it written by the owner",
-      "monoton": "hand-written 2013 coursework, no AI content to declare",
-      "tembung": "zero-commit mirror of BlankOn/pelokalan, nothing added by the owner",
       "vnproject.id": "the owner's own words; he said don't touch it (2026-11-29)",
-      "satpam": "private fork of rezhajulio/PythonID-bot, whose project rules ask for no AI mentions",
-      "irvan-putra": "the profile README in the owner's own words",
-      "irvan-putra.github.io": "the profile README in the owner's own words"
+      "satpam": "private fork of rezhajulio/PythonID-bot, whose project rules ask for no AI mentions"
     }
   },
   "idle_workflows": {
