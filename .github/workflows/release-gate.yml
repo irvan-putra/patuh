@@ -64,7 +64,7 @@ jobs:
         # Pin the exact reviewed checker commit - a version tag is movable,
         # so a tag here would let the executed patuh.py change under an
         # otherwise immutable caller pin. Advance only by reviewed commits.
-        with: { repository: irvan-putra/patuh, ref: eff08b2a64bec4c86c67863485a836ea6ac250c6, path: patuh }
+        with: { repository: irvan-putra/patuh, ref: fc2e2c4c0737da83ca2fb9dbd83ad6b842f47788, path: patuh }
       - name: fetch the current registry (data only, fail closed)
         # The registry (projects.json) is read from patuh main at run time so a newly
         # registered repo is never judged against a stale list. Only data crosses:
