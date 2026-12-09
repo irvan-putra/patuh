@@ -34,6 +34,7 @@ SEV_MEANING = {
 # Preferred column order; anything else appends alphabetically.
 CHECK_ORDER = [
     "registry-coverage", "registry-missing", "registry-stale", "registry-private",
+    "registry-gone", "registry-unconfirmed", "registry-unlisted",
     "backup", "backup-missing", "backup-coverage",
     "package", "version", "label", "permissions", "naming",
     "readme", "commit-author", "ai-declaration", "patuh-json",

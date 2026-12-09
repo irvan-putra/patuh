@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import patuh  # noqa: E402
@@ -346,10 +347,47 @@ class RegistryCoverageTests(unittest.TestCase):
         self.assertFalse(any(row[1] == patuh.REVIEW for row in r.rows))
         self.assertTrue(any(row[2] == "registry-private" for row in r.rows))
 
-    def test_registered_public_repo_missing_is_still_stale(self):
+    def test_registered_repo_deleted_on_github_fails(self):
         r = patuh.Report()
-        patuh.check_registry_coverage(r, [{"repo": "gone-public"}], [])
-        self.assertTrue(any(row[1:3] == (patuh.REVIEW, "registry-stale") for row in r.rows))
+        patuh.check_registry_coverage(r, [{"repo": "saksi"}], [],
+                                      lambda name: ("gone", ""))
+        self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-gone") for row in r.rows))
+        # a deleted entry must not also be reported as covered
+        self.assertFalse(any(row[2] == "registry-coverage" for row in r.rows))
+
+    def test_registered_repo_alive_but_unlisted_is_info(self):
+        r = patuh.Report()
+        patuh.check_registry_coverage(r, [{"repo": "p"}], [],
+                                      lambda name: ("present", ""))
+        self.assertTrue(any(row[1:3] == (patuh.INFO, "registry-unlisted") for row in r.rows))
+        self.assertFalse(any(row[1] == patuh.FAIL for row in r.rows))
+
+    def test_unanswered_repo_lookup_stays_review(self):
+        r = patuh.Report()
+        patuh.check_registry_coverage(r, [{"repo": "p"}], [],
+                                      lambda name: ("unknown", "HTTP 403"))
+        self.assertTrue(any(row[1:3] == (patuh.REVIEW, "registry-unconfirmed") for row in r.rows))
+        self.assertIn("HTTP 403", "".join(row[3] for row in r.rows))
+
+    def test_live_lookup_reads_only_a_404_as_gone(self):
+        orig = patuh.api_get
+        try:
+            def not_found(url):
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            patuh.api_get = not_found
+            self.assertEqual(patuh.live_repo_state("irvan-putra", "saksi"), ("gone", ""))
+
+            def rate_limited(url):
+                raise urllib.error.HTTPError(url, 403, "rate limited", {}, None)
+            patuh.api_get = rate_limited
+            state, detail = patuh.live_repo_state("irvan-putra", "bakat")
+            self.assertEqual(state, "unknown")
+            self.assertIn("403", detail)
+
+            patuh.api_get = lambda url: {"name": "bakat"}
+            self.assertEqual(patuh.live_repo_state("irvan-putra", "bakat"), ("present", ""))
+        finally:
+            patuh.api_get = orig
 
     def test_backup_coverage_pass_and_missing(self):
         projects = [
@@ -568,10 +606,16 @@ class RegistryShape(unittest.TestCase):
 
     def test_seeded_baselines_are_recorded_openly(self):
         """Entries qualified after the original thirteen must say where their
-        baselines came from - never a silent inventory-to-approved flip."""
+        baselines came from - never a silent inventory-to-approved flip. An
+        entry with nothing to seed (a website has no package, icon or
+        release) has to say that instead, so the record still explains
+        itself."""
         for p in self.projects():
-            if p["kind"] != "inventory" and "baseline_source" in p:
-                self.assertIn("seeded", p["baseline_source"])
+            if p["kind"] == "inventory" or "baseline_source" not in p:
+                continue
+            source = p["baseline_source"].lower()
+            self.assertTrue("seed" in source or "baseline is claimed" in source,
+                            "%s baseline_source does not say where its baselines came from" % p["app"])
 
 
 @unittest.skipUnless(have_pillow(), "Pillow 12.3.0 not available")

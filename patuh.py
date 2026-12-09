@@ -39,6 +39,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from collections import Counter
@@ -869,22 +870,63 @@ def check_backup_coverage(rep, projects, cadang_files):
         rep.add("(cadang)", PASS, "backup-coverage",
                 "all %d signed apps have keystore backups in cadang" % len(wanted))
 
-def check_registry_coverage(rep, projects, repositories):
+def live_repo_state(owner, name):
+    """Whether a registered repository still exists on GitHub.
+
+    ('present', '') when GitHub returns it, ('gone', '') only on a 404, and
+    ('unknown', reason) when GitHub did not answer. Read-only: one request,
+    nothing changed. A 404 is the only answer that proves deletion, so an
+    unanswered lookup is never reported as gone."""
+    try:
+        api_get("%s/repos/%s/%s" % (GH_API, owner, name))
+        return "present", ""
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return "gone", ""
+        return "unknown", "HTTP %d" % e.code
+    except Exception as e:
+        return "unknown", str(e)
+
+
+def check_registry_coverage(rep, projects, repositories, repo_state=None):
+    """The registry and the live owner listing must agree in both directions.
+    A repository on GitHub that the registry does not know fails. So does a
+    registry entry whose repository is gone: a deleted repo is pruned, never
+    parked as an open REVIEW question (Irvan asked on WhatsApp 2026-12-09
+    19:08 why the deleted saksi repo was still listed as REVIEW). Only a 404
+    from GitHub counts as deleted; an unanswered lookup stays REVIEW, because
+    patuh never passes or fails a repository on a guess."""
     registered = {p["repo"] for p in projects}
     by_repo = {p["repo"]: p for p in projects}
     current = {r["name"] for r in repositories}
     for name in sorted(current - registered):
         rep.add(name, FAIL, "registry-missing", "owner repository absent from registry")
+    absent_unexplained = []
     for name in sorted(registered - current):
         if by_repo[name].get("visibility") == "private":
             # The listing patuh runs against is public-only; a registered
             # private repository is expected to be absent from it.
             rep.add(name, INFO, "registry-private",
                     "private repository, absent from the public listing as expected")
+            continue
+        absent_unexplained.append(name)
+        if repo_state is None:
+            state, detail = "unknown", "no repository lookup available"
         else:
-            rep.add(name, REVIEW, "registry-stale",
-                    "registered repository not found in owner listing")
-    if current <= registered:
+            state, detail = repo_state(name)
+        if state == "present":
+            rep.add(name, INFO, "registry-unlisted",
+                    "registered repository exists on GitHub but not in the owner "
+                    "listing (private, or the listing lagged); presence is not qualification")
+        elif state == "gone":
+            rep.add(name, FAIL, "registry-gone",
+                    "registered repository no longer exists on GitHub (deleted or "
+                    "renamed) - remove this entry from projects.json")
+        else:
+            rep.add(name, REVIEW, "registry-unconfirmed",
+                    "could not confirm the registered repository still exists (%s), "
+                    "so a deleted entry would not be caught" % detail)
+    if current <= registered and not absent_unexplained:
         rep.add("(registry)", PASS, "registry-coverage", "%d owner repositories represented; presence is not qualification" % len(current))
 
 
@@ -1241,7 +1283,8 @@ def main(argv):
                 if len(batch) < 100:
                     break
                 page += 1
-            check_registry_coverage(rep, all_projects, repositories)
+            check_registry_coverage(rep, all_projects, repositories,
+                                    lambda name: live_repo_state(conv["owner"], name))
             check_default_branch(rep, repositories, conv.get("default_branch", {}))
             check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))
             check_ai_declaration(rep, all_projects, repositories, conv.get("ai_declaration", {"owner": conv["owner"]}))
