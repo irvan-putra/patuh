@@ -30,6 +30,11 @@ For every repo:
   upstream name cannot be read, the check fails; it never skips. A private fork,
   which the public listing does not show, is read live with the audit token, so
   no upstream name is stored here; if the token cannot read it, the check fails.
+- **AI declaration.** Every repository carries `AI-DECLARATION.md`. A repository without
+  it fails, and a file that cannot be read fails too, so the check never passes on a
+  guess. The repositories with no AI-written content to declare (hand-written coursework,
+  mirrors, the owner's own words) are named in `conventions.json` with their reason and
+  reported as INFO, so an exemption always shows in the report.
 - **Idle workflows.** No workflow is disabled by GitHub for inactivity, and no
   scheduled workflow sits in a repository inactive 45+ days (GitHub disables
   schedules after 60). Registered private repos are read live with the audit

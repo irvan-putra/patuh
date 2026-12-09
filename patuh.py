@@ -956,6 +956,47 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
                 "all %d public forks have a repo name different from their upstream's (%d private forks excluded)" % (checked, excluded))
 
 
+def check_ai_declaration(rep, projects, repositories, rule, get=None):
+    """Every owner repository carries AI-DECLARATION.md (Irvan, WhatsApp
+    2026-12-09 18:25: "let's add AI-DECLARATION.md in all our repos", then
+    18:26: "also add Patuh to check all repos have that"). Read-only: it
+    reports a missing file, it never adds one. Fail closed: a file that
+    cannot be read is a FAIL, not a skip. Repositories listed under
+    "exempt" hold no AI-written content to declare, or are the owner's own
+    words; each is reported as INFO with its reason, so an exemption is
+    always visible in the report."""
+    get = get or api_get
+    owner = rule.get("owner", "irvan-putra")
+    path = rule.get("path", "AI-DECLARATION.md")
+    exempt = rule.get("exempt", {})
+    checked, bad, exempted = 0, 0, 0
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        name = r["name"]
+        if name in exempt:
+            exempted += 1
+            rep.add(name, INFO, "ai-declaration",
+                    "no %s by the owner's rule: %s" % (path, exempt[name]))
+            continue
+        checked += 1
+        try:
+            got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path))
+            if not got.get("path"):
+                raise KeyError("no path in the contents response")
+        except Exception as e:
+            bad += 1
+            rep.add(name, FAIL, "ai-declaration", "%s missing or unreadable: %s" % (path, e))
+            continue
+        rep.add(name, PASS, "ai-declaration", "%s present" % path)
+    for proj in sorted(projects, key=lambda x: x["repo"]):
+        if proj.get("visibility") == "private":
+            rep.add(proj["repo"], INFO, "ai-declaration",
+                    "private repository, outside the public listing this check reads")
+    if not bad:
+        rep.add("(registry)", PASS, "ai-declaration",
+                "all %d public owner repositories carry %s (%d exempt, reasons listed)"
+                % (checked, path, exempted))
+
+
 def check_commit_day(rep, rule, post=None, now=None):
     """Every WIB day has at least one commit on some repository, public or
     private; private repositories are counted, never named. Moved from
@@ -1203,6 +1244,7 @@ def main(argv):
             check_registry_coverage(rep, all_projects, repositories)
             check_default_branch(rep, repositories, conv.get("default_branch", {}))
             check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))
+            check_ai_declaration(rep, all_projects, repositories, conv.get("ai_declaration", {"owner": conv["owner"]}))
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)

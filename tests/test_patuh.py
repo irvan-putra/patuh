@@ -256,6 +256,61 @@ class ForkNameTests(unittest.TestCase):
                 self.assertNotIn("upstream_repo", entry)
 
 
+class AIDeclarationTests(unittest.TestCase):
+    RULE = {"owner": "me", "path": "AI-DECLARATION.md",
+            "exempt": {"own-words": "the owner's own words"}}
+
+    def run_check(self, repos, files, projects=()):
+        def get(url):
+            name = url.split("/repos/")[1].split("/")[1]
+            v = files.get(name)
+            if isinstance(v, Exception):
+                raise v
+            if v is None:
+                raise OSError("HTTP Error 404: Not Found")
+            return {"path": v}
+        r = patuh.Report()
+        patuh.check_ai_declaration(r, list(projects), repos, self.RULE, get=get)
+        return r.rows
+
+    def test_repo_with_the_file_passes(self):
+        rows = self.run_check([{"name": "a"}], {"a": "AI-DECLARATION.md"})
+        self.assertEqual(rows[0][0:2], ("a", patuh.PASS))
+        self.assertEqual(rows[-1][0:2], ("(registry)", patuh.PASS))
+
+    def test_missing_file_fails(self):
+        rows = self.run_check([{"name": "a"}, {"name": "b"}], {"a": "AI-DECLARATION.md"})
+        self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["b"])
+        self.assertFalse(any(row[0] == "(registry)" and row[1] == patuh.PASS for row in rows))
+
+    def test_unreadable_file_fails_closed(self):
+        rows = self.run_check([{"name": "a"}], {"a": OSError("rate limited")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_empty_contents_response_fails_closed(self):
+        r = patuh.Report()
+        patuh.check_ai_declaration(r, [], [{"name": "a"}], self.RULE, get=lambda u: {})
+        self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
+
+    def test_exempt_repo_is_listed_with_its_reason(self):
+        rows = self.run_check([{"name": "own-words"}], {})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("own words", rows[0][3])
+
+    def test_private_repo_is_outside_the_listing(self):
+        rows = self.run_check([], {}, [{"repo": "p", "visibility": "private"}])
+        self.assertTrue(any(row[0:2] == ("p", patuh.INFO) for row in rows))
+
+    def test_rule_covers_every_owner_repo_except_the_named_exemptions(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "conventions.json")
+        with open(path, encoding="utf-8") as f:
+            rule = json.load(f)["ai_declaration"]
+        self.assertEqual(rule["path"], "AI-DECLARATION.md")
+        self.assertTrue(rule["exempt"], "exemptions must carry their reasons")
+        for name, reason in rule["exempt"].items():
+            self.assertTrue(reason.strip(), "%s has no reason" % name)
+
+
 class RegistryCoverageTests(unittest.TestCase):
     def test_new_inventory_entries_do_not_seed_baselines(self):
         registry_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")
