@@ -27,12 +27,28 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pillow==12.3.0 pyyaml==6.0.2
+      - name: Restore the unchanged-work cache
+        # Remembers the last checked commit per repository and the verified
+        # release-asset digests, so a weekly run skips what provably has not
+        # changed instead of fetching it again (his review choice 2026-12-11).
+        # Losing this cache only costs a full run.
+        uses: actions/cache/restore@v4
+        with:
+          path: .patuh-cache
+          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: patuh-cache-
       - name: tests (positive and known-bad cases)
         run: python3 tests/test_patuh.py
       - name: source + release + gallery checks
-        run: python3 patuh.py --workdir "$RUNNER_TEMP/patuh-clones"
+        run: python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
       - name: APK verification
         # always on for the weekly run; on demand it follows the input.
         # always(): one red source finding must not hide the APK results.
         if: ${{ always() && (inputs.apk || github.event_name == 'schedule') }}
-        run: python3 patuh.py --apk --workdir "$RUNNER_TEMP/patuh-clones"
+        run: python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+      - name: Save the unchanged-work cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .patuh-cache
+          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}

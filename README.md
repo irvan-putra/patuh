@@ -75,6 +75,7 @@ python3 patuh.py --apk           # also download and check the APKs
 python3 patuh.py --only myapp   # one project
 python3 patuh.py --offline       # source checks only
 python3 patuh.py --json report.json
+python3 patuh.py --cache verified.json   # skip work that provably has not changed
 ```
 
 Needs Python 3.8+ and git. The icon checks need `pip install pillow==12.3.0`.
@@ -84,6 +85,27 @@ Exit code: 0 = no failures, 1 = at least one failure, 2 = wrong usage.
 
 GitHub Actions runs everything every Monday at 09:00 WIB, and on demand. A red
 run means something drifted between releases.
+
+## Skipping work that has not changed
+
+`--cache FILE` keeps two things between runs, and both are tied to something
+that cannot change under us:
+
+- **The last checked commit per repository.** When a repo's default-branch
+  commit, `conventions.json`, that project's registry entry and `patuh.py`
+  itself are all unchanged, the recorded source findings are reused and the
+  repository is not cloned at all. The report says so with a `source-unchanged`
+  line. Any change to one of the four re-runs every check for that repo, so a
+  new commit, a new rule or a new check is never judged by an old result.
+- **The verified release-asset digests.** GitHub's asset digest is immutable,
+  so a digest that matches the one already verified means the same bytes: the
+  APK is not downloaded again, and the report says the download was skipped and
+  that the packaged icon was not re-read.
+
+The cache is a JSON file the weekly workflow keeps in the Actions cache. Delete
+it, or run without `--cache`, and the next run checks everything again. Offline
+runs never read or write it. It never holds a pass that was not earned by a run
+against the same inputs.
 
 ## Settings
 
