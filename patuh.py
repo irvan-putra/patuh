@@ -31,6 +31,7 @@ Requirements: Python 3.8+, git. Icon pixel checks need Pillow exactly
 without them those checks report SKIP, not pass.
 """
 import argparse
+import datetime
 import hashlib
 import io
 import json
@@ -120,6 +121,73 @@ def ensure_clone(owner, repo, workdir, offline, cache_repo=None):
     subprocess.run(["git", "clone", "-q", "--depth", "1",
                     "https://github.com/%s/%s" % (owner, repo), dest], check=True)
     return dest
+
+
+def remote_head(owner, repo):
+    """The repository's default-branch commit, read with git ls-remote.
+
+    One small request per repository, no API quota. None when it cannot be
+    read, which only turns the unchanged-commit skip off for that repository:
+    the checks then run as they always did."""
+    try:
+        out = subprocess.run(["git", "ls-remote",
+                              "https://github.com/%s/%s" % (owner, repo), "HEAD"],
+                             capture_output=True, text=True, timeout=60,
+                             check=True).stdout.strip()
+    except Exception:
+        return None
+    return out.split()[0] if out else None
+
+
+def source_key(conv, proj, head):
+    """What a source check depends on: the commit, the rules and the checker.
+
+    Any change to one of the three has to re-run the checks, so the key is a
+    hash of all three and never of the commit alone. None when the commit could
+    not be read."""
+    if not head:
+        return None
+    h = hashlib.sha256()
+    h.update(head.encode())
+    h.update(json.dumps(conv, sort_keys=True).encode())
+    h.update(json.dumps(proj, sort_keys=True).encode())
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def load_cache(path):
+    """The unchanged-work cache, or None when no path was given.
+
+    A missing or unreadable file is an empty cache, never an error: the worst
+    it can cost is one run that checks everything again."""
+    if not path:
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_cache(path, cache):
+    if not path or cache is None:
+        return
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cache, f, indent=2, sort_keys=True)
+            f.write("\n")
+    except OSError as e:
+        print("cache not saved: %s" % e, file=sys.stderr)
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def find_file(root, *candidates):
@@ -642,7 +710,7 @@ def release_sidecars(asset_names):
     return sorted(n for n in asset_names if n.lower().endswith(".sha256") or n.lower() in ("sha256sums", "sha256sums.txt"))
 
 
-def check_release(rep, proj, conv, gallery_card, verify_downloads, workdir):
+def check_release(rep, proj, conv, gallery_card, verify_downloads, workdir, cache=None):
     app = proj["app"]
     owner = conv["owner"]
     andr = conv["android"]
@@ -699,14 +767,29 @@ def check_release(rep, proj, conv, gallery_card, verify_downloads, workdir):
             else:
                 rep.add(app, FAIL, "gallery-sha256", "gallery checksum != published checksum")
     if verify_downloads and want_apk in assets and sha_declared:
-        data = fetch_bytes(assets[want_apk]["browser_download_url"])
-        digest = hashlib.sha256(data).hexdigest()
-        if digest == sha_declared.lower():
-            rep.add(app, PASS, "release-download", "downloaded APK sha256 matches published checksum")
+        # GitHub's asset digest is immutable for a given asset, so the same
+        # digest means the same bytes we already verified: no download, and the
+        # report says why instead of implying a fresh read (Irvan's review
+        # choice 2026-12-11: skip unchanged work where safe).
+        seen = ((cache or {}).get("apks") or {}).get(app) or {}
+        if seen.get("sha256") == sha_declared and seen.get("asset") == want_apk:
+            rep.add(app, PASS, "release-download",
+                    "download skipped: asset digest unchanged since %s, when the bytes were verified"
+                    % (seen.get("verified_at") or "")[:10])
+            rep.add(app, INFO, "apk-reread",
+                    "packaged package and icon not read again: same immutable asset digest")
         else:
-            rep.add(app, FAIL, "release-download", "downloaded APK sha256 MISMATCH")
-        check_packaged_package(rep, proj, data)
-        check_packaged_icon(rep, proj, conv, data, version)
+            data = fetch_bytes(assets[want_apk]["browser_download_url"])
+            digest = hashlib.sha256(data).hexdigest()
+            if digest == sha_declared.lower():
+                rep.add(app, PASS, "release-download", "downloaded APK sha256 matches published checksum")
+            else:
+                rep.add(app, FAIL, "release-download", "downloaded APK sha256 MISMATCH")
+            check_packaged_package(rep, proj, data)
+            check_packaged_icon(rep, proj, conv, data, version)
+            if cache is not None:
+                cache.setdefault("apks", {})[app] = {"asset": want_apk, "sha256": sha_declared,
+                                                     "verified_at": now_iso()}
     return rel
 
 
@@ -1215,6 +1298,49 @@ def check_gallery_coverage(rep, projects, cards, apps_with_release=None):
                     "app has a published release but no gallery card")
 
 
+def check_source_tree(rep, proj, conv, workdir, offline):
+    """Every check that reads the repository's own files: the clone, its
+    patuh.json overrides, hygiene, naming, module/version, extra modules, icon.
+
+    Returns (merged project, version); version is None for a website. A clone
+    that fails is reported as a FAIL row and returns (None, None), which the
+    caller reads as "nothing else to check for this project"."""
+    app = proj["app"]
+    kind = proj.get("kind")
+    try:
+        clone = ensure_clone(conv["owner"], proj["repo"], workdir, offline)
+    except subprocess.CalledProcessError as e:
+        rep.add(app, FAIL, "clone", "could not clone: %s" % e)
+        return None, None
+    # a repo's own patuh.json overrides the registry baseline
+    local = {}
+    lp = os.path.join(clone, "patuh.json")
+    if os.path.isfile(lp):
+        try:
+            local = load_json(lp).get("patuh_overrides", {})
+            rep.add(app, INFO, "patuh-json", "repo patuh.json overrides applied: %s"
+                    % ", ".join(sorted(local)) or "none")
+        except Exception as e:
+            rep.add(app, WARN, "patuh-json", "repo patuh.json unreadable: %s" % e)
+    merged = dict(proj)
+    merged.update(local)
+
+    check_repo_hygiene(rep, merged, clone, conv, offline)
+    check_naming(rep, merged, conv)
+    if kind == "web-site":
+        # websites have no module, icon, package or APK release to check
+        return merged, None
+    version = check_module(rep, merged, clone, conv, merged["module"],
+                           merged.get("package_expected"), merged.get("label_expected"),
+                           merged.get("permissions_baseline"))
+    for em in proj.get("extra_modules", []):
+        check_module(rep, merged, clone, conv, em["path"], em.get("package_expected"),
+                     None, None, check_id_prefix="extra:" + em["path"] + ":",
+                     lenient=True)
+    check_icon(rep, merged, clone, conv, version)
+    return merged, version
+
+
 # ---------------------------------------------------------------- main
 def load_json(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -1242,10 +1368,15 @@ def main(argv):
                     help="skip GitHub API/release/gallery checks; source checks only")
     ap.add_argument("--commit-day", action="store_true",
                     help="run only the daily commit-day check (its own workflow)")
+    ap.add_argument("--cache",
+                    help="JSON file remembering the last checked commit per repository and "
+                         "the verified release-asset digests, so unchanged work is skipped "
+                         "instead of fetched again. Offline runs never read or write it.")
     ap.add_argument("--json", help="write the machine-readable report here")
     args = ap.parse_args(argv)
 
     conv = load_json(args.conventions)
+    cache = None if args.offline else load_cache(args.cache)
     if args.commit_day:
         rep = Report()
         check_commit_day(rep, conv.get("commit_day", {"owner": conv["owner"]}))
@@ -1320,37 +1451,39 @@ def main(argv):
         if kind not in ("android-app", "web-site"):
             rep.add(app, SKIP, "kind", "unknown kind %r" % kind)
             continue
-        try:
-            clone = ensure_clone(conv["owner"], proj["repo"], args.workdir, args.offline)
-        except subprocess.CalledProcessError as e:
-            rep.add(app, FAIL, "clone", "could not clone: %s" % e)
-            continue
-        # a repo's own patuh.json overrides the registry baseline
-        local = {}
-        lp = os.path.join(clone, "patuh.json")
-        if os.path.isfile(lp):
-            try:
-                local = load_json(lp).get("patuh_overrides", {})
-                rep.add(app, INFO, "patuh-json", "repo patuh.json overrides applied: %s"
-                        % ", ".join(sorted(local)) or "none")
-            except Exception as e:
-                rep.add(app, WARN, "patuh-json", "repo patuh.json unreadable: %s" % e)
+        # Unchanged work is skipped only when it is provably unchanged: the
+        # same default-branch commit, the same conventions, the same registry
+        # entry and the same checker (see source_key). Then the recorded
+        # findings are the findings this run would produce, and nothing is
+        # cloned. Any difference re-runs every check.
+        head = remote_head(conv["owner"], proj["repo"]) if cache is not None else None
+        key = source_key(conv, proj, head) if head else None
+        entry = ((cache or {}).get("repos") or {}).get(proj["repo"]) or {}
         merged = dict(proj)
-        merged.update(local)
-
-        check_repo_hygiene(rep, merged, clone, conv, args.offline)
-        check_naming(rep, merged, conv)
+        version = None
+        if key and entry.get("key") == key and entry.get("rows"):
+            merged.update(entry.get("overrides") or {})
+            version = entry.get("version")
+            for sev, cid, msg in entry["rows"]:
+                rep.add(app, sev, cid, msg)
+            rep.add(app, INFO, "source-unchanged",
+                    "no new commit since %s and the rules are unchanged: recorded findings "
+                    "reused, nothing fetched" % head[:7])
+        else:
+            start = len(rep.rows)
+            merged, version = check_source_tree(rep, proj, conv, args.workdir, args.offline)
+            if merged is None:
+                continue
+            if key:
+                cache.setdefault("repos", {})[proj["repo"]] = {
+                    "key": key, "head": head, "checked_at": now_iso(),
+                    "overrides": {k: v for k, v in merged.items() if k not in proj},
+                    "version": version,
+                    "rows": [row[1:] for row in rep.rows[start:]],
+                }
         if kind == "web-site":
-            # websites have no module, icon, package or APK release to check
+            # websites have no package or APK release to check
             continue
-        version = check_module(rep, merged, clone, conv, merged["module"],
-                               merged.get("package_expected"), merged.get("label_expected"),
-                               merged.get("permissions_baseline"))
-        for em in proj.get("extra_modules", []):
-            check_module(rep, merged, clone, conv, em["path"], em.get("package_expected"),
-                         None, None, check_id_prefix="extra:" + em["path"] + ":",
-                         lenient=True)
-        check_icon(rep, merged, clone, conv, version)
         if args.apk_file:
             with open(args.apk_file, "rb") as f:
                 apk_bytes = f.read()
@@ -1368,12 +1501,14 @@ def main(argv):
             check_packaged_package(rep, merged, apk_bytes)
             check_packaged_icon(rep, merged, conv, apk_bytes, clean_v)
         if not args.offline:
-            rel = check_release(rep, merged, conv, by_app.get(app), args.apk, args.workdir)
+            rel = check_release(rep, merged, conv, by_app.get(app), args.apk, args.workdir,
+                                cache=cache)
             if rel:
                 apps_with_release.add(app)
     if not args.offline and cards:
         check_gallery_coverage(rep, projects, cards, apps_with_release)
 
+    save_cache(args.cache, cache)
     print(rep.text())
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

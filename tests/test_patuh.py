@@ -7,6 +7,7 @@ negatives are generated with the family's own pinned font and constants.
 
 Run: python3 tests/test_patuh.py   (icon tests need pillow==12.3.0)
 """
+import hashlib
 import json
 import os
 import sys
@@ -966,6 +967,86 @@ class DiscoveryTests(unittest.TestCase):
         tier, _ = patuh.propose_coverage({"name": "x", "archived": True},
                                          ["app/src/main/AndroidManifest.xml"])
         self.assertEqual(tier, "inventory-only")
+
+
+class UnchangedWorkCacheTests(unittest.TestCase):
+    """Irvan's review choice for patuh on 2026-12-11: "keep the safeguards;
+    skip unchanged work where safe". An unchanged commit reuses the recorded
+    source findings, an unchanged release-asset digest skips the download, and
+    any change to the commit, the rules or the checker re-runs everything."""
+
+    def conv(self):
+        return {"owner": "irvan-putra",
+                "android": {"apk_name_pattern": "{app}-{version}.apk"},
+                "icon_family": CONV}
+
+    def release(self, digest_hex, version="1.2.3", app="kokok"):
+        name = "%s-%s.apk" % (app, version)
+        return {"tag_name": "v" + version, "draft": False,
+                "assets": [{"name": name,
+                            "browser_download_url": "https://example.invalid/" + name,
+                            "digest": "sha256:" + digest_hex}]}
+
+    def run_release(self, rel, cache, fetch):
+        orig_rel, orig_fetch = patuh.latest_release, patuh.fetch_bytes
+        patuh.latest_release = lambda *a, **k: rel
+        patuh.fetch_bytes = fetch
+        rep = patuh.Report()
+        try:
+            patuh.check_release(rep, {"app": "kokok", "repo": "kokok", "icon_mode": "custom"},
+                                self.conv(), None, True, tempfile.gettempdir(), cache=cache)
+        finally:
+            patuh.latest_release, patuh.fetch_bytes = orig_rel, orig_fetch
+        return rep, {cid: (sev, msg) for _, sev, cid, msg in rep.rows}
+
+    def test_missing_cache_is_empty_and_no_path_is_none(self):
+        self.assertEqual({}, patuh.load_cache("/nonexistent/patuh-cache.json"))
+        self.assertIsNone(patuh.load_cache(None))
+
+    def test_cache_round_trip_creates_the_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "nested", "verified.json")
+            patuh.save_cache(path, {"repos": {"kapan": {"key": "abc"}}})
+            self.assertEqual({"repos": {"kapan": {"key": "abc"}}}, patuh.load_cache(path))
+
+    def test_source_key_covers_commit_rules_registry_and_checker(self):
+        conv, proj = self.conv(), {"app": "kokok", "repo": "kokok"}
+        head = "a" * 40
+        key = patuh.source_key(conv, proj, head)
+        self.assertEqual(key, patuh.source_key(conv, proj, head))
+        self.assertNotEqual(key, patuh.source_key(conv, proj, "b" * 40))
+        self.assertNotEqual(key, patuh.source_key(dict(conv, owner="someone"), proj, head))
+        self.assertNotEqual(key, patuh.source_key(conv, dict(proj, module="app"), head))
+        self.assertIsNone(patuh.source_key(conv, proj, None))
+
+    def test_unchanged_digest_skips_the_download(self):
+        digest = hashlib.sha256(b"already verified bytes").hexdigest()
+        cache = {"apks": {"kokok": {"asset": "kokok-1.2.3.apk", "sha256": digest,
+                                    "verified_at": "2026-12-01T00:00:00Z"}}}
+        rep, rows = self.run_release(
+            self.release(digest), cache,
+            lambda url: self.fail("downloaded an asset whose digest was already verified"))
+        self.assertEqual(patuh.PASS, rows["release-download"][0])
+        self.assertIn("skipped", rows["release-download"][1])
+        self.assertIn("apk-reread", rows)
+        self.assertEqual(digest, cache["apks"]["kokok"]["sha256"])
+
+    def test_changed_digest_downloads_and_is_remembered(self):
+        body = b"new apk bytes"
+        digest = hashlib.sha256(body).hexdigest()
+        cache = {"apks": {"kokok": {"asset": "kokok-1.2.3.apk", "sha256": "0" * 64,
+                                    "verified_at": "2026-12-01T00:00:00Z"}}}
+        rep, rows = self.run_release(self.release(digest), cache, lambda url: body)
+        self.assertEqual(patuh.PASS, rows["release-download"][0])
+        self.assertIn("matches published checksum", rows["release-download"][1])
+        self.assertEqual(digest, cache["apks"]["kokok"]["sha256"])
+        self.assertNotIn("apk-reread", rows)
+
+    def test_download_happens_when_no_cache_is_given(self):
+        body = b"apk bytes"
+        digest = hashlib.sha256(body).hexdigest()
+        rep, rows = self.run_release(self.release(digest), None, lambda url: body)
+        self.assertIn("matches published checksum", rows["release-download"][1])
 
 
 class WeeklyAuditOverdueTests(unittest.TestCase):
