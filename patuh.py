@@ -930,29 +930,6 @@ def check_packaged_icon(rep, proj, conv, apk_bytes, version):
 
 
 
-def check_backup_coverage(rep, projects, cadang_files):
-    """Every enrolled, signed app must have its keystore backup in cadang.
-    His rule 2026-11-23 14:20 (WhatsApp): 'use cadang for all apk we have, and
-    patuh should ensure we don't forget new apk'."""
-    wanted = []
-    for p in projects:
-        if p.get("kind") != "android-app":
-            continue
-        if p.get("signing") == "none":
-            rep.add(p["app"], INFO, "backup", "unsigned app, no keystore backup required")
-            continue
-        wanted.append((p["app"], p.get("signing_backup", "%s-signing-key-backup.txt" % p["app"])))
-    missing = [(a, f) for a, f in wanted if f not in cadang_files]
-    for app, fname in wanted:
-        if fname in cadang_files:
-            rep.add(app, PASS, "backup", "keystore backup %s present in cadang" % fname)
-        else:
-            rep.add(app, FAIL, "backup-missing",
-                    "no keystore backup in cadang (want %s) - regenerate and commit it" % fname)
-    if not missing:
-        rep.add("(cadang)", PASS, "backup-coverage",
-                "all %d signed apps have keystore backups in cadang" % len(wanted))
-
 def live_repo_state(owner, name):
     """Whether a registered repository still exists on GitHub.
 
@@ -1420,14 +1397,12 @@ def main(argv):
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
-        try:
-            tree = api_get("%s/repos/%s/cadang/git/trees/HEAD" % (GH_API, conv["owner"]))
-            cadang_files = [t["path"] for t in tree.get("tree", []) if t.get("type") == "blob"]
-            check_backup_coverage(rep, all_projects, cadang_files)
-        except Exception as e:
-            rep.add("(cadang)", SKIP, "backup-coverage",
-                    "cadang listing unavailable (private repo; set the CADANG_TOKEN "
-                    "repo secret so CI can read it): %s" % e)
+        # The keystore-backup check used to read the private cadang repository
+        # here. Public repositories only (Irvan, app chat 2026-12-13: "why you
+        # still insist for patuh to read private repos? Please remove that
+        # scope"): the audit reads public repositories with the run's own
+        # token, so a private repository is out of scope and no personal
+        # access token is used.
     else:
         rep.add("(registry)", SKIP, "registry-coverage", "offline: current owner repositories not verified")
     if not args.offline:

@@ -10,6 +10,7 @@ Run: python3 tests/test_patuh.py   (icon tests need pillow==12.3.0)
 import hashlib
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import unittest
@@ -389,21 +390,6 @@ class RegistryCoverageTests(unittest.TestCase):
             self.assertEqual(patuh.live_repo_state("irvan-putra", "bakat"), ("present", ""))
         finally:
             patuh.api_get = orig
-
-    def test_backup_coverage_pass_and_missing(self):
-        projects = [
-            {"app": "kemas", "kind": "android-app"},
-            {"app": "unggah", "kind": "android-app", "signing_backup": "unggah-signing-key-backup.txt"},
-            {"app": "sapi", "kind": "android-app", "signing": "none"},
-        ]
-        r = patuh.Report()
-        patuh.check_backup_coverage(r, projects, ["kemas-signing-key-backup.txt",
-                                                  "unggah-signing-key-backup.txt"])
-        self.assertFalse(any(row[1] == patuh.FAIL for row in r.rows))
-        r2 = patuh.Report()
-        patuh.check_backup_coverage(r2, projects, ["kemas-signing-key-backup.txt"])
-        self.assertTrue(any(row[1:3] == (patuh.FAIL, "backup-missing") and row[0] == "unggah"
-                            for row in r2.rows))
 
     def test_skips_reviews_and_warnings_not_clean(self):
         for severity, status in [(patuh.REVIEW, "INCOMPLETE"), (patuh.SKIP, "INCOMPLETE"), (patuh.WARN, "WARNINGS")]:
@@ -1202,6 +1188,26 @@ class DiscoveryPublicOnlyTests(unittest.TestCase):
                   / "tools" / "discover.py").read_text()
         self.assertNotIn("/cadang/git/trees", source)
         self.assertNotIn("CADANG_TOKEN", source)
+
+
+class PublicRepositoriesOnlyTests(unittest.TestCase):
+    """patuh reads public repositories only (Irvan, app chat 2026-12-13: "why
+    you still insist for patuh to read private repos? Please remove that
+    scope"): no private repository read, and no personal access token."""
+
+    ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+    def test_audit_reads_no_private_repository(self):
+        source = (self.ROOT / "patuh.py").read_text()
+        self.assertNotIn("/cadang/git/trees", source)
+        self.assertFalse(hasattr(patuh, "check_backup_coverage"))
+
+    def test_workflows_consult_no_personal_access_token(self):
+        for name in ("patuh.yml", "pages.yml", "discover.yml", "commit-day.yml"):
+            text = (self.ROOT / ".github" / "workflows" / name).read_text()
+            self.assertNotIn("CADANG_TOKEN", text, name)
+            self.assertNotIn("PRIVATE_READ_TOKEN", text, name)
+            self.assertIn("secrets.GITHUB_TOKEN", text, name)
 
 
 class IdleWorkflowTests(unittest.TestCase):

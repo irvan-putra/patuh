@@ -18,10 +18,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      # CADANG_TOKEN (repo secret) lets the backup-coverage check read the
-      # private cadang repo; falls back to the default token, which cannot,
-      # and that check then reports SKIP instead of passing silently.
-      GITHUB_TOKEN: ${{ secrets.CADANG_TOKEN || secrets.GITHUB_TOKEN }}
+      # Public repositories only (Irvan, app chat 2026-12-13): the audit reads
+      # public repositories with the run's own token, so no personal access
+      # token is used and no private repository is read.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
