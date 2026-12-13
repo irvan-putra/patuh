@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Repository discovery for patuh.
 
-Lists the owner's repositories, diffs them against the registry
-(projects.json) and keeps ONE GitHub issue on
-this repository up to date with whatever patuh has not enrolled yet, each
-with a best-guess coverage tier. It reports and proposes - patuh never
-enrolls a repository, writes a baseline or adds a gate workflow on its own;
-Irvan gets the first word on what a new project is (WhatsApp 2026-11-23
-13:13). The weekly patuh.yml run stays the loud backstop: an unregistered
-repo fails registry-missing there.
+Lists the owner's PUBLIC repositories, diffs them against the registry
+(projects.json) and keeps ONE GitHub issue on this repository up to date
+with whatever patuh has not enrolled yet, each with a best-guess coverage
+tier. Public repositories only (Irvan, app chat 2026-12-13: "why you still
+insist for patuh to read private repos? Please remove that scope"):
+discovery reads the public listing and the run's own token, never a private
+repository and never a personal access token. It reports and proposes -
+patuh never enrolls a repository, writes a baseline or adds a gate workflow
+on its own; Irvan gets the first word on what a new project is (WhatsApp
+2026-11-23 13:13). The weekly patuh.yml run stays the loud backstop: an
+unregistered repo fails registry-missing there.
 
-Runs daily via .github/workflows/discover.yml and on demand. Needs
-GITHUB_TOKEN with issues:write on this repository.
+Runs daily via .github/workflows/discover.yml and on demand. Needs the
+run's own GITHUB_TOKEN, with issues:write on this repository and
+actions:read for the scheduled-run catch-up.
 """
 import datetime
 import json
@@ -38,7 +42,7 @@ def api_write(method, url, payload):
         return json.loads(r.read().decode())
 
 
-def issue_body(rows, overdue=False, sched_runs=None, missing_backups=None):
+def issue_body(rows, overdue=False, sched_runs=None):
     lines = []
     if overdue:
         last = max((r["created_at"] for r in (sched_runs or [])), default=None)
@@ -49,16 +53,6 @@ def issue_body(rows, overdue=False, sched_runs=None, missing_backups=None):
             "may not be firing. Run it manually meanwhile: Actions -> patuh consistency",
             "check -> Run workflow with apk=true. This flag clears itself once a",
             "scheduled run lands.",
-            "",
-        ]
-    if missing_backups:
-        lines += [
-            "**Keystore backups missing in cadang** (%d app%s): %s."
-            % (len(missing_backups), "" if len(missing_backups) == 1 else "s",
-               ", ".join("`%s`" % a for a in missing_backups)),
-            "Every signed app must have its keystore backup in `cadang` (his",
-            "rule 2026-11-23). Regenerate from the app's Actions-secret",
-            "keystore and commit the ciphertext there.",
             "",
         ]
     if rows:
@@ -178,22 +172,10 @@ def main():
     else:
         print("weekly audit schedule healthy")
 
-    # cadang backup coverage (his rule 2026-11-23 14:20: patuh must not let a
-    # newly keyed app go unbacked-up). cadang is private; without a
-    # cross-repo token this flags nothing and says so.
-    missing_backups = []
-    try:
-        tree = patuh.api_get("%s/repos/%s/cadang/git/trees/HEAD" % (patuh.GH_API, owner))
-        cadang_files = [t["path"] for t in tree.get("tree", []) if t.get("type") == "blob"]
-        for p in registry["projects"]:
-            if p.get("kind") == "android-app" and p.get("signing") != "none":
-                want = p.get("signing_backup", "%s-signing-key-backup.txt" % p["app"])
-                if want not in cadang_files:
-                    missing_backups.append(p["app"])
-        if missing_backups:
-            print("cadang backups MISSING for: %s" % ", ".join(missing_backups))
-    except Exception as e:
-        print("cadang backup coverage not checked (private repo token?): %s" % e)
+    # The keystore-backup check used to read the private cadang repository
+    # here. Public repositories only (Irvan, app chat 2026-12-13): discovery
+    # no longer reads a private repository at all, so that check belongs
+    # with whoever holds a cadang-scoped credential, not here.
 
     issues = patuh.api_get("%s/repos/%s/patuh/issues?state=open&per_page=100"
                            % (patuh.GH_API, owner))
@@ -201,17 +183,14 @@ def main():
                 if i.get("title", "").startswith(ISSUE_TITLE_PREFIX)
                 and "pull_request" not in i]
 
-    if rows or overdue or missing_backups:
+    if rows or overdue:
         parts = []
         if rows:
             parts.append("%d unregistered repositor%s" % (len(rows), "y" if len(rows) == 1 else "ies"))
         if overdue:
             parts.append("weekly audit overdue")
-        if missing_backups:
-            parts.append("%d missing cadang backup%s"
-                         % (len(missing_backups), "" if len(missing_backups) == 1 else "s"))
         title = "%s %s" % (ISSUE_TITLE_PREFIX, ", ".join(parts))
-        body = issue_body(rows, overdue, sched_runs, missing_backups)
+        body = issue_body(rows, overdue, sched_runs)
         if existing:
             issue = existing[0]
             api_write("PATCH", issue["url"], {"title": title, "body": body})
