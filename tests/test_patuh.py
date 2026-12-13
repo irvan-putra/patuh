@@ -1108,6 +1108,7 @@ class CommitDayTests(unittest.TestCase):
                               datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))  # 23:30 WIB
         self.assertEqual([r[1] for r in rows], [patuh.PASS])
         self.assertIn("2026-12-01", rows[0][3])
+        self.assertIn("3 commits on public repositories", rows[0][3])
         self.assertTrue(self.variables["from"].startswith("2026-12-01T00:00:00"))
 
     def test_no_commits_fails(self):
@@ -1115,7 +1116,7 @@ class CommitDayTests(unittest.TestCase):
         rows = self.run_check(self.cc([]),
                               datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
         self.assertEqual([r[1] for r in rows], [patuh.FAIL])
-        self.assertIn("no commits", rows[0][3])
+        self.assertIn("no commits on any public repository", rows[0][3])
 
     def test_post_midnight_run_evaluates_yesterday(self):
         from datetime import datetime, timezone
@@ -1131,12 +1132,19 @@ class CommitDayTests(unittest.TestCase):
                               datetime(2026, 12, 2, 0, 5, tzinfo=timezone.utc))  # 07:05 WIB
         self.assertIn("2026-12-02", rows[0][3])
 
-    def test_private_commits_count_and_stay_unnamed(self):
+    def test_private_commits_do_not_count(self):
         from datetime import datetime, timezone
         rows = self.run_check(self.cc([(True, 2)]),
                               datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+        self.assertIn("no commits on any public repository", rows[0][3])
+
+    def test_public_commits_alongside_private_still_pass(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(True, 2), (False, 1)]),
+                              datetime(2026, 12, 1, 16, 30, tzinfo=timezone.utc))
         self.assertEqual([r[1] for r in rows], [patuh.PASS])
-        self.assertIn("2 on private", rows[0][3])
+        self.assertIn("1 commits on public repositories", rows[0][3])
 
     def test_api_error_fails_closed(self):
         from datetime import datetime, timezone

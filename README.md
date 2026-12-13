@@ -41,9 +41,10 @@ For every repo:
   schedules after 60). Registered private repos are read live with the audit
   token. This check moved here from saksi on 2026-12-01.
 - **Commit-day.** Its own daily workflow (23:30 WIB), not the weekly audit:
-  the WIB day must have at least one commit on some repository, public or
-  private, counted via the contributions API. Private repositories are
-  counted, never named. A run delayed past midnight evaluates the day that
+  the WIB day must have at least one commit on a public repository, counted
+  via the contributions API with the run's own token. Public repositories
+  only: private commits are neither counted nor named, and no personal
+  access token is used. A run delayed past midnight evaluates the day that
   just ended. This check moved here from saksi on 2026-12-01.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
