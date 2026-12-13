@@ -90,6 +90,15 @@ def issue_body(rows, overdue=False, sched_runs=None):
     return "\n".join(lines)
 
 
+def sched_runs_url(owner):
+    """URL for the weekly audit's scheduled runs. The owner is part of the
+    path: a one-argument format here raised TypeError on every run, so the
+    catch-up read an empty list and claimed the weekly audit had never fired
+    (found 2026-12-13, reported on issue #1 since 2026-11-23)."""
+    return ("%s/repos/%s/patuh/actions/workflows/patuh.yml/runs?event=schedule&per_page=5"
+            % (patuh.GH_API, owner))
+
+
 def main():
     if not TOKEN:
         print("GITHUB_TOKEN not set", file=sys.stderr)
@@ -159,8 +168,7 @@ def main():
     # not run).
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
-        data = patuh.api_get("%s/repos/%s/patuh/actions/workflows/patuh.yml/runs"
-                             "?event=schedule&per_page=5" % patuh.GH_API)
+        data = patuh.api_get(sched_runs_url(owner))
         sched_runs = data.get("workflow_runs", [])
     except Exception as e:
         sched_runs = []
