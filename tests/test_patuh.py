@@ -1173,6 +1173,32 @@ class CommitDayTests(unittest.TestCase):
         self.assertEqual([r[1] for r in rows], [patuh.FAIL])
 
 
+class DiscoveryPublicOnlyTests(unittest.TestCase):
+    """Discovery reads public repositories only (Irvan, app chat 2026-12-13):
+    no private repository check, and no personal access token."""
+
+    def load_discover(self):
+        import importlib.util
+        import pathlib
+        path = pathlib.Path(__file__).resolve().parent.parent / "tools" / "discover.py"
+        spec = importlib.util.spec_from_file_location("patuh_discover", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_issue_body_carries_no_private_repo_check(self):
+        body = self.load_discover().issue_body([])
+        self.assertNotIn("cadang", body.lower())
+        self.assertIn("No unregistered repositories today.", body)
+
+    def test_discovery_script_reads_no_private_repository(self):
+        import pathlib
+        source = (pathlib.Path(__file__).resolve().parent.parent
+                  / "tools" / "discover.py").read_text()
+        self.assertNotIn("/cadang/git/trees", source)
+        self.assertNotIn("CADANG_TOKEN", source)
+
+
 class IdleWorkflowTests(unittest.TestCase):
     RULE = {"owner": "me", "idle_days": 45}
 

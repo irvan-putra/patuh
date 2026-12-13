@@ -1,13 +1,15 @@
 name: patuh repo discovery
 
-# Daily (09:30 WIB) and on demand: list the account's repositories, diff
-# them against projects.json and keep one issue on this repo up to date
-# with whatever patuh has not enrolled yet, each with a best-guess coverage
-# tier. Discovery reports and proposes only - patuh never enrolls a repo,
-# writes a baseline or adds a gate workflow on its own; Irvan gets the
-# first word on what a new project is (WhatsApp 2026-11-23 13:13). The
-# weekly patuh.yml run stays the loud backstop: an unregistered repo fails
-# registry-missing there.
+# Daily (09:30 WIB) and on demand: list the account's PUBLIC repositories,
+# diff them against projects.json and keep one issue on this repo up to
+# date with whatever patuh has not enrolled yet, each with a best-guess
+# coverage tier. Public repositories only (Irvan, app chat 2026-12-13): the
+# run's own GITHUB_TOKEN is the only credential, so no personal access token
+# is used and no private repository is read. Discovery reports and proposes
+# only - patuh never enrolls a repo, writes a baseline or adds a gate
+# workflow on its own; Irvan gets the first word on what a new project is
+# (WhatsApp 2026-11-23 13:13). The weekly patuh.yml run stays the loud
+# backstop: an unregistered repo fails registry-missing there.
 on:
   schedule:
     # 02:30 UTC = 09:30 WIB
@@ -17,6 +19,7 @@ on:
 permissions:
   contents: write   # commits auto-inventory registrations to projects.json
   issues: write
+  actions: read     # scheduled-run catch-up for the weekly audit
 
 jobs:
   discover:
@@ -27,7 +30,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: python3 tools/discover.py
         env:
-          GITHUB_TOKEN: ${{ secrets.CADANG_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: commit auto-inventory registrations
         run: |
           if git diff --quiet projects.json; then
