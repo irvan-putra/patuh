@@ -1,11 +1,10 @@
 name: commit-day
-# Daily at 23:30 WIB: FAILs when the WIB day has no commit on any
-# repository, public or private. Moved from saksi on 2026-12-01 at his
-# ask. A run delayed past midnight evaluates the day that just ended
-# (see boundary_hour_wib in conventions.json), never the new day.
-# This is the one check that needs a user-scoped token for private
-# commit counts; the precedence below mirrors the audit's CADANG_TOKEN
-# pattern and fails closed when no token can read contributions.
+# Daily at 23:30 WIB: FAILs when the WIB day has no commit on a public
+# repository. Moved from saksi on 2026-12-01 at his ask. A run delayed
+# past midnight evaluates the day that just ended (see boundary_hour_wib
+# in conventions.json), never the new day. Public repositories only
+# (Irvan, 2026-12-13): the run's own GITHUB_TOKEN reads the contribution
+# data, so no personal access token is used or needed.
 # Report-only: it never acts on what it finds.
 on:
   schedule:
@@ -17,7 +16,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      COMMIT_DAY_TOKEN: ${{ secrets.PRIVATE_READ_TOKEN || secrets.CADANG_TOKEN || secrets.GITHUB_TOKEN }}
+      COMMIT_DAY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

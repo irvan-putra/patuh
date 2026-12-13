@@ -1159,20 +1159,18 @@ def check_commit_day(rep, rule, post=None, now=None):
         if resp.get("errors"):
             raise RuntimeError("graphql-errors")
         cc = resp["data"]["user"]["contributionsCollection"]["commitContributionsByRepository"]
-        public = sum(c["contributions"]["totalCount"] for c in cc if not c["repository"]["isPrivate"])
-        private = sum(c["contributions"]["totalCount"] for c in cc if c["repository"]["isPrivate"])
+        total = sum(c["contributions"]["totalCount"] for c in cc if not c["repository"]["isPrivate"])
     except Exception as e:
         rep.add("(owner)", FAIL, "commit-day",
                 "contributions API not read, so the day is not proven: %s" % e)
         return
-    total = public + private
     if total > 0:
         rep.add("(owner)", PASS, "commit-day",
-                "%s (WIB): %d commits (%d on private repositories, never named)"
-                % (target.isoformat(), total, private))
+                "%s (WIB): %d commits on public repositories"
+                % (target.isoformat(), total))
     else:
         rep.add("(owner)", FAIL, "commit-day",
-                "%s (WIB): no commits on any repository" % target.isoformat())
+                "%s (WIB): no commits on any public repository" % target.isoformat())
 
 
 def check_idle_workflows(rep, projects, repositories, rule, get=None):
