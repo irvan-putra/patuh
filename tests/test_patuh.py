@@ -1191,6 +1191,11 @@ class DiscoveryPublicOnlyTests(unittest.TestCase):
         self.assertNotIn("cadang", body.lower())
         self.assertIn("No unregistered repositories today.", body)
 
+    def test_scheduled_run_url_names_the_repo(self):
+        url = self.load_discover().sched_runs_url("irvan-putra")
+        self.assertIn("/repos/irvan-putra/patuh/actions/workflows/patuh.yml/runs", url)
+        self.assertIn("event=schedule", url)
+
     def test_discovery_script_reads_no_private_repository(self):
         import pathlib
         source = (pathlib.Path(__file__).resolve().parent.parent
