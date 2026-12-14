@@ -917,12 +917,9 @@
     {
       "app": "buat",
       "repo": "buat",
-      "kind": "inventory",
-      "source_type": "repository",
-      "coverage": "inventory-only",
-      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
-      "fork": false,
-      "archived": false
+      "kind": "web-site",
+      "baseline_source": "Enrolled 2026-12-14 at his decision (10:46 WIB, relayed to this task): buat goes on the web-site checks, not inventory-only, and the upgrade was to be done now rather than at a later discovery run. Web hygiene and naming checks only - no package, icon, permission or release baseline is claimed, and a website has none to seed.",
+      "notes": "One plain-HTML page per language or platform (python, jvm, linux) on what you can build with it, plus a hub index.html; one self-contained file per page, no build step, served by GitHub Pages at vanipy.com/buat/. No Android artifacts and no release."
     }
   ],
   "inventory_as_of": "2026-12-13",
