@@ -1105,13 +1105,14 @@ def check_commit_day(rep, rule, post=None, now=None):
     saksi's commit-day check (Irvan, WhatsApp 2026-12-01 10:41). Runs
     daily on its own workflow, not in the weekly audit.
 
-    Day boundary: a run before boundary_hour_wib evaluates the day that just
-    ended, never the barely-started new day. The boundary sits at 23 so the
-    23:30 run grades the day it belongs to, and any run that GitHub delays
-    past midnight - which happens, the 17 Dec run landed at 06:10 WIB - grades
-    the day that ended instead of a day six hours old. The output names the
-    graded day and the run time, so a red is never ambiguous about which day
-    it is about.
+    Every run grades the last completed WIB day, whatever hour it runs. The
+    23:30 run therefore grades yesterday, which GitHub's contribution counts
+    have had a full day to settle: the 17 Dec day read 8 commits at 01:31 and
+    64 at 09:53, so an early grade of the same day can undercount it. Grading
+    the day that has ended costs one day of delay and asserts exactly the same
+    thing - a day with no commit fails - without ever reading a day that is
+    still filling up. The output names the graded day and the run time, so a
+    red is never ambiguous about which day it is about.
 
     Fail closed: an unreadable contributions API is a FAIL, never a
     skip."""
@@ -1119,17 +1120,11 @@ def check_commit_day(rep, rule, post=None, now=None):
     from zoneinfo import ZoneInfo
     WIB = ZoneInfo("Asia/Jakarta")
     now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(WIB)
-    boundary = rule.get("boundary_hour_wib", 23)
-    target = now.date()
-    if now.hour < boundary:
-        target -= datetime.timedelta(days=1)
-    if target == now.date():
-        graded = "graded today, run %s WIB" % now.strftime("%H:%M")
-    else:
-        graded = ("graded the last completed day, run %s WIB on %s"
-                  % (now.strftime("%H:%M"), now.date().isoformat()))
+    target = now.date() - datetime.timedelta(days=1)
+    graded = ("graded the last completed day, run %s WIB on %s"
+              % (now.strftime("%H:%M"), now.date().isoformat()))
     start = datetime.datetime(target.year, target.month, target.day, tzinfo=WIB)
-    end = min(now, start + datetime.timedelta(days=1))
+    end = start + datetime.timedelta(days=1)
     token = os.environ.get("COMMIT_DAY_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
     if not token:
         rep.add("(owner)", FAIL, "commit-day",
