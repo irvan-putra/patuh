@@ -26,6 +26,16 @@ For every repo:
 
 - **Basics.** Public, has a README, and the latest commit has the right author.
 - **Default branch.** Must be `main`, forks included. No exceptions.
+- **Branches.** A branch with no open pull request, no commit that is not already
+  on the default branch, and no commit for seven days fails: that is a branch
+  left behind after its work landed. Everything else is reported and never
+  fails - the head of an open pull request (here, or on the upstream repo a
+  fork targets), a branch on a fork that tracks the upstream branch of the same
+  name, and any branch carrying commits that are not on the default branch.
+  "On main" is decided by patch id (`git cherry`), not by ancestry, so a branch
+  left behind by a history rewrite does not read as live work: its commits are
+  the pre-rewrite objects, but the same patches are on main. The report says
+  which branches it treated as live and why.
 - **Fork names.** A fork's repo name must differ from its upstream's repo name. If the
   upstream name cannot be read, the check fails; it never skips. A private fork,
   which the public listing does not show, is read live with the audit token, so
