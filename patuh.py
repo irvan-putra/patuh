@@ -1103,21 +1103,31 @@ def check_commit_day(rep, rule, post=None, now=None):
     """Every WIB day has at least one commit on some repository, public or
     private; private repositories are counted, never named. Moved from
     saksi's commit-day check (Irvan, WhatsApp 2026-12-01 10:41). Runs
-    daily on its own workflow, not in the weekly audit: a consistency run
-    early in the day would read the day as commit-less before it has
-    begun. Day boundary: a run before boundary_hour_wib (a schedule
-    delayed past midnight) evaluates the day that just ended, never the
-    barely-started new day, so it cannot flag the new day falsely.
+    daily on its own workflow, not in the weekly audit.
+
+    Day boundary: a run before boundary_hour_wib evaluates the day that just
+    ended, never the barely-started new day. The boundary sits at 23 so the
+    23:30 run grades the day it belongs to, and any run that GitHub delays
+    past midnight - which happens, the 17 Dec run landed at 06:10 WIB - grades
+    the day that ended instead of a day six hours old. The output names the
+    graded day and the run time, so a red is never ambiguous about which day
+    it is about.
+
     Fail closed: an unreadable contributions API is a FAIL, never a
     skip."""
     import datetime
     from zoneinfo import ZoneInfo
     WIB = ZoneInfo("Asia/Jakarta")
     now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(WIB)
-    boundary = rule.get("boundary_hour_wib", 6)
+    boundary = rule.get("boundary_hour_wib", 23)
     target = now.date()
     if now.hour < boundary:
         target -= datetime.timedelta(days=1)
+    if target == now.date():
+        graded = "graded today, run %s WIB" % now.strftime("%H:%M")
+    else:
+        graded = ("graded the last completed day, run %s WIB on %s"
+                  % (now.strftime("%H:%M"), now.date().isoformat()))
     start = datetime.datetime(target.year, target.month, target.day, tzinfo=WIB)
     end = min(now, start + datetime.timedelta(days=1))
     token = os.environ.get("COMMIT_DAY_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
@@ -1143,11 +1153,12 @@ def check_commit_day(rep, rule, post=None, now=None):
         return
     if total > 0:
         rep.add("(owner)", PASS, "commit-day",
-                "%s (WIB): %d commits on public repositories"
-                % (target.isoformat(), total))
+                "%s (WIB): %d commits on public repositories [%s]"
+                % (target.isoformat(), total, graded))
     else:
         rep.add("(owner)", FAIL, "commit-day",
-                "%s (WIB): no commits on any public repository" % target.isoformat())
+                "%s (WIB): no commits on any public repository [%s]"
+                % (target.isoformat(), graded))
 
 
 def check_idle_workflows(rep, projects, repositories, rule, get=None):

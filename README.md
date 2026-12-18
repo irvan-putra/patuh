@@ -55,7 +55,11 @@ For every repo:
   via the contributions API with the run's own token. Public repositories
   only: private commits are neither counted nor named, and no personal
   access token is used. A run delayed past midnight evaluates the day that
-  just ended. This check moved here from saksi on 2026-12-01.
+  just ended: GitHub delayed the 16 Dec run to 06:10 WIB on 17 Dec, and the
+  boundary now sits at 23:00 WIB, so a delayed run grades the day that ended
+  instead of one that has barely started. The line names the graded day and
+  the run time, so a red always says which day it is about. This check moved
+  here from saksi on 2026-12-01.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version
