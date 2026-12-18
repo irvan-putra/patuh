@@ -41,6 +41,11 @@
     "owner": "irvan-putra",
     "boundary_hour_wib": 6
   },
+  "branch_drift": {
+    "owner": "irvan-putra",
+    "grace_days": 7,
+    "source": "Irvan, 18 Dec 2026 07:45: a branch with no open pull request and no new commits fails; an open pull request's head, an upstream-facing branch on a fork, and any branch carrying commits that are not on main are reported and never fail. 'On main' is decided by patch id (git cherry), not by ancestry, so a branch left behind by a history rewrite does not read as live work - the seven kaji leftovers on 18 Dec were exactly that. Auto-delete-head-branches is now on for 79 of his 80 repositories, so a merged branch older than the grace is drift, not routine."
+  },
   "naming": {
     "forbid_chars": [
       "l",

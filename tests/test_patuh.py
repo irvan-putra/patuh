@@ -7,10 +7,12 @@ negatives are generated with the family's own pinned font and constants.
 
 Run: python3 tests/test_patuh.py   (icon tests need pillow==12.3.0)
 """
+import datetime
 import hashlib
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1294,6 +1296,195 @@ class IdleWorkflowTests(unittest.TestCase):
             {("repo", "p"): OSError("would 404 without access")},
             projects=[{"repo": "p", "visibility": "private"}])
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+
+
+class BranchDriftTests(unittest.TestCase):
+    RULE = {"owner": "me", "grace_days": 7}
+    NOW = datetime.datetime(2026, 12, 18, tzinfo=datetime.timezone.utc)
+
+    def run_check(self, repos, branches, facts, pulls=None, parents=None, projects=(), now=None):
+        pulls = pulls or {}
+        parents = parents or {}
+
+        def get(url):
+            if url.endswith("/branches?per_page=100"):
+                full = url.split("/repos/")[1].split("/branches")[0]
+                if full.startswith("me/"):
+                    v = branches.get(full.split("/")[1], [])
+                else:
+                    v = parents.get(full, OSError("no parent"))
+                if isinstance(v, Exception):
+                    raise v
+                return v
+            if "/pulls?state=open" in url:
+                full = url.split("/repos/")[1].split("/pulls")[0]
+                head = url.split("head=")[1].split("&")[0]
+                v = pulls.get((full, head), [])
+                if isinstance(v, Exception):
+                    raise v
+                return v
+            full = url.split("/repos/")[1]
+            v = parents.get(("detail", full), {"parent": {"full_name": full}})
+            if isinstance(v, Exception):
+                raise v
+            return v
+
+        def git_facts(owner, repo, names, default, workdir):
+            v = facts.get(repo)
+            if isinstance(v, Exception):
+                raise v
+            return {b: v[b] for b in names if b in (v or {})}
+
+        r = patuh.Report()
+        patuh.check_branch_drift(r, list(projects), repos, self.RULE, "/tmp/none",
+                                 get=get, git_facts=git_facts, now=now or self.NOW)
+        return r.rows
+
+    REPO = [{"name": "a", "default_branch": "main"}]
+
+    def test_only_default_branch_passes(self):
+        rows = self.run_check(self.REPO, {"a": [{"name": "main"}]}, {})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("no dead branch", rows[0][3])
+        self.assertIn("rewritten history", rows[0][3])
+
+    def test_old_merged_branch_fails(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-11-01T00:00:00+00:00", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("topic", rows[0][3])
+        self.assertIn("delete it or open a pull request", rows[0][3])
+
+    def test_branch_inside_grace_is_reported_not_failed(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-12-16T00:00:00+00:00", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("grace", rows[0][3])
+
+    def test_open_pull_request_head_never_fails(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-01-01T00:00:00+00:00", "live": 0}}},
+            pulls={("me/a", "me:topic"): [{"number": 7}]})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("#7", rows[0][3])
+
+    def test_live_work_never_fails_even_when_old(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-01-01T00:00:00+00:00", "live": 3}}})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("not on main", rows[0][3])
+
+    def test_rewritten_leftover_reads_as_dead_not_live(self):
+        # The kaji case: no commit of its own on main by ancestry, no patch
+        # missing either. live=0 is what the patch-id test returns, so this
+        # must be the failing drift, never 'live work'.
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "kaji/old"}]},
+            {"a": {"kaji/old": {"tip": "2026-11-20T00:00:00+00:00", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_fork_upstream_pull_request_head_never_fails(self):
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "fork": True}],
+            {"a": [{"name": "main"}, {"name": "contrib"}]},
+            {"a": {"contrib": {"tip": "2026-01-01T00:00:00+00:00", "live": 1}}},
+            pulls={("up/thing", "me:contrib"): [{"number": 7}]},
+            parents={("detail", "me/a"): {"parent": {"full_name": "up/thing"}},
+                     "up/thing": [{"name": "main", "commit": {"sha": "x"}}]})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("upstream pull request", rows[0][3])
+
+    def test_fork_branch_tracking_upstream_never_fails(self):
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "fork": True}],
+            {"a": [{"name": "main"}, {"name": "release"}]},
+            {"a": {"release": {"tip": "2026-01-01T00:00:00+00:00", "live": 0}}},
+            parents={("detail", "me/a"): {"parent": {"full_name": "up/thing"}},
+                     "up/thing": [{"name": "release", "commit": {"sha": "x"}}]})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertIn("upstream branch", rows[0][3])
+
+    def test_unreadable_branches_fail_closed(self):
+        rows = self.run_check(self.REPO, {"a": OSError("rate limited")}, {})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("not proven", rows[0][3])
+
+    def test_unreadable_git_facts_fail_closed(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": OSError("clone failed")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+
+    def test_archived_repository_is_skipped(self):
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "archived": True}],
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-01-01T00:00:00+00:00", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+
+class BranchGitFactsTests(unittest.TestCase):
+    """Real git: a rewritten default branch must not make an old leftover
+    branch look like unmerged work."""
+
+    def git(self, *args, cwd):
+        return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com"] + list(args),
+                              cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+    def test_rewritten_history_does_not_read_as_live_work(self):
+        tmp = tempfile.mkdtemp()
+        origin = os.path.join(tmp, "origin")
+        os.makedirs(origin)
+        self.git("init", "-q", "-b", "main", cwd=origin)
+        pathlib.Path(origin, "a.txt").write_text("one\n")
+        self.git("add", ".", cwd=origin)
+        self.git("commit", "-qm", "a", cwd=origin)
+        self.git("checkout", "-qb", "feature", cwd=origin)
+        pathlib.Path(origin, "b.txt").write_text("two\n")
+        self.git("add", ".", cwd=origin)
+        self.git("commit", "-qm", "b", cwd=origin)
+        self.git("checkout", "-q", "main", cwd=origin)
+        self.git("merge", "-q", "--no-ff", "feature", "-m", "merge feature", cwd=origin)
+        # The rewrite: main's commits are re-authored, trees and messages
+        # unchanged, which is what the 18 Dec identity rewrite did. Only main
+        # is rewritten, so the old branch still points at the pre-rewrite
+        # objects - the kaji situation.
+        env = dict(os.environ, FILTER_BRANCH_SQUELCH_WARNING="1")
+        subprocess.run(["git", "filter-branch", "-f", "--env-filter",
+                        "export GIT_AUTHOR_NAME=Other; export GIT_AUTHOR_EMAIL=o@e; "
+                        "export GIT_COMMITTER_NAME=Other; export GIT_COMMITTER_EMAIL=o@e",
+                        "main"], cwd=origin, env=env, capture_output=True, text=True, check=True)
+        ahead = self.git("rev-list", "--count", "main..feature", cwd=origin).strip()
+        self.assertNotEqual(ahead, "0", "the rewrite should break ancestry; otherwise this proves nothing")
+        facts = patuh.branch_git_facts("me", "r", ["feature"], "main",
+                                       os.path.join(tmp, "work"), url=origin)
+        self.assertEqual(facts["feature"]["live"], 0)
+
+    def test_unmerged_commit_reads_as_live(self):
+        tmp = tempfile.mkdtemp()
+        origin = os.path.join(tmp, "origin")
+        os.makedirs(origin)
+        self.git("init", "-q", "-b", "main", cwd=origin)
+        pathlib.Path(origin, "a.txt").write_text("one\n")
+        self.git("add", ".", cwd=origin)
+        self.git("commit", "-qm", "a", cwd=origin)
+        self.git("checkout", "-qb", "feature", cwd=origin)
+        pathlib.Path(origin, "c.txt").write_text("three\n")
+        self.git("add", ".", cwd=origin)
+        self.git("commit", "-qm", "c", cwd=origin)
+        facts = patuh.branch_git_facts("me", "r", ["feature"], "main",
+                                       os.path.join(tmp, "work"), url=origin)
+        self.assertEqual(facts["feature"]["live"], 1)
 
 
 if __name__ == "__main__":

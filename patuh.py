@@ -1222,6 +1222,187 @@ def check_idle_workflows(rep, projects, repositories, rule, get=None):
                 "no workflow disabled for inactivity and no scheduled workflow idling across %d public repositories (%d private excluded)" % (checked, excluded))
 
 
+# ---------------------------------------------------------------- branches
+def branch_git_facts(owner, repo, branches, default_branch, workdir, url=None):
+    """What each branch actually carries, read with git.
+
+    `live` counts the commits on the branch whose patch is not already on the
+    default branch. git cherry compares patch ids, not ancestry, and that is
+    the point: after a history rewrite the old branch's commits are
+    pre-rewrite objects that are no longer ancestors of main, so an ancestry
+    test calls them unmerged work. A rewrite of author, date or message does
+    not change a patch id, so the same work still reads as merged."""
+    dest = os.path.join(workdir, "branches-" + repo)
+    if not os.path.isdir(os.path.join(dest, ".git")):
+        subprocess.run(["git", "clone", "-q", "--no-checkout",
+                        url or "https://github.com/%s/%s" % (owner, repo), dest],
+                       check=True, capture_output=True, text=True, timeout=900)
+    facts = {}
+    for b in branches:
+        ref = "origin/" + b
+        tip = subprocess.run(["git", "-C", dest, "log", "-1", "--format=%cI", ref],
+                             capture_output=True, text=True, timeout=120)
+        if tip.returncode != 0:
+            raise RuntimeError("branch %s not readable: %s" % (b, (tip.stderr or "").strip()[:200]))
+        cherry = subprocess.run(["git", "-C", dest, "cherry", "origin/" + default_branch, ref],
+                                capture_output=True, text=True, timeout=300)
+        if cherry.returncode != 0:
+            raise RuntimeError("branch %s cannot be compared with %s: %s"
+                               % (b, default_branch, (cherry.stderr or "").strip()[:200]))
+        live = sum(1 for line in cherry.stdout.splitlines() if line.startswith("+"))
+        facts[b] = {"tip": tip.stdout.strip(), "live": live}
+    return facts
+
+
+def _parse_iso(value):
+    if not value:
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        when = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    return when
+
+
+def check_branch_drift(rep, projects, repositories, rule, workdir, get=None, git_facts=None, now=None):
+    """Dead branches fail; every other branch is reported and never fails.
+
+    FAILS: a branch with no open pull request, no commit that is not already
+    on the default branch, and no commit within `grace_days`. That is the
+    drift cleaned up in kaji on 2026-12-18: merged work whose branch was left
+    behind.
+
+    NEVER FAILS, only reported: the head branch of an open pull request (in
+    this repository, or for a fork in the upstream repository it targets), a
+    branch on a fork that tracks the upstream branch of the same name, and
+    any branch carrying commits that are not on the default branch.
+
+    The trap this is built around: after a history rewrite an old leftover
+    branch looks like unmerged work, because its commits are the pre-rewrite
+    objects. 'On main' is therefore decided by patch id (git cherry), so a
+    rewritten repository does not read as having live work."""
+    get = get or api_get
+    git_facts = git_facts or branch_git_facts
+    owner = rule.get("owner", "irvan-putra")
+    grace = int(rule.get("grace_days", 7))
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    scanned = branches_seen = 0
+    dead = live_n = pr_n = upstream_n = recent_n = archived = 0
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        name = r["name"]
+        default = r.get("default_branch") or "main"
+        if r.get("archived"):
+            archived += 1
+            continue
+        try:
+            listing = get("%s/repos/%s/%s/branches?per_page=100" % (GH_API, owner, name))
+            branches = [b["name"] for b in listing]
+        except Exception as e:
+            dead += 1
+            rep.add(name, FAIL, "branch-drift",
+                    "branches not read, so drift is not proven either way: %s" % e)
+            continue
+        extra = sorted(b for b in branches if b != default)
+        if not extra:
+            continue
+        scanned += 1
+        branches_seen += len(extra)
+        parent_branches = {}
+        parent_full = None
+        if r.get("fork"):
+            try:
+                parent_full = (get("%s/repos/%s/%s" % (GH_API, owner, name)).get("parent") or {}).get("full_name")
+                if parent_full:
+                    parent_branches = {b["name"]: b["commit"]["sha"]
+                                       for b in get("%s/repos/%s/branches?per_page=100" % (GH_API, parent_full))}
+            except Exception:
+                parent_full, parent_branches = None, {}
+        try:
+            facts = git_facts(owner, name, extra, default, workdir)
+        except Exception as e:
+            dead += 1
+            rep.add(name, FAIL, "branch-drift",
+                    "branch contents not read, so drift is not proven either way: %s" % e)
+            continue
+        recent = []
+        for b in extra:
+            fact = facts.get(b) or {}
+            live = int(fact.get("live") or 0)
+            tip = fact.get("tip")
+            when = _parse_iso(tip)
+            age = (now - when).days if when else None
+            pr = None
+            try:
+                hits = get("%s/repos/%s/%s/pulls?state=open&head=%s:%s&per_page=10"
+                           % (GH_API, owner, name, owner, b))
+                if hits:
+                    pr = "#%s" % hits[0].get("number")
+            except Exception:
+                pr = None
+            if pr:
+                pr_n += 1
+                rep.add(name, INFO, "branch-pr",
+                        "branch %s is the head of open pull request %s here; reported, never a failure" % (b, pr))
+                continue
+            if r.get("fork"):
+                upstream_pr = None
+                if parent_full:
+                    try:
+                        hits = get("%s/repos/%s/pulls?state=open&head=%s:%s&per_page=10"
+                                   % (GH_API, parent_full, owner, b))
+                        if hits:
+                            upstream_pr = "%s#%s" % (parent_full, hits[0].get("number"))
+                    except Exception:
+                        upstream_pr = None
+                if upstream_pr:
+                    pr_n += 1
+                    rep.add(name, INFO, "branch-pr",
+                            "branch %s is the head of upstream pull request %s; reported, never a failure"
+                            % (b, upstream_pr))
+                    continue
+                if b in parent_branches:
+                    upstream_n += 1
+                    rep.add(name, INFO, "branch-upstream",
+                            "branch %s tracks the upstream branch of the same name on %s; reported, never a failure"
+                            % (b, parent_full))
+                    continue
+            if live:
+                live_n += 1
+                rep.add(name, INFO, "branch-live",
+                        "branch %s carries %d commit(s) whose patch is not on %s; reported, never a failure"
+                        % (b, live, default))
+                continue
+            if age is None:
+                dead += 1
+                rep.add(name, FAIL, "branch-drift",
+                        "branch %s has no open pull request, carries nothing that is not already on %s, "
+                        "and its last commit date could not be read" % (b, default))
+                continue
+            if age > grace:
+                dead += 1
+                rep.add(name, FAIL, "branch-drift",
+                        "branch %s has no open pull request, carries nothing that is not already on %s, "
+                        "and has had no commit for %d days (last %s); delete it or open a pull request"
+                        % (b, default, age, tip))
+                continue
+            recent.append("%s (%d day%s)" % (b, age, "" if age == 1 else "s"))
+        if recent:
+            recent_n += len(recent)
+            rep.add(name, INFO, "branch-merged",
+                    "%d merged branch(es) with no open pull request, still inside the %d-day grace: %s"
+                    % (len(recent), grace, ", ".join(recent)))
+    if not dead:
+        rep.add("(registry)", PASS, "branch-drift",
+                "%d repositories scanned, %d with branches besides their default; no dead branch. "
+                "Live work means a commit whose patch is not already on the default branch, so a "
+                "rewritten history does not read as live (%d live, %d open-PR heads, %d upstream "
+                "branches, %d merged within %d days, %d archived repositories skipped)"
+                % (len(repositories), scanned, live_n, pr_n, upstream_n, recent_n, grace, archived))
+
+
 def discovery_new_repos(projects, repositories):
     """Owner repositories the registry does not know. Discovery reports and
     proposes; enrollment stays a human decision (Irvan, WhatsApp 2026-11-23 13:13)."""
@@ -1397,6 +1578,16 @@ def main(argv):
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
+        try:
+            # Dead branches fail; open-PR heads, upstream-facing branches and
+            # branches carrying work that is not on main are reported and
+            # never fail. A rewritten history does not read as live work
+            # because 'on main' is decided by patch id (Irvan, 2026-12-18).
+            check_branch_drift(rep, all_projects, repositories,
+                               conv.get("branch_drift", {"owner": conv["owner"]}),
+                               args.workdir)
+        except Exception as e:
+            rep.add("(registry)", SKIP, "branch-drift", "branch drift not verified: %s" % e)
         # The keystore-backup check used to read the private cadang repository
         # here. Public repositories only (Irvan, app chat 2026-12-13: "why you
         # still insist for patuh to read private repos? Please remove that
