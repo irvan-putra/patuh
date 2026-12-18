@@ -39,8 +39,8 @@
   },
   "commit_day": {
     "owner": "irvan-putra",
-    "boundary_hour_wib": 23,
-    "source": "Boundary raised from 6 to 23 on 18 Dec 2026: GitHub delayed the 23:30 WIB run of 16 Dec to 06:10 WIB on 17 Dec, which the old 6 o'clock boundary treated as 'today' and graded a day six hours old, so the run went red for a day he had not had yet (run 49928755320). At 23, the 23:30 run still grades the day it belongs to, and any run GitHub delays past midnight grades the day that ended. Not a weakening: a day with no commit still fails, at 23:30 that day or on the first run after midnight. The output names the graded day and the run time."
+    "graded_day": "last_completed",
+    "source": "Every run grades the last completed WIB day, whatever hour it runs (18 Dec 2026). The 23:30 run therefore grades yesterday, which GitHub's contribution counts have had a full day to settle: the 17 Dec day read 8 commits at 01:31 and 64 at 09:53, so grading the day that is still filling up can undercount it. Not a weakening - a day with no commit still fails, on the next run - and the output names the graded day and the run time. Supersedes the 23:00 boundary_hour_wib, which itself superseded the original 06:00 boundary after GitHub delayed the 16 Dec run to 06:10 WIB and it graded a day six hours old."
   },
   "branch_drift": {
     "owner": "irvan-putra",
