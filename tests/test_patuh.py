@@ -1062,7 +1062,7 @@ class WeeklyAuditOverdueTests(unittest.TestCase):
 
 
 class CommitDayTests(unittest.TestCase):
-    RULE = {"owner": "me", "boundary_hour_wib": 6}
+    RULE = {"owner": "me", "boundary_hour_wib": 23}
 
     def run_check(self, resp, now, token="t"):
         import os
@@ -1117,8 +1117,37 @@ class CommitDayTests(unittest.TestCase):
     def test_after_boundary_evaluates_today(self):
         from datetime import datetime, timezone
         rows = self.run_check(self.cc([(False, 1)]),
-                              datetime(2026, 12, 2, 0, 5, tzinfo=timezone.utc))  # 07:05 WIB
-        self.assertIn("2026-12-02", rows[0][3])
+                              datetime(2026, 12, 1, 16, 5, tzinfo=timezone.utc))  # 23:05 WIB
+        self.assertIn("2026-12-01", rows[0][3])
+        self.assertIn("graded today", rows[0][3])
+
+    def test_morning_run_grades_the_day_that_ended(self):
+        # The 17 Dec case: GitHub delayed the 23:30 run to 06:10 WIB, and the
+        # check graded a day six hours old. It must grade the day that ended.
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 1)]),
+                              datetime(2026, 12, 16, 23, 10, tzinfo=timezone.utc))  # 06:10 WIB Dec 17
+        self.assertEqual([r[1] for r in rows], [patuh.PASS])
+        self.assertIn("2026-12-16", rows[0][3])
+        self.assertTrue(rows[0][3].startswith("2026-12-16 (WIB)"), rows[0][3])
+        self.assertIn("graded the last completed day", rows[0][3])
+        self.assertIn("06:10 WIB", rows[0][3])
+        self.assertTrue(self.variables["from"].startswith("2026-12-16T00:00:00"))
+
+    def test_morning_run_on_a_commit_less_day_still_fails(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([]),
+                              datetime(2026, 12, 16, 23, 10, tzinfo=timezone.utc))  # 06:10 WIB Dec 17
+        self.assertEqual([r[1] for r in rows], [patuh.FAIL])
+        self.assertIn("2026-12-16", rows[0][3])
+        self.assertIn("no commits on any public repository", rows[0][3])
+
+    def test_late_night_run_grades_that_day(self):
+        from datetime import datetime, timezone
+        rows = self.run_check(self.cc([(False, 2)]),
+                              datetime(2026, 12, 1, 16, 45, tzinfo=timezone.utc))  # 23:45 WIB
+        self.assertIn("2026-12-01", rows[0][3])
+        self.assertIn("graded today", rows[0][3])
 
     def test_private_commits_do_not_count(self):
         from datetime import datetime, timezone
