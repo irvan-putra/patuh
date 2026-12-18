@@ -316,6 +316,91 @@ class AIDeclarationTests(unittest.TestCase):
             self.assertTrue(reason.strip(), "%s has no reason" % name)
 
 
+class CommitIdentityTests(unittest.TestCase):
+    """A placeholder identity fails; a third party's and a bot's never do."""
+    RULE = patuh.DEFAULT_COMMIT_IDENTITY
+
+    def run_check(self, repos, logs):
+        def log(owner, repo, workdir):
+            v = logs.get(repo)
+            if isinstance(v, Exception):
+                raise v
+            return v or []
+        r = patuh.Report()
+        patuh.check_commit_identity(r, repos, self.RULE, "/tmp/none", log=log)
+        return r.rows
+
+    @staticmethod
+    def c(sha, an="irvan-putra", ae="irvan.putra@gmail.com", cn="irvan-putra",
+          ce="irvan.putra@gmail.com", date="2026-12-18T10:00:00+07:00"):
+        return {"sha": sha, "author": (an, ae), "committer": (cn, ce), "date": date}
+
+    def test_the_owner_alone_passes(self):
+        rows = self.run_check([{"name": "a"}], {"a": [self.c("a1"), self.c("a2")]})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("no placeholder identity in 2 commits across 1 repositories", rows[0][3])
+
+    def test_both_approved_name_forms_pass(self):
+        rows = self.run_check([{"name": "a"}],
+                              {"a": [self.c("a1"), self.c("a2", an="Irvan Putra")]})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_placeholder_author_fails_and_names_the_address(self):
+        rows = self.run_check([{"name": "bendang"}],
+                              {"bendang": [self.c("b1", "Instinct Agent", "agent@instinct.com"),
+                                           self.c("b2", "Instinct Agent", "agent@instinct.com"),
+                                           self.c("b3")]})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL, patuh.FAIL])
+        self.assertIn("author Instinct Agent <agent@instinct.com> on 2 of 3 commits", rows[0][3])
+        self.assertIn("newest b1", rows[0][3])
+        self.assertIn("irvan.putra@gmail.com", rows[0][3])
+        self.assertEqual(rows[1][0], "(registry)")
+
+    def test_placeholder_committer_fails_even_when_the_author_is_the_owner(self):
+        rows = self.run_check([{"name": "bayang"}],
+                              {"bayang": [self.c("c1", cn="Instinct Agent", ce="agent@instinct.com")]})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("committer Instinct Agent <agent@instinct.com> on 1 of 1 commits", rows[0][3])
+
+    def test_the_invented_address_fails(self):
+        rows = self.run_check([{"name": "kaji"}],
+                              {"kaji": [self.c("k1", "Irvan Putra", "irvan@vanipy.com")]})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("irvan@vanipy.com", rows[0][3])
+
+    def test_the_next_invention_on_his_own_domain_fails_without_being_listed(self):
+        rows = self.run_check([{"name": "kaji"}],
+                              {"kaji": [self.c("k1", "Irvan", "irvanp@vanipy.com")]})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("the owner's own domain", rows[0][3])
+
+    def test_third_parties_and_bots_pass(self):
+        rows = self.run_check([{"name": "senyap"}],
+                              {"senyap": [self.c("s1", "link2xt", "link2xt@testrun.org"),
+                                          self.c("s2", "Claude", "noreply@anthropic.com"),
+                                          self.c("s3", "GitHub", "noreply@github.com"),
+                                          self.c("s4", "dependabot[bot]",
+                                                 "49699333+dependabot[bot]@users.noreply.github.com")]})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_unreadable_history_fails_closed(self):
+        rows = self.run_check([{"name": "a"}, {"name": "b"}],
+                              {"a": [self.c("a1")], "b": OSError("rate limited")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("not proven either way", rows[0][3])
+
+    def test_empty_repository_is_a_skip_not_a_pass(self):
+        rows = self.run_check([{"name": "a"}], {"a": []})
+        self.assertEqual([row[1] for row in rows], [patuh.SKIP, patuh.PASS])
+        self.assertIn("1 empty repositories", rows[1][3])
+
+    def test_a_dirty_repository_never_reads_as_a_registry_pass(self):
+        rows = self.run_check([{"name": "a"}, {"name": "b"}],
+                              {"a": [self.c("a1", "Instinct Agent", "agent@instinct.com")],
+                               "b": [self.c("b1")]})
+        self.assertFalse(any(row[0] == "(registry)" and row[1] == patuh.PASS for row in rows))
+
+
 class RegistryCoverageTests(unittest.TestCase):
     def test_new_inventory_entries_do_not_seed_baselines(self):
         registry_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")

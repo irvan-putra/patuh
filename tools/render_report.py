@@ -37,7 +37,7 @@ CHECK_ORDER = [
     "registry-gone", "registry-unconfirmed", "registry-unlisted",
     "backup", "backup-missing", "backup-coverage",
     "package", "version", "label", "permissions", "naming",
-    "readme", "commit-author", "ai-declaration", "patuh-json",
+    "readme", "commit-author", "commit-identity", "ai-declaration", "patuh-json",
     "icon-single", "icon-variants", "icon-size", "icon-resource",
     "icon-adaptive", "icon-monochrome", "icon-fullcolor",
     "icon-corner", "icon-strip-top", "icon-strip-width",
