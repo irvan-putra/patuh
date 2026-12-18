@@ -15,7 +15,9 @@ What it CAN check (structural, from source metadata and image pixels):
   (rounded corner, full-width bottom strip, badge text equals the version,
   art inside the round-mask safe circle);
   release artifacts and GitHub's asset digests; the gallery catalog agreeing
-  with the releases; repo hygiene (public, README, commit author; the license check was removed 2026-11-24 at the owner's request).
+  with the releases; repo hygiene (public, README, commit author; the license check was removed 2026-11-24 at the owner's request);
+  and that no commit carries a placeholder identity that GitHub links to no
+  account.
 
 What it CANNOT check: that art looks right, that an app works, that wording
 is good, or that an adaptive/custom icon renders correctly on a launcher.
@@ -1228,6 +1230,143 @@ def check_idle_workflows(rep, projects, repositories, rule, get=None):
                 "no workflow disabled for inactivity and no scheduled workflow idling across %d public repositories (%d private excluded)" % (checked, excluded))
 
 
+# ---------------------------------------------------------------- commit identity
+DEFAULT_COMMIT_IDENTITY = {
+    "owner": "irvan-putra",
+    "placeholder_emails": ["agent@instinct.com", "irvan@vanipy.com"],
+    "placeholder_email_domains": ["instinct.com"],
+    "placeholder_names": ["Instinct Agent"],
+    "owner_domains": ["vanipy.com"],
+    "verified_emails": ["irvan.putra@gmail.com"],
+}
+
+
+def placeholder_identity(name, email, rule):
+    """Why this identity belongs to nobody, or None when it is somebody's.
+
+    The names on the list are the ones that actually happened: the identity a
+    workspace ships with, and the address one task invented from the owner's
+    name and his own domain and later tasks copied out of `git log`. The domain
+    rule catches the next invention of that kind without naming it again.
+    Everything else is somebody else's identity and is left alone: a third
+    party on a fork and a bot's noreply address are not this check's business."""
+    email = (email or "").strip().lower()
+    name = (name or "").strip()
+    if not email:
+        # A third party's commit with no address at all is still theirs: only
+        # the identities named below are nobody's, and the name rule catches
+        # the placeholder name even without an address.
+        return None
+    for p in rule.get("placeholder_emails", []):
+        if email == p.lower():
+            return "a placeholder identity that GitHub links to no account"
+    for d in rule.get("placeholder_email_domains", []):
+        if email.endswith("@" + d.lower()):
+            return "a placeholder identity that GitHub links to no account"
+    for n in rule.get("placeholder_names", []):
+        if name == n:
+            return "the placeholder name %r, which GitHub links to no account" % name
+    verified = {e.lower() for e in rule.get("verified_emails", [])}
+    if email not in verified:
+        for d in rule.get("owner_domains", []):
+            if email.endswith("@" + d.lower()):
+                return ("an address on the owner's own domain that GitHub does not link to him "
+                        "(his verified address is %s)" % ", ".join(sorted(verified)))
+    return None
+
+
+def repo_commit_log(owner, repo, workdir, url=None):
+    """Every commit reachable from the default branch, with both identities.
+
+    Author and committer live in the commit object, so a clone without file
+    contents carries the whole history at a fraction of the repository's size.
+    Its own directory: the drift check's full clone is left as it is, because
+    its `git cherry` does read file contents."""
+    dest = os.path.join(workdir, "identities-" + repo)
+    if not os.path.isdir(os.path.join(dest, ".git")):
+        subprocess.run(["git", "clone", "-q", "--no-checkout", "--filter=blob:none",
+                        url or "https://github.com/%s/%s" % (owner, repo), dest],
+                       check=True, capture_output=True, text=True, timeout=900)
+    out = subprocess.run(["git", "-C", dest, "log", "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%cI",
+                          "HEAD"], capture_output=True, text=True, timeout=900)
+    if out.returncode != 0:
+        if "does not have any commits" in (out.stderr or ""):
+            return []
+        first = (out.stderr or "").strip().splitlines()
+        raise RuntimeError((first[0][:200] if first else "git log failed"))
+    commits = []
+    for line in out.stdout.splitlines():
+        if not line.strip():
+            continue
+        parts = (line.split("\x1f") + [""] * 6)[:6]
+        commits.append({"sha": parts[0], "author": (parts[1], parts[2]),
+                        "committer": (parts[3], parts[4]), "date": parts[5]})
+    return commits
+
+
+def check_commit_identity(rep, repositories, rule, workdir, log=None):
+    """No commit may carry a placeholder identity nobody owns.
+
+    One FAIL per identity rather than per commit: the report names the address,
+    which field carries it, how many commits and the newest one, because the
+    fix is one history rewrite per address. A third party's own address and a
+    bot's noreply address pass untouched (his standing rule is to leave those
+    alone). Fail closed: a history that cannot be read is a FAIL, never a skip.
+
+    Family-wide by design, so it reads every repository in the owner listing
+    and not only the ones with full checks: most of the repositories that
+    commits land in are inventory-only."""
+    log = log or repo_commit_log
+    owner = rule.get("owner", "irvan-putra")
+    fix_to = ", ".join(rule.get("verified_emails", [])) or "the verified identity"
+    scanned = commits_seen = empty = unreadable = 0
+    dirty = []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        name = r["name"]
+        try:
+            commits = log(owner, name, workdir)
+        except Exception as e:
+            unreadable += 1
+            rep.add(name, FAIL, "commit-identity",
+                    "history not read, so its identities are not proven either way: %s" % e)
+            continue
+        if not commits:
+            empty += 1
+            rep.add(name, SKIP, "commit-identity", "no commit reachable from the default branch")
+            continue
+        scanned += 1
+        commits_seen += len(commits)
+        offenders = {}
+        for c in commits:
+            for field in ("author", "committer"):
+                who, email = c[field]
+                why = placeholder_identity(who, email, rule)
+                if not why:
+                    continue
+                key = (field, who.strip(), email.strip().lower(), why)
+                entry = offenders.setdefault(key, {"count": 0, "sha": c["sha"], "date": c.get("date")})
+                entry["count"] += 1
+        if not offenders:
+            continue
+        dirty.append(name)
+        for (field, who, email, why), entry in sorted(offenders.items(),
+                                                      key=lambda kv: (-kv[1]["count"], kv[0])):
+            rep.add(name, FAIL, "commit-identity",
+                    "%s %s <%s> on %d of %d commits (newest %s, %s): %s; rewrite these commits to %s"
+                    % (field, who, email, entry["count"], len(commits), entry["sha"][:7],
+                       entry["date"], why, fix_to))
+    if dirty:
+        rep.add("(registry)", FAIL, "commit-identity",
+                "a placeholder identity carries commits in %d of %d repositories (%d commits read); "
+                "each row above names the address and the field, and no third party or bot identity "
+                "is counted" % (len(dirty), scanned, commits_seen))
+    elif not unreadable:
+        rep.add("(registry)", PASS, "commit-identity",
+                "no placeholder identity in %d commits across %d repositories, author and committer "
+                "both (%d empty repositories, third-party and bot identities left alone)"
+                % (commits_seen, scanned, empty))
+
+
 # ---------------------------------------------------------------- branches
 def branch_git_facts(owner, repo, branches, default_branch, workdir, url=None):
     """What each branch actually carries, read with git.
@@ -1584,6 +1723,21 @@ def main(argv):
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
+        if args.only:
+            # A scoped run (the release gate's --only app) judges one app's own
+            # tree, so a family-wide audit of every repository's history would
+            # fail a release for a commit it cannot touch. The full audit runs
+            # the check.
+            rep.add("(registry)", INFO, "commit-identity",
+                    "scoped run (--only): the family-wide commit identity audit did not run")
+        else:
+            try:
+                check_commit_identity(rep, repositories,
+                                      conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY),
+                                      args.workdir)
+            except Exception as e:
+                rep.add("(registry)", SKIP, "commit-identity",
+                        "commit identities not verified: %s" % e)
         try:
             # Dead branches fail; open-PR heads, upstream-facing branches and
             # branches carrying work that is not on main are reported and

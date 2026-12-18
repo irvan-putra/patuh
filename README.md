@@ -40,6 +40,17 @@ For every repo:
   upstream name cannot be read, the check fails; it never skips. A private fork,
   which the public listing does not show, is read live with the audit token, so
   no upstream name is stored here; if the token cannot read it, the check fails.
+- **Commit identity.** No commit on a repository's default branch may carry a
+  placeholder identity that GitHub links to no account: `agent@instinct.com`
+  (and any other address at `instinct.com`, and the name `Instinct Agent`),
+  `irvan@vanipy.com`, or any other address on `vanipy.com` that is not his
+  verified one. Author and committer are both read, over the whole history, from
+  a clone without file contents. A third party's own address and a bot's noreply
+  address pass, because his rule is to leave those alone; a history that cannot
+  be read fails instead of skipping. patuh only reports, so the rewrite stays his
+  decision. This one reads every repository in the owner listing, not only the
+  ones with full checks, and a scoped `--only` run does not run it, so a release
+  gate never fails on another repository's history.
 - **AI declaration.** Every repository carries `AI-DECLARATION.md`. A repository without
   it fails, and a file that cannot be read fails too, so the check never passes on a
   guess. Eight repositories are out of scope, each for a written reason in
