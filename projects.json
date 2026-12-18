@@ -377,6 +377,16 @@
       "notes": "Public research/comparison pages, built by request 2026-11-20 to lay out printer, QR and inbox options. Renamed konteks -> kunjung by owner decision 2026-11-20; same GitHub repo (ID 1465245028), history intact, old konteks URL redirects. Web hygiene and naming checks only; no Android artifacts."
     },
     {
+      "app": "masak",
+      "repo": "masak",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
+      "fork": false,
+      "archived": false
+    },
+    {
       "app": "menit",
       "repo": "menit",
       "kind": "android-app",
