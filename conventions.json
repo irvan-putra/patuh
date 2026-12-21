@@ -55,7 +55,7 @@
   "idle_workflows": {
     "owner": "irvan-putra",
     "idle_days": 45,
-    "source": "Moved from saksi's idle-workflows check 2026-12-01, Irvan (WhatsApp 10:10-10:11): the idle scheduled workflow audit belongs to patuh. Fail closed for public repos: an unreadable workflow list is a failure, not a skip. Updated 2026-12-08 21:11, Irvan (WhatsApp): private repos are excluded from this check; the gate has no token that can read them. GitHub disables schedules after 60 days without repository activity; 45 days is the early-warning line."
+    "source": "This repo's idle-workflows check, moved in 2026-12-01, Irvan (WhatsApp 10:10-10:11): the idle scheduled workflow audit belongs to patuh. Fail closed for public repos: an unreadable workflow list is a failure, not a skip. Updated 2026-12-08 21:11, Irvan (WhatsApp): private repos are excluded from this check; the gate has no token that can read them. GitHub disables schedules after 60 days without repository activity; 45 days is the early-warning line."
   },
   "commit_day": {
     "owner": "irvan-putra",

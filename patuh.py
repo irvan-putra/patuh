@@ -955,7 +955,7 @@ def check_registry_coverage(rep, projects, repositories, repo_state=None):
     A repository on GitHub that the registry does not know fails. So does a
     registry entry whose repository is gone: a deleted repo is pruned, never
     parked as an open REVIEW question (Irvan asked on WhatsApp 2026-12-09
-    19:08 why the deleted saksi repo was still listed as REVIEW). Only a 404
+    19:08 why a deleted repo was still listed as REVIEW). Only a 404
     from GitHub counts as deleted; an unanswered lookup stays REVIEW, because
     patuh never passes or fails a repository on a guess."""
     registered = {p["repo"] for p in projects}
@@ -1103,8 +1103,8 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
 
 def check_commit_day(rep, rule, post=None, now=None):
     """Every WIB day has at least one commit on some repository, public or
-    private; private repositories are counted, never named. Moved from
-    saksi's commit-day check (Irvan, WhatsApp 2026-12-01 10:41). Runs
+    private; private repositories are counted, never named. The commit-day check, moved into
+    this repo (Irvan, WhatsApp 2026-12-01 10:41). Runs
     daily on its own workflow, not in the weekly audit.
 
     Every run grades the last completed WIB day, whatever hour it runs. The
@@ -1163,8 +1163,8 @@ def check_idle_workflows(rep, projects, repositories, rule, get=None):
     scheduled workflow runs in a repository inactive idle_days or longer
     (GitHub disables schedules after 60 days without repository activity;
     the API exposes no countdown, so this is the early-warning line).
-    Moved from saksi's idle-workflows check (Irvan, WhatsApp 2026-12-01
-    10:10-10:11). Read-only: reports only. Fail closed: a repository whose
+    This repo's idle-workflows check, moved in (Irvan, WhatsApp
+    2026-12-01 10:10-10:11). Read-only: reports only. Fail closed: a repository whose
     workflow list cannot be read is a FAIL, never a skip. Registered
     private repositories are excluded entirely (Irvan, WhatsApp 2026-12-08
     21:11): the gate has no token that can read them."""

@@ -438,7 +438,7 @@ class RegistryCoverageTests(unittest.TestCase):
 
     def test_registered_repo_deleted_on_github_fails(self):
         r = patuh.Report()
-        patuh.check_registry_coverage(r, [{"repo": "saksi"}], [],
+        patuh.check_registry_coverage(r, [{"repo": "removed-repo"}], [],
                                       lambda name: ("gone", ""))
         self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-gone") for row in r.rows))
         # a deleted entry must not also be reported as covered
@@ -464,7 +464,7 @@ class RegistryCoverageTests(unittest.TestCase):
             def not_found(url):
                 raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
             patuh.api_get = not_found
-            self.assertEqual(patuh.live_repo_state("irvan-putra", "saksi"), ("gone", ""))
+            self.assertEqual(patuh.live_repo_state("irvan-putra", "removed-repo"), ("gone", ""))
 
             def rate_limited(url):
                 raise urllib.error.HTTPError(url, 403, "rate limited", {}, None)

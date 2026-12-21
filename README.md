@@ -60,7 +60,7 @@ For every repo:
 - **Idle workflows.** No workflow is disabled by GitHub for inactivity, and no
   scheduled workflow sits in a repository inactive 45+ days (GitHub disables
   schedules after 60). Registered private repos are read live with the audit
-  token. This check moved here from saksi on 2026-12-01.
+  token. This check moved into this repo on 2026-12-01.
 - **Commit-day.** Its own daily workflow (23:30 WIB), not the weekly audit:
   the WIB day must have at least one commit on a public repository, counted
   via the contributions API with the run's own token. Public repositories
@@ -70,7 +70,7 @@ For every repo:
   have had a full day to settle (17 Dec read 8 commits at 01:31 and 64 at
   09:53). A day with no commit still fails, on the next run. The line names
   the graded day and the run time, so a red always says which day it is
-  about. This check moved here from saksi on 2026-12-01.
+  about. This check moved into this repo on 2026-12-01.
 - **Names.** New names have no L or R and do not start with I. Old names are
   allowed, with a warning.
 - **Gallery.** Every app has a card in kaji's gallery, and the card version
