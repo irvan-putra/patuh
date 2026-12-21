@@ -1,6 +1,6 @@
 name: commit-day
 # Daily at 23:30 WIB: FAILs when the WIB day has no commit on a public
-# repository. Moved from saksi on 2026-12-01 at his ask. Every run grades
+# repository. Moved into this repo on 2026-12-01 at his ask. Every run grades
 # the last completed WIB day, whatever hour it runs, so the 23:30 run
 # grades yesterday - a day GitHub's contribution counts have had a full day
 # to settle, which matters because 17 Dec read 8 commits at 01:31 and 64 at
