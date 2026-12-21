@@ -53,7 +53,7 @@ on:
         type: string
         default: ""
       candidate_version:
-        description: "optional candidate version for the byte check when the release flow stamps the version after checkout (e.g. intodo). Default: versionName read from the checked-out source."
+        description: "optional candidate version for the byte check when the release flow stamps the version after checkout (e.g. tindak). Default: versionName read from the checked-out source."
         type: string
         default: ""
 jobs:
