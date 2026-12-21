@@ -757,6 +757,8 @@
         "android.permission.INTERNET"
       ],
       "icon_mode": "family",
+      "license_baseline": "AGPL-3.0",
+      "license_note": "AGPL-3.0 LICENSE file added 2026-12-21 at the owner's decision, the same licence as tangkai. Nothing recorded a licence for this repo before: the entry carried no licence field, and patuh's licence check itself was removed 2026-11-24 at his request, so this baseline records the licence rather than gating it.",
       "baseline_source": "Re-seeded 2026-11-29 on the owner's request of the same day: self-update is cancelled and the in-app updater (UpdateCheck, UpdateInstall, InstallStatusReceiver) is removed, so the REQUEST_INSTALL_PACKAGES permission goes with it; updates are manual downloads from Releases. INTERNET stays for feed sync. An earlier 2026-11-29 baseline had dropped the removed bot runtime's permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)."
     },
     {
