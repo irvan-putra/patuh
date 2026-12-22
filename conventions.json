@@ -15,23 +15,28 @@
   },
   "commit_identity": {
     "owner": "irvan-putra",
-    "placeholder_emails": [
-      "agent@instinct.com",
-      "irvan@vanipy.com"
-    ],
-    "placeholder_email_domains": [
-      "instinct.com"
-    ],
-    "placeholder_names": [
-      "Instinct Agent"
-    ],
-    "owner_domains": [
-      "vanipy.com"
-    ],
     "verified_emails": [
-      "irvan.putra@gmail.com"
+      "irvan.putra@gmail.com",
+      "irvan-putra@users.noreply.github.com"
     ],
-    "source": "Irvan, app chat 2026-12-18 20:50: 'yes' to a patuh check that fails on a commit carrying a placeholder identity, and never on a third party's own address or a bot's noreply address, because his standing rule is to leave those alone. Two placeholders were real: the identity a workspace ships with (agent@instinct.com, 203 commits across 7 repositories on 2026-12-18, 94 of bendang's last 100) and irvan@vanipy.com, which one task invented from his name and his domain on 2026-12-13 and later tasks copied out of git log until the sweep of 2026-12-18. The owner-domain rule catches the next invention of that kind without naming it. Author and committer are both read, over every commit reachable from the default branch. patuh reports and never rewrites: the rewrite is a separate decision."
+    "third_party_emails": {
+      "haskell@edom.web.id": "Erik Dominikus, haskell-intro's author",
+      "me.sofian.hadiwijaya@gmail.com": "Sofian Hadiwijaya, adaptek's co-author",
+      "sofian@warungpintar.co": "Sofian Hadiwijaya's work address on those same commits",
+      "noreply@anthropic.com": "Claude, credited on pythonid-10-2026",
+      "vnprojectid@gmail.com": "Exo, vnproject.id's one commit through the web UI",
+      "110706877+kusumaman@users.noreply.github.com": "Kusumaman, vnproject.id's one commit",
+      "adithyarowi@gmail.com": "Adithya Rowi, Rapi's founder: the two Hello World commits in sapi are his (Irvan, app chat 2026-12-22)"
+    },
+    "bot_patterns": [
+      "[bot]",
+      "noreply@github.com"
+    ],
+    "guard_paths": [
+      "ci/git-identity.sh",
+      "ci/push.sh"
+    ],
+    "source": "An allowlist, not a blacklist (rewritten 2026-12-22 after the sweep he asked for: 'i saw some commits on Bendang has wrong authors, recheck our repos again and fix them'). The blacklist of 2026-12-18 named agent@instinct.com, irvan@vanipy.com and the name 'Instinct Agent'; the next inventions were agent@instinct.local (9 commits), singgah@users.noreply.github.com (19) and bendang <dev@vanipy.com> (25), each invisible to a rule written for the one before it. So what passes is only what he has verified, the third parties recorded above with their reason, and bots; everything else fails whatever shape it takes. Author and committer are both read, over every branch and tag a clone fetches (pull-request head refs are not fetched, so a commit that only ever lived there is outside the check). Forks are skipped: their history is upstream's. patuh reports and never rewrites: the rewrite is a separate decision."
   },
   "fork_names": {
     "owner": "irvan-putra",

@@ -40,17 +40,33 @@ For every repo:
   upstream name cannot be read, the check fails; it never skips. A private fork,
   which the public listing does not show, is read live with the audit token, so
   no upstream name is stored here; if the token cannot read it, the check fails.
-- **Commit identity.** No commit on a repository's default branch may carry a
-  placeholder identity that GitHub links to no account: `agent@instinct.com`
-  (and any other address at `instinct.com`, and the name `Instinct Agent`),
-  `irvan@vanipy.com`, or any other address on `vanipy.com` that is not his
-  verified one. Author and committer are both read, over the whole history, from
-  a clone without file contents. A third party's own address and a bot's noreply
-  address pass, because his rule is to leave those alone; a history that cannot
-  be read fails instead of skipping. patuh only reports, so the rewrite stays his
-  decision. This one reads every repository in the owner listing, not only the
-  ones with full checks, and a scoped `--only` run does not run it, so a release
-  gate never fails on another repository's history.
+- **Commit identity.** No commit on any branch may carry an identity this family
+  does not know. An allowlist, not a list of the addresses that have gone wrong
+  before: his verified addresses pass (`irvan.putra@gmail.com`,
+  `irvan-putra@users.noreply.github.com`), so do the third parties recorded with
+  their reason in `conventions.json` (`third_party_emails`) and bots, and
+  everything else fails whatever shape it takes. The blacklist this replaced
+  named `agent@instinct.com`, `irvan@vanipy.com` and the name `Instinct Agent`,
+  and the next inventions were `agent@instinct.local`,
+  `singgah@users.noreply.github.com` and `bendang <dev@vanipy.com>`, each one
+  invisible to a rule written for the one before it (sweep of 2026-12-22). Author
+  and committer are both read, over every branch and tag, from a clone without
+  file contents; pull-request head refs are not fetched by a clone, so a commit
+  that only ever lived there is outside this check. Forks are skipped, because
+  their history is upstream's. A history that cannot be read fails instead of
+  skipping. patuh only reports, so the rewrite stays his decision. This one reads
+  every repository in the owner listing, and a scoped `--only` run reads that
+  app's own repositories, so a push gate catches its own history and a release
+  gate never fails on another repository's.
+- **Push guard.** Every repository carries `ci/git-identity.sh` and `ci/push.sh`,
+  byte-identical to patuh's own copies. The first sets the one checked commit
+  identity and asks git what it will actually write; the second refuses to push
+  a commit whose author or committer is not that identity (or a bot's, or an
+  address named in `PUSH_IDENTITY_ALLOW` for that push), then reads the branch
+  back from the remote. A missing or drifted copy fails, because that is how an
+  environment quietly goes back to inventing an address. `tools/sync_push_guard.py`
+  puts patuh's copies into a clone; the change is made in patuh first. Forks and
+  private repositories are outside the public listing this check reads.
 - **AI declaration.** Every repository carries `AI-DECLARATION.md`. A repository without
   it fails, and a file that cannot be read fails too, so the check never passes on a
   guess. Eight repositories are out of scope, each for a written reason in
