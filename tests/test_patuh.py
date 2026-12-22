@@ -1838,6 +1838,84 @@ class RecordContributorTests(unittest.TestCase):
         self.assertTrue(mod.bot("GitHub", "noreply@github.com"))
         self.assertFalse(mod.bot("Someone", "someone@example.org"))
 
+    def commit(self, author, committer=None):
+        """One commit, in the shape a push payload carries it."""
+        payload = {"author": {"name": author[0], "email": author[1]}}
+        if committer is not None:
+            payload["committer"] = {"name": committer[0], "email": committer[1]}
+        return {"commit": payload}
+
+    def test_only_the_author_is_recorded(self):
+        """A committer is whoever ran the command, never the person whose work it
+        is. The agent identity this family's pushes were committed under reached
+        the allowlist from exactly this shape: an author the repository records
+        and a committer it does not (bendang fc72de0, pull request #63)."""
+        mod = self.module()
+        new, refused = mod.new_entries(
+            [self.commit(("irvan-putra", "irvan.putra@gmail.com"),
+                         ("Instinct Agent", "agent@instinct.com"))],
+            {"irvan.putra@gmail.com"})
+        self.assertEqual(new, {})
+        self.assertEqual(refused, [])
+
+    def test_an_invented_address_is_refused(self):
+        """Every shape an agent has invented in this family's history is refused
+        by shape, not by name, so the next invention is caught too."""
+        mod = self.module()
+        for address in ("agent@instinct.com", "agent@instinct.local",
+                        "irvan@vanipy.com", "dev@vanipy.com",
+                        "singgah@users.noreply.github.com", "someone@box.local"):
+            new, refused = mod.new_entries([self.commit(("Someone", address))], set())
+            self.assertEqual(new, {}, address)
+            self.assertEqual([email for email, _ in refused], [address], address)
+
+    def test_a_real_author_is_recorded(self):
+        """The refusals above are not the whole rule: a person still gets in."""
+        mod = self.module()
+        new, refused = mod.new_entries(
+            [self.commit(("Someone", "someone@example.org"))], set())
+        self.assertEqual(new, {"someone@example.org": "Someone"})
+        self.assertEqual(refused, [])
+
+    def test_a_github_noreply_address_with_an_account_is_a_person(self):
+        mod = self.module()
+        address = "12345+someone@users.noreply.github.com"
+        new, refused = mod.new_entries([self.commit(("Someone", address))], set())
+        self.assertEqual(new, {address: "Someone"})
+        self.assertEqual(refused, [])
+
+    def test_a_pull_request_records_nobody(self):
+        """A contribution is accepted when it lands, and an open pull request has
+        not landed. This is the rule the recorder broke on 2026-12-22.
+
+        Both refs a pull request event can carry: a pull_request event's
+        refs/pull/<n>/merge, and pull_request_target's, which is the base branch
+        and so passes every other check here."""
+        mod = self.module()
+        for ref in ("refs/pull/63/merge", "refs/heads/main"):
+            with self.assertRaises(mod.Refused, msg=ref):
+                mod.pushed_branch({"pull_request": {"number": 63}, "ref": ref}, "main")
+
+    def test_a_push_to_a_side_branch_records_nobody(self):
+        mod = self.module()
+        with self.assertRaises(mod.Refused):
+            mod.pushed_branch({"ref": "refs/heads/checks/visual-geometry-main"}, "main")
+
+    def test_a_push_to_the_default_branch_records(self):
+        mod = self.module()
+        self.assertEqual(mod.pushed_branch({"ref": "refs/heads/main"}, "main"), "main")
+
+    def test_the_workflow_records_only_from_a_push_to_the_default_branch(self):
+        """The trigger and the script say the same thing: a pull_request trigger
+        is what ran the recorder on an open pull request, and the script refuses
+        that event, but only this half stops the run happening at all."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        text = pathlib.Path(root, ".github", "workflows", "contributors.yml").read_text()
+        triggers = text.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("push:", triggers)
+        self.assertIn("branches: [main]", triggers)
+        self.assertNotIn("pull_request", triggers)
+
 
 if __name__ == "__main__":
         unittest.main(verbosity=2)
