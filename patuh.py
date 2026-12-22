@@ -1880,11 +1880,16 @@ def main(argv):
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         guard_src = os.path.dirname(os.path.abspath(__file__))
         for name in sorted({p["repo"] for p in projects}):
-            local = os.path.join(args.workdir, "clones", name)
-            if not os.path.isdir(os.path.join(local, ".git")):
+            # The gate's workdir is already the clones directory, so the caller's
+            # tree is <workdir>/<repo> there, while a local run keeps it at
+            # <workdir>/clones/<repo>. Both are checked, in that order.
+            candidates = [os.path.join(args.workdir, "clones", name),
+                          os.path.join(args.workdir, name)]
+            local = next((c for c in candidates if os.path.isdir(os.path.join(c, ".git"))), None)
+            if local is None:
                 rep.add(name, FAIL, "commit-identity",
                         "candidate checkout not found at %s, so its identities are not proven either way"
-                        % local)
+                        % " or ".join(candidates))
                 continue
             try:
                 check_commit_identity(rep, [{"name": name}], rule, args.workdir,
