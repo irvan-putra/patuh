@@ -70,7 +70,10 @@ For every repo:
   `PUSH_IDENTITY_ALLOW` for that push, then reads the branch back from the remote.
   `CONTRIBUTORS` is each repository's own list of people, so it is required and
   never compared, and the workflow records a newcomer from the pull request that
-  brings them. A missing or drifted copy fails, because that is how an environment
+  brings them, or from the push that lands their work when the pull request came
+  from a fork and could not write. The workflow runs on `pull_request` and `push`:
+  GitHub's default event policy blocks `pull_request_target` in public
+  repositories, so a workflow starting with it never loads at all. A missing or drifted copy fails, because that is how an environment
   quietly goes back to inventing an address. `tools/sync_push_guard.py` puts
   patuh's copies into a clone and creates an empty `CONTRIBUTORS` where a
   repository has none; the change is made in patuh first. Forks and private
