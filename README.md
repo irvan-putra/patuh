@@ -69,12 +69,16 @@ For every repo:
   maintainer's, the people in `CONTRIBUTORS`), a bot's, or one named in
   `PUSH_IDENTITY_ALLOW` for that push, then reads the branch back from the remote.
   `CONTRIBUTORS` is each repository's own list of people, so it is required and
-  never compared, and the workflow records a newcomer from the pull request that
-  brings them, or from the push that lands their work when the pull request came
-  from a fork and could not write. The workflow runs on `pull_request` and `push`:
-  GitHub's default event policy blocks `pull_request_target` in public
-  repositories, so a workflow starting with it never loads at all. A missing or drifted copy fails, because that is how an environment
-  quietly goes back to inventing an address. `tools/sync_push_guard.py` puts
+  never compared, and the workflow records a newcomer from the push to the default
+  branch that lands their work: recording is part of accepting a contribution, and
+  an open pull request has not been accepted. It reads commit authors only, never
+  committers, and refuses every address shape the identity check refuses, so the
+  list it writes can never widen itself with an invention (2026-12-22, after
+  bendang recorded an agent identity from an open pull request, fc72de0). The
+  workflow runs on `push` alone: GitHub's default event policy blocks
+  `pull_request_target` in public repositories, so a workflow starting with it
+  never loads at all. A missing or drifted copy fails, because that is how an
+  environment quietly goes back to inventing an address. `tools/sync_push_guard.py` puts
   patuh's copies into a clone and creates an empty `CONTRIBUTORS` where a
   repository has none; the change is made in patuh first. Forks and private
   repositories are outside the public listing this check reads.
