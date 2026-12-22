@@ -38,7 +38,7 @@ else
     range="HEAD"
 fi
 
-bad=$(git log --format='%H%x09%an <%ae>%x09%cn <%ce>' "$range" | awk -F'\t' -v ok="$GIT_IDENTITY_EMAIL" -v allow="${PUSH_IDENTITY_ALLOW:-}" '
+bad=$(git log --format='%H%x09%an <%ae>%x09%cn <%ce>' "$range" | awk -F'\t' -v ok="$GIT_IDENTITY_EMAIL" -v also="$GIT_IDENTITY_ALSO" -v allow="${PUSH_IDENTITY_ALLOW:-}" '
 BEGIN { n = split(allow, list, " "); for (i = 1; i <= n; i++) if (list[i] != "") allowed[list[i]] = 1 }
 {
     for (f = 2; f <= 3; f++) {
@@ -46,7 +46,7 @@ BEGIN { n = split(allow, list, " "); for (i = 1; i <= n; i++) if (list[i] != "")
         email = who
         sub(/^.*</, "", email)
         sub(/>.*$/, "", email)
-        if (email == ok) continue
+        if (email == ok || email == also) continue
         if (email in allowed) continue
         if (email ~ /\[bot\]/ || email == "noreply@github.com") continue
         printf "%s %s\n", substr($1, 1, 12), who
