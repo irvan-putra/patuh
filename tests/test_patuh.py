@@ -317,7 +317,7 @@ class AIDeclarationTests(unittest.TestCase):
 
 
 class CommitIdentityTests(unittest.TestCase):
-    """A placeholder identity fails; a third party's and a bot's never do."""
+    """An identity nobody owns fails; his, a recorded third party's and a bot's never do."""
     RULE = patuh.DEFAULT_COMMIT_IDENTITY
 
     def run_check(self, repos, logs):
@@ -327,7 +327,8 @@ class CommitIdentityTests(unittest.TestCase):
                 raise v
             return v or []
         r = patuh.Report()
-        patuh.check_commit_identity(r, repos, self.RULE, "/tmp/none", log=log)
+        patuh.check_commit_identity(r, repos, self.RULE, "/tmp/none", log=log,
+                                    branches=lambda workdir, repo, sha: ["main"])
         return r.rows
 
     @staticmethod
@@ -338,7 +339,7 @@ class CommitIdentityTests(unittest.TestCase):
     def test_the_owner_alone_passes(self):
         rows = self.run_check([{"name": "a"}], {"a": [self.c("a1"), self.c("a2")]})
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
-        self.assertIn("no placeholder identity in 2 commits across 1 repositories", rows[0][3])
+        self.assertIn("no unowned identity in 2 commits across 1 repositories", rows[0][3])
 
     def test_both_approved_name_forms_pass(self):
         rows = self.run_check([{"name": "a"}],
@@ -353,6 +354,7 @@ class CommitIdentityTests(unittest.TestCase):
         self.assertEqual([row[1] for row in rows], [patuh.FAIL, patuh.FAIL])
         self.assertIn("author Instinct Agent <agent@instinct.com> on 2 of 3 commits", rows[0][3])
         self.assertIn("newest b1", rows[0][3])
+        self.assertIn("on main", rows[0][3])
         self.assertIn("irvan.putra@gmail.com", rows[0][3])
         self.assertEqual(rows[1][0], "(registry)")
 
@@ -368,20 +370,38 @@ class CommitIdentityTests(unittest.TestCase):
         self.assertEqual(rows[0][1], patuh.FAIL)
         self.assertIn("irvan@vanipy.com", rows[0][3])
 
-    def test_the_next_invention_on_his_own_domain_fails_without_being_listed(self):
-        rows = self.run_check([{"name": "kaji"}],
-                              {"kaji": [self.c("k1", "Irvan", "irvanp@vanipy.com")]})
-        self.assertEqual(rows[0][1], patuh.FAIL)
-        self.assertIn("the owner's own domain", rows[0][3])
+    def test_a_shape_the_blacklist_never_named_still_fails(self):
+        """The three that the old list missed, one test each."""
+        for who, email in (("Instinct", "agent@instinct.local"),
+                           ("bendang", "dev@vanipy.com"),
+                           ("singgah", "singgah@users.noreply.github.com"),
+                           ("singgah-bot", "singgah@users.noreply.github.com")):
+            rows = self.run_check([{"name": "r"}], {"r": [self.c("x1", who, email)]})
+            self.assertEqual(rows[0][1], patuh.FAIL, "%s <%s> should fail" % (who, email))
+            self.assertIn(email, rows[0][3])
 
-    def test_third_parties_and_bots_pass(self):
-        rows = self.run_check([{"name": "senyap"}],
-                              {"senyap": [self.c("s1", "link2xt", "link2xt@testrun.org"),
-                                          self.c("s2", "Claude", "noreply@anthropic.com"),
-                                          self.c("s3", "GitHub", "noreply@github.com"),
-                                          self.c("s4", "dependabot[bot]",
-                                                 "49699333+dependabot[bot]@users.noreply.github.com")]})
+    def test_the_message_says_how_to_record_a_real_third_party(self):
+        rows = self.run_check([{"name": "a"}],
+                              {"a": [self.c("a1", "Someone", "someone@example.org")]})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("third_party_emails", rows[0][3])
+
+    def test_recorded_third_parties_and_bots_pass(self):
+        rows = self.run_check([{"name": "sapi"}],
+                              {"sapi": [self.c("s1", "Adithya Rowi", "adithyarowi@gmail.com"),
+                                        self.c("s2", "Claude", "noreply@anthropic.com"),
+                                        self.c("s3", "GitHub", "noreply@github.com"),
+                                        self.c("s4", "dependabot[bot]",
+                                               "49699333+dependabot[bot]@users.noreply.github.com"),
+                                        self.c("s5", "github-actions[bot]",
+                                               "41898282+github-actions[bot]@users.noreply.github.com")]})
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_a_fork_is_skipped_because_its_history_is_upstreams(self):
+        rows = self.run_check([{"name": "senyap", "fork": True}],
+                              {"senyap": [self.c("s1", "link2xt", "link2xt@testrun.org")]})
+        self.assertEqual(rows[0][1], patuh.PASS)
+        self.assertIn("1 forks skipped", rows[0][3])
 
     def test_unreadable_history_fails_closed(self):
         rows = self.run_check([{"name": "a"}, {"name": "b"}],
@@ -399,6 +419,67 @@ class CommitIdentityTests(unittest.TestCase):
                               {"a": [self.c("a1", "Instinct Agent", "agent@instinct.com")],
                                "b": [self.c("b1")]})
         self.assertFalse(any(row[0] == "(registry)" and row[1] == patuh.PASS for row in rows))
+
+
+class PushGuardTests(unittest.TestCase):
+    """Every repository carries patuh's own two push-guard files, byte for byte."""
+    RULE = patuh.DEFAULT_COMMIT_IDENTITY
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.dir, "ci"))
+        for p in self.RULE["guard_paths"]:
+            with open(os.path.join(self.dir, p), "w", encoding="utf-8") as f:
+                f.write("canonical %s\n" % p)
+
+    @staticmethod
+    def contents(body):
+        import base64
+        return {"path": "x", "encoding": "base64",
+                "content": base64.b64encode(body.encode()).decode()}
+
+    def run_check(self, repos, bodies):
+        def get(url):
+            path = url.rsplit("/contents/", 1)[-1]
+            body = bodies.get(path)
+            if body is None:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return self.contents(body)
+        r = patuh.Report()
+        patuh.check_push_guard(r, repos, self.RULE, self.dir, get=get)
+        return r.rows
+
+    def canonical(self):
+        out = {}
+        for p in self.RULE["guard_paths"]:
+            with open(os.path.join(self.dir, p), encoding="utf-8") as f:
+                out[p] = f.read()
+        return out
+
+    def test_matching_copies_pass(self):
+        rows = self.run_check([{"name": "a"}], self.canonical())
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("byte-identical", rows[0][3])
+
+    def test_a_drifted_copy_fails_and_names_the_tool(self):
+        bodies = self.canonical()
+        bodies["ci/push.sh"] = "an older copy\n"
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("ci/push.sh differs", rows[0][3])
+        self.assertIn("sync_push_guard.py", rows[0][3])
+
+    def test_a_missing_copy_fails(self):
+        bodies = self.canonical()
+        del bodies["ci/git-identity.sh"]
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("missing or unreadable", rows[0][3])
+
+    def test_forks_and_private_repositories_are_outside(self):
+        rows = self.run_check([{"name": "f", "fork": True}, {"name": "p", "private": True}], {})
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("1 forks and 1 private", rows[0][3])
 
 
 class RegistryCoverageTests(unittest.TestCase):
