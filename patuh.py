@@ -1320,6 +1320,30 @@ def repo_commit_log(owner, repo, workdir, url=None):
     return commits
 
 
+def local_commit_log(local_dir):
+    """Every commit a local checkout carries, with both identities.
+
+    The release gate runs offline on the caller's candidate tree, so there is no
+    clone to make: this reads the checkout in front of it, which with the
+    default checkout depth is the commit being pushed, and more when the caller
+    fetched more. A commit that is about to land is the one worth catching."""
+    def log(owner, repo, workdir):
+        out = subprocess.run(["git", "-C", local_dir, "log", "--all",
+                              "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%cI"],
+                             capture_output=True, text=True, timeout=300)
+        if out.returncode != 0:
+            raise RuntimeError((out.stderr or "git log failed").strip()[:200])
+        commits = []
+        for line in out.stdout.splitlines():
+            if not line.strip():
+                continue
+            parts = (line.split("\x1f") + [""] * 6)[:6]
+            commits.append({"sha": parts[0], "author": (parts[1], parts[2]),
+                            "committer": (parts[3], parts[4]), "date": parts[5]})
+        return commits
+    return log
+
+
 def commit_branches(workdir, repo, sha):
     """The branches a commit sits on, as the report names them."""
     dest = os.path.join(workdir, "identities-" + repo)
@@ -1329,7 +1353,8 @@ def commit_branches(workdir, repo, sha):
     return sorted(n for n in names if n and n != "HEAD")
 
 
-def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=None):
+def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=None,
+                          where="every branch and tag"):
     """No commit may carry an identity this family does not know.
 
     One FAIL per identity rather than per commit: the report names the address,
@@ -1391,17 +1416,17 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
                        entry["date"], ", ".join(where), why, fix_to))
     if dirty:
         rep.add("(registry)", FAIL, "commit-identity",
-                "an identity nobody owns carries commits in %d of %d repositories (%d commits read "
-                "on every branch); each row above names the address, the field and the branches"
-                % (len(dirty), scanned, commits_seen))
+                "an identity nobody owns carries commits in %d of %d repositories (%d commits read, "
+                "%s); each row above names the address, the field and where it sits"
+                % (len(dirty), scanned, commits_seen, where))
     elif not unreadable:
         rep.add("(registry)", PASS, "commit-identity",
-                "no unowned identity in %d commits across %d repositories, every branch, author and "
-                "committer both (%d empty repositories, %d forks skipped, pull-request heads not "
-                "fetched by a clone)" % (commits_seen, scanned, empty, forks))
+                "no unowned identity in %d commits across %d repositories, %s, author and committer "
+                "both (%d empty repositories, %d forks skipped, pull-request heads not fetched by a "
+                "clone)" % (commits_seen, scanned, where, empty, forks))
 
 
-def check_push_guard(rep, repositories, rule, source_dir, get=None):
+def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None):
     """Every repository carries the same two files, byte for byte.
 
     ci/git-identity.sh is the one checked identity and ci/push.sh refuses to
@@ -1409,7 +1434,9 @@ def check_push_guard(rep, repositories, rule, source_dir, get=None):
     that is where an agent's clone finds them, and they are copies of patuh's
     own files: a copy that drifts, or that is missing, is how an environment
     quietly goes back to inventing an address. Forks and private repositories
-    are outside the public listing this check reads."""
+    are outside the public listing this check reads. `reader` replaces the API
+    with any callable that returns a path's bytes, which is how the offline
+    release gate reads the candidate checkout it already has."""
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
     paths = rule.get("guard_paths", ["ci/git-identity.sh", "ci/push.sh"])
@@ -1430,10 +1457,13 @@ def check_push_guard(rep, repositories, rule, source_dir, get=None):
         checked += 1
         for p in paths:
             try:
-                got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, p))
-                if got.get("encoding") != "base64" or not got.get("content"):
-                    raise KeyError("no base64 content in the response")
-                body = base64.b64decode(got["content"])
+                if reader is not None:
+                    body = reader(name, p)
+                else:
+                    got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, p))
+                    if got.get("encoding") != "base64" or not got.get("content"):
+                        raise KeyError("no base64 content in the response")
+                    body = base64.b64decode(got["content"])
             except Exception as e:
                 bad += 1
                 rep.add(name, FAIL, "push-guard", "%s missing or unreadable: %s" % (p, e))
@@ -1842,6 +1872,33 @@ def main(argv):
         # scope"): the audit reads public repositories with the run's own
         # token, so a private repository is out of scope and no personal
         # access token is used.
+    elif args.only:
+        # The release gate runs offline on the caller's candidate tree. There is
+        # no repository listing and no clone to make, so the identities are read
+        # from the checkout in front of it: the commit being pushed is the one
+        # worth catching, and it is read whether or not the checkout is shallow.
+        rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
+        guard_src = os.path.dirname(os.path.abspath(__file__))
+        for name in sorted({p["repo"] for p in projects}):
+            local = os.path.join(args.workdir, "clones", name)
+            if not os.path.isdir(os.path.join(local, ".git")):
+                rep.add(name, FAIL, "commit-identity",
+                        "candidate checkout not found at %s, so its identities are not proven either way"
+                        % local)
+                continue
+            try:
+                check_commit_identity(rep, [{"name": name}], rule, args.workdir,
+                                      log=local_commit_log(local),
+                                      branches=lambda workdir, repo, sha: ["the candidate checkout"],
+                                      where="the candidate checkout")
+            except Exception as e:
+                rep.add(name, SKIP, "commit-identity",
+                        "candidate identities not verified: %s" % e)
+            try:
+                check_push_guard(rep, [{"name": name}], rule, guard_src,
+                                 reader=lambda repo, path: open(os.path.join(local, path), "rb").read())
+            except Exception as e:
+                rep.add(name, SKIP, "push-guard", "candidate push guard not verified: %s" % e)
     else:
         rep.add("(registry)", SKIP, "registry-coverage", "offline: current owner repositories not verified")
     if not args.offline:
