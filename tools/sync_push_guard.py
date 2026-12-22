@@ -5,10 +5,16 @@
     python3 tools/sync_push_guard.py --check /path/to/clone  # report drift only
 
 ci/git-identity.sh sets the one checked commit identity and ci/push.sh refuses
-to push a commit that does not carry it. Every repository carries a copy
-because that is where an agent's clone finds it; the copy is patuh's own file,
-and patuh's push-guard check fails a repository whose copy differs. So this
-tool only ever copies, never edits: the change belongs in patuh first.
+to push a commit that does not carry it; MAINTAINERS is the list they read, and
+ci/record-contributor.py with .github/workflows/contributors.yml records the
+people a pull request brings. Every repository carries a copy because that is
+where an agent's clone finds it; the copy is patuh's own file, and patuh's
+push-guard check fails a repository whose copy differs. So this tool only ever
+copies, never edits: the change belongs in patuh first.
+
+CONTRIBUTORS is the one file it does not replace: every repository's list of
+people is its own. It is created, empty, when a repository has none, and left
+alone when it does.
 """
 import argparse
 import filecmp
@@ -20,9 +26,13 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def guard_paths():
+def commit_identity():
     with open(os.path.join(HERE, "conventions.json"), encoding="utf-8") as f:
-        return json.load(f)["commit_identity"]["guard_paths"]
+        return json.load(f)["commit_identity"]
+
+
+def guard_paths():
+    return commit_identity()["guard_paths"]
 
 
 def main():
@@ -34,8 +44,9 @@ def main():
     if not os.path.isdir(os.path.join(args.repo, ".git")):
         print("%s is not a git clone" % args.repo, file=sys.stderr)
         return 2
+    rule = commit_identity()
     drift = 0
-    for path in guard_paths():
+    for path in rule["guard_paths"]:
         src = os.path.join(HERE, path)
         dst = os.path.join(args.repo, path)
         if os.path.isfile(dst) and filecmp.cmp(src, dst, shallow=False):
@@ -49,6 +60,17 @@ def main():
         shutil.copyfile(src, dst)
         os.chmod(dst, 0o755)
         print("wrote   %s" % path)
+    contributors = rule.get("contributors", "CONTRIBUTORS")
+    dst = os.path.join(args.repo, contributors)
+    if os.path.isfile(dst):
+        print("keep    %s (this repository's own list of people)" % contributors)
+    else:
+        drift += 1
+        if args.check:
+            print("DRIFT   %s (missing)" % contributors)
+        else:
+            shutil.copyfile(os.path.join(HERE, contributors), dst)
+            print("wrote   %s (nobody recorded yet)" % contributors)
     return 1 if (args.check and drift) else 0
 
 
