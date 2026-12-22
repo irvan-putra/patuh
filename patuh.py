@@ -1241,22 +1241,15 @@ DEFAULT_COMMIT_IDENTITY = {
         "irvan.putra@gmail.com",
         "irvan-putra@users.noreply.github.com",
     ],
-    "third_party_emails": {
-        "haskell@edom.web.id": "Erik Dominikus, haskell-intro's author",
-        "me.sofian.hadiwijaya@gmail.com": "Sofian Hadiwijaya, adaptek's co-author",
-        "sofian@warungpintar.co": "Sofian Hadiwijaya's work address on those same commits",
-        "noreply@anthropic.com": "Claude, credited on pythonid-10-2026",
-        "vnprojectid@gmail.com": "Exo, vnproject.id's one commit through the web UI",
-        "110706877+kusumaman@users.noreply.github.com": "Kusumaman, vnproject.id's one commit",
-        "adithyarowi@gmail.com": "Adithya Rowi, Rapi's founder: the two Hello World commits "
-                                 "in sapi are his (Irvan, app chat 2026-12-22)",
-    },
     "bot_patterns": ["[bot]", "noreply@github.com"],
-    "guard_paths": ["ci/git-identity.sh", "ci/push.sh"],
+    "maintainers": "MAINTAINERS",
+    "contributors": "CONTRIBUTORS",
+    "guard_paths": ["ci/git-identity.sh", "ci/push.sh", "ci/record-contributor.py",
+                    ".github/workflows/contributors.yml", "MAINTAINERS"],
 }
 
 
-def unowned_identity(name, email, rule):
+def unowned_identity(name, email, rule, recorded=()):
     """Why this identity belongs to nobody this family knows, or None.
 
     An allowlist, not a list of the addresses that have gone wrong so far. The
@@ -1264,14 +1257,15 @@ def unowned_identity(name, email, rule):
     name "Instinct Agent"; the next inventions were agent@instinct.local,
     singgah@users.noreply.github.com and bendang <dev@vanipy.com>, each one
     invisible to a rule written for the one before it. So what passes is only
-    what the owner has verified, the third parties recorded here with their
-    reason, and bots. Everything else fails, whatever shape it takes, and the
-    message says how to make an exception properly."""
+    what the owner has verified, the people the repository itself records
+    (`recorded`: the addresses in its CONTRIBUTORS), and bots. Everything else
+    fails, whatever shape it takes, and the message says how to record somebody
+    properly."""
     email = (email or "").strip().lower()
     name = (name or "").strip()
     if email in {e.lower() for e in rule.get("verified_emails", [])}:
         return None
-    if email in {e.lower() for e in rule.get("third_party_emails", {})}:
+    if email in recorded:
         return None
     for p in rule.get("bot_patterns", []):
         p = p.lower()
@@ -1280,7 +1274,7 @@ def unowned_identity(name, email, rule):
     if not email:
         return "no address at all, so GitHub links the commit to nobody"
     return ("an address nobody here owns: not one of the owner's verified addresses, "
-            "not a third party recorded in conventions.json, not a bot")
+            "not recorded in this repository's CONTRIBUTORS, not a bot")
 
 
 def repo_commit_log(owner, repo, workdir, url=None):
@@ -1344,6 +1338,49 @@ def local_commit_log(local_dir):
     return log
 
 
+def contributors_in(text):
+    """The addresses a CONTRIBUTORS file records, lowercased.
+
+    The file is the Linux kernel's CREDITS shape: N: the name a commit carries,
+    E: the address it carries, D: what they contributed and where the record of
+    it is. Only the E: lines are read, so the prose around them is free. A file
+    with no E: line records nobody, which is the right answer for a repository
+    every commit in is the maintainer's."""
+    found = set()
+    for line in (text or "").splitlines():
+        m = re.match(r"^E:[ \t]*([^ \t]+)", line)
+        if m:
+            found.add(m.group(1).strip().lower())
+    return found
+
+
+def repo_contributors(workdir, repo):
+    """The addresses one repository records, read from the clone the identity
+    check already made: a clone without file contents still carries this file,
+    fetched on demand. A repository with no CONTRIBUTORS records nobody."""
+    dest = os.path.join(workdir, "identities-" + repo)
+    out = subprocess.run(["git", "-C", dest, "show", "HEAD:CONTRIBUTORS"],
+                         capture_output=True, text=True, timeout=300)
+    if out.returncode != 0:
+        return set()
+    return contributors_in(out.stdout)
+
+
+def local_contributors(local_dir):
+    """The addresses the candidate checkout records.
+
+    The release gate runs offline on the caller's candidate tree, so the list to
+    read is the one in front of it. A tree without the file records nobody, which
+    is the same answer the guard script gives."""
+    def read(repo):
+        path = os.path.join(local_dir, "CONTRIBUTORS")
+        if not os.path.isfile(path):
+            return set()
+        with open(path, encoding="utf-8") as f:
+            return contributors_in(f.read())
+    return read
+
+
 def commit_branches(workdir, repo, sha):
     """The branches a commit sits on, as the report names them."""
     dest = os.path.join(workdir, "identities-" + repo)
@@ -1354,15 +1391,17 @@ def commit_branches(workdir, repo, sha):
 
 
 def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=None,
-                          where="every branch and tag"):
+                          contributors=None, where="every branch and tag"):
     """No commit may carry an identity this family does not know.
 
     One FAIL per identity rather than per commit: the report names the address,
     which field carries it, how many commits, the newest one and the branches
     it sits on, because the fix is one history rewrite per address. The owner's
-    verified addresses, the third parties recorded with their reason, and bots
-    pass untouched (his standing rule is to leave those alone). Fail closed: a
-    history that cannot be read is a FAIL, never a skip.
+    verified addresses, the people the repository's own CONTRIBUTORS records, and
+    bots pass untouched (his standing rule is to leave those alone). Fail closed:
+    a history that cannot be read is a FAIL, never a skip, and so is a
+    CONTRIBUTORS that cannot be read, because then nobody can be told apart from
+    an address an agent invented.
 
     Family-wide by design, so it reads every repository in the owner listing
     and not only the ones with full checks: most of the repositories that
@@ -1370,6 +1409,7 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
     project's history carries its own authors and is not ours to rewrite."""
     log = log or repo_commit_log
     branches = branches or commit_branches
+    contributors = contributors or (lambda repo: repo_contributors(workdir, repo))
     owner = rule.get("owner", "irvan-putra")
     fix_to = ", ".join(rule.get("verified_emails", [])) or "the verified identity"
     scanned = commits_seen = empty = unreadable = forks = 0
@@ -1390,13 +1430,21 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
             empty += 1
             rep.add(name, SKIP, "commit-identity", "no commit on any branch")
             continue
+        try:
+            recorded = contributors(name)
+        except Exception as e:
+            unreadable += 1
+            rep.add(name, FAIL, "commit-identity",
+                    "CONTRIBUTORS not read, so which addresses this repository records is not "
+                    "proven either way: %s" % e)
+            continue
         scanned += 1
         commits_seen += len(commits)
         offenders = {}
         for c in commits:
             for field in ("author", "committer"):
                 who, email = c[field]
-                why = unowned_identity(who, email, rule)
+                why = unowned_identity(who, email, rule, recorded)
                 if not why:
                     continue
                 key = (field, who.strip(), email.strip().lower(), why)
@@ -1410,8 +1458,8 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
             where = branches(workdir, name, entry["sha"]) or ["no branch"]
             rep.add(name, FAIL, "commit-identity",
                     "%s %s <%s> on %d of %d commits (newest %s, %s, on %s): %s; rewrite these commits "
-                    "to %s, or record the address in conventions.json's third_party_emails with the "
-                    "reason it belongs to somebody"
+                    "to %s, or record the address in this repository's CONTRIBUTORS with the reason "
+                    "it belongs to somebody"
                     % (field, who, email, entry["count"], len(commits), entry["sha"][:7],
                        entry["date"], ", ".join(where), why, fix_to))
     if dirty:
@@ -1422,24 +1470,30 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
     elif not unreadable:
         rep.add("(registry)", PASS, "commit-identity",
                 "no unowned identity in %d commits across %d repositories, %s, author and committer "
-                "both (%d empty repositories, %d forks skipped, pull-request heads not fetched by a "
-                "clone)" % (commits_seen, scanned, where, empty, forks))
+                "both, against each repository's own CONTRIBUTORS (%d empty repositories, %d forks "
+                "skipped, pull-request heads not fetched by a clone)"
+                % (commits_seen, scanned, where, empty, forks))
 
 
 def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None):
-    """Every repository carries the same two files, byte for byte.
+    """Every repository carries the same guard files, byte for byte, and its own CONTRIBUTORS.
 
-    ci/git-identity.sh is the one checked identity and ci/push.sh refuses to
-    push a commit that does not carry it. They live in each repository because
-    that is where an agent's clone finds them, and they are copies of patuh's
-    own files: a copy that drifts, or that is missing, is how an environment
-    quietly goes back to inventing an address. Forks and private repositories
-    are outside the public listing this check reads. `reader` replaces the API
-    with any callable that returns a path's bytes, which is how the offline
-    release gate reads the candidate checkout it already has."""
+    ci/git-identity.sh is the one checked identity and ci/push.sh refuses to push
+    a commit that does not carry it; MAINTAINERS is the list they read, and
+    ci/record-contributor.py with its workflow records the people a pull request
+    brings. They live in each repository because that is where an agent's clone
+    finds them, and they are copies of patuh's own files: a copy that drifts, or
+    that is missing, is how an environment quietly goes back to inventing an
+    address. CONTRIBUTORS is the exception, because every repository's list of
+    people is its own: it is required and read, never compared. Forks and
+    private repositories are outside the public listing this check reads.
+    `reader` replaces the API with any callable that returns a path's bytes,
+    which is how the offline release gate reads the candidate checkout it already
+    has."""
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
-    paths = rule.get("guard_paths", ["ci/git-identity.sh", "ci/push.sh"])
+    paths = rule.get("guard_paths", DEFAULT_COMMIT_IDENTITY["guard_paths"])
+    contributors_path = rule.get("contributors", "CONTRIBUTORS")
     want = {}
     for p in paths:
         with open(os.path.join(source_dir, p), "rb") as f:
@@ -1455,15 +1509,18 @@ def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None)
             private += 1
             continue
         checked += 1
+
+        def fetch(p):
+            if reader is not None:
+                return reader(name, p)
+            got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, p))
+            if got.get("encoding") != "base64" or not got.get("content"):
+                raise KeyError("no base64 content in the response")
+            return base64.b64decode(got["content"])
+
         for p in paths:
             try:
-                if reader is not None:
-                    body = reader(name, p)
-                else:
-                    got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, p))
-                    if got.get("encoding") != "base64" or not got.get("content"):
-                        raise KeyError("no base64 content in the response")
-                    body = base64.b64decode(got["content"])
+                body = fetch(p)
             except Exception as e:
                 bad += 1
                 rep.add(name, FAIL, "push-guard", "%s missing or unreadable: %s" % (p, e))
@@ -1473,10 +1530,19 @@ def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None)
                 rep.add(name, FAIL, "push-guard",
                         "%s differs from patuh's copy; run tools/sync_push_guard.py to replace it"
                         % p)
+        # Its own list of people, so required rather than compared: a repository
+        # with no contributor still carries the file, saying so.
+        try:
+            fetch(contributors_path)
+        except Exception as e:
+            bad += 1
+            rep.add(name, FAIL, "push-guard",
+                    "%s missing or unreadable: %s" % (contributors_path, e))
     if not bad:
         rep.add("(registry)", PASS, "push-guard",
-                "all %d public owner repositories carry %s, byte-identical to patuh's (%d forks "
-                "and %d private repositories outside)" % (checked, " and ".join(paths), forks, private))
+                "all %d public owner repositories carry %s, byte-identical to patuh's, and their own "
+                "%s (%d forks and %d private repositories outside)"
+                % (checked, ", ".join(paths), contributors_path, forks, private))
 
 
 # ---------------------------------------------------------------- branches
@@ -1894,6 +1960,7 @@ def main(argv):
             try:
                 check_commit_identity(rep, [{"name": name}], rule, args.workdir,
                                       log=local_commit_log(local),
+                                      contributors=local_contributors(local),
                                       branches=lambda workdir, repo, sha: ["the candidate checkout"],
                                       where="the candidate checkout")
             except Exception as e:

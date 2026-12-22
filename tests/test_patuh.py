@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -320,14 +321,22 @@ class CommitIdentityTests(unittest.TestCase):
     """An identity nobody owns fails; his, a recorded third party's and a bot's never do."""
     RULE = patuh.DEFAULT_COMMIT_IDENTITY
 
-    def run_check(self, repos, logs):
+    def run_check(self, repos, logs, recorded=None):
         def log(owner, repo, workdir):
             v = logs.get(repo)
             if isinstance(v, Exception):
                 raise v
             return v or []
+        recorded = recorded or {}
+
+        def contributors(repo):
+            v = recorded.get(repo, set())
+            if isinstance(v, Exception):
+                raise v
+            return v
         r = patuh.Report()
         patuh.check_commit_identity(r, repos, self.RULE, "/tmp/none", log=log,
+                                    contributors=contributors,
                                     branches=lambda workdir, repo, sha: ["main"])
         return r.rows
 
@@ -380,13 +389,13 @@ class CommitIdentityTests(unittest.TestCase):
             self.assertEqual(rows[0][1], patuh.FAIL, "%s <%s> should fail" % (who, email))
             self.assertIn(email, rows[0][3])
 
-    def test_the_message_says_how_to_record_a_real_third_party(self):
+    def test_the_message_says_how_to_record_a_real_contributor(self):
         rows = self.run_check([{"name": "a"}],
                               {"a": [self.c("a1", "Someone", "someone@example.org")]})
         self.assertEqual(rows[0][1], patuh.FAIL)
-        self.assertIn("third_party_emails", rows[0][3])
+        self.assertIn("CONTRIBUTORS", rows[0][3])
 
-    def test_recorded_third_parties_and_bots_pass(self):
+    def test_the_people_the_repository_records_pass(self):
         rows = self.run_check([{"name": "sapi"}],
                               {"sapi": [self.c("s1", "Adithya Rowi", "adithyarowi@gmail.com"),
                                         self.c("s2", "Claude", "noreply@anthropic.com"),
@@ -394,8 +403,32 @@ class CommitIdentityTests(unittest.TestCase):
                                         self.c("s4", "dependabot[bot]",
                                                "49699333+dependabot[bot]@users.noreply.github.com"),
                                         self.c("s5", "github-actions[bot]",
-                                               "41898282+github-actions[bot]@users.noreply.github.com")]})
+                                               "41898282+github-actions[bot]@users.noreply.github.com")]},
+                              recorded={"sapi": {"adithyarowi@gmail.com",
+                                                 "noreply@anthropic.com"}})
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_a_person_recorded_in_another_repository_still_fails(self):
+        """The lists are per repository: recording somebody in adaptek says
+        nothing about a commit in bendang."""
+        rows = self.run_check([{"name": "bendang"}],
+                              {"bendang": [self.c("b1", "Sofian Hadiwijaya",
+                                                  "me.sofian.hadiwijaya@gmail.com")]},
+                              recorded={"adaptek": {"me.sofian.hadiwijaya@gmail.com"}})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("me.sofian.hadiwijaya@gmail.com", rows[0][3])
+
+    def test_an_unreadable_contributors_fails_closed(self):
+        rows = self.run_check([{"name": "a"}], {"a": [self.c("a1")]},
+                              recorded={"a": OSError("rate limited")})
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("not proven either way", rows[0][3])
+
+    def test_contributors_in_reads_the_address_field_only(self):
+        text = ("# a note naming someone@example.org in prose\n"
+                "N: Someone\nE: someone@example.org\nD: a pull request\n")
+        self.assertEqual(patuh.contributors_in(text), {"someone@example.org"})
+        self.assertEqual(patuh.contributors_in("# nobody yet\n"), set())
 
     def test_a_fork_is_skipped_because_its_history_is_upstreams(self):
         rows = self.run_check([{"name": "senyap", "fork": True}],
@@ -422,14 +455,15 @@ class CommitIdentityTests(unittest.TestCase):
 
 
 class PushGuardTests(unittest.TestCase):
-    """Every repository carries patuh's own two push-guard files, byte for byte."""
+    """Every repository carries patuh's own guard files, byte for byte, and its own CONTRIBUTORS."""
     RULE = patuh.DEFAULT_COMMIT_IDENTITY
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        os.makedirs(os.path.join(self.dir, "ci"))
         for p in self.RULE["guard_paths"]:
-            with open(os.path.join(self.dir, p), "w", encoding="utf-8") as f:
+            path = os.path.join(self.dir, p)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
                 f.write("canonical %s\n" % p)
 
     @staticmethod
@@ -439,6 +473,9 @@ class PushGuardTests(unittest.TestCase):
                 "content": base64.b64encode(body.encode()).decode()}
 
     def run_check(self, repos, bodies):
+        bodies = dict(bodies)
+        bodies.setdefault("CONTRIBUTORS", "canonical contributors\n")
+
         def get(url):
             path = url.rsplit("/contents/", 1)[-1]
             body = bodies.get(path)
@@ -475,6 +512,21 @@ class PushGuardTests(unittest.TestCase):
         rows = self.run_check([{"name": "a"}], bodies)
         self.assertEqual(rows[0][1], patuh.FAIL)
         self.assertIn("missing or unreadable", rows[0][3])
+
+    def test_a_missing_contributors_fails(self):
+        bodies = self.canonical()
+        bodies["CONTRIBUTORS"] = None
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("CONTRIBUTORS missing or unreadable", rows[0][3])
+
+    def test_a_repositorys_own_contributors_are_not_compared(self):
+        """Two repositories may record different people: only the guard files
+        are byte-identical, the list of people is each repository's own."""
+        bodies = self.canonical()
+        bodies["CONTRIBUTORS"] = "canonical contributors\nN: Someone\nE: someone@example.org\n"
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
 
     def test_forks_and_private_repositories_are_outside(self):
         rows = self.run_check([{"name": "f", "fork": True}, {"name": "p", "private": True}], {})
@@ -1669,6 +1721,122 @@ class BranchGitFactsTests(unittest.TestCase):
         facts = patuh.branch_git_facts("me", "r", ["feature"], "main",
                                        os.path.join(tmp, "work"), url=origin)
         self.assertEqual(facts["feature"]["live"], 1)
+
+
+class GuardScriptTests(unittest.TestCase):
+    """The guard scripts read the recorded lists and refuse what neither names.
+
+    These run the real ci/git-identity.sh and ci/push.sh in a throwaway
+    repository, because the scripts are what an agent's clone obeys: a change to
+    them that only the Python check noticed would still let a wrong identity
+    through at the moment it is written.
+    """
+    GUARD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def repo(self, maintainers="M:\tIrvan Putra <irvan.putra@gmail.com>\n",
+             contributors=None):
+        d = os.path.join(self.dir, "r")
+        os.makedirs(os.path.join(d, "ci"))
+        for name in ("ci/git-identity.sh", "ci/push.sh"):
+            shutil.copyfile(os.path.join(self.GUARD, name), os.path.join(d, name))
+        if maintainers is not None:
+            pathlib.Path(d, "MAINTAINERS").write_text(maintainers)
+        if contributors is not None:
+            pathlib.Path(d, "CONTRIBUTORS").write_text(contributors)
+        subprocess.run(["git", "init", "-q", "-b", "main", d], check=True)
+        return d
+
+    def source(self, d):
+        """Source the guard and print what it resolved to."""
+        return subprocess.run(
+            ["sh", "-c", '. ci/git-identity.sh && printf "%s\\n%s\\n%s\\n%s\\n" '
+                         '"$GIT_AUTHOR_EMAIL" "$GIT_IDENTITY_ALSO" "$GIT_IDENTITY_PLATFORM_EMAIL" '
+                         '"$GIT_IDENTITY_ALLOWED"'],
+            cwd=d, capture_output=True, text=True)
+
+    def test_the_identity_is_the_maintainer_address(self):
+        out = self.source(self.repo())
+        self.assertEqual(out.returncode, 0, out.stderr)
+        lines = out.stdout.splitlines()
+        self.assertEqual(lines[0], "irvan.putra@gmail.com")
+        self.assertEqual(lines[1], "irvan-putra@users.noreply.github.com")
+        self.assertEqual(lines[2], "noreply@github.com")
+
+    def test_a_recorded_contributor_is_allowed(self):
+        out = self.source(self.repo(contributors="N: Someone\nE: someone@example.org\n"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("someone@example.org", out.stdout.splitlines()[3].split())
+
+    def test_without_a_maintainer_it_refuses(self):
+        out = self.source(self.repo(maintainers=None))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("MAINTAINERS", out.stderr)
+
+    def test_a_maintainers_file_naming_nobody_refuses(self):
+        out = self.source(self.repo(maintainers="# nobody here\n"))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("names no maintainer address", out.stderr)
+
+    def commit(self, d, who, email):
+        # The committer as well as the author: this environment exports a
+        # committer identity of its own, which is exactly what the guard is for.
+        env = dict(os.environ, GIT_COMMITTER_NAME=who, GIT_COMMITTER_EMAIL=email)
+        return subprocess.run(["git", "-C", d, "commit", "-q", "--allow-empty", "-m", "x",
+                               "--author", "%s <%s>" % (who, email)],
+                              capture_output=True, text=True, env=env)
+
+    def push(self, d):
+        return subprocess.run(["sh", "ci/push.sh", "origin", "main"], cwd=d,
+                              capture_output=True, text=True)
+
+    def test_a_push_refuses_an_address_nobody_records(self):
+        d = self.repo()
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "Nobody", "nobody@example.invalid").returncode, 0)
+        out = self.push(d)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("nobody@example.invalid", out.stderr)
+
+    def test_a_push_carries_the_owner_and_a_recorded_contributor(self):
+        d = self.repo(contributors="N: Someone\nE: someone@example.org\nD: a pull request\n")
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "Someone", "someone@example.org").returncode, 0)
+        out = self.push(d)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("pushed main", out.stdout)
+
+
+class RecordContributorTests(unittest.TestCase):
+    """The recorder reads the two recorded shapes and never records a bot."""
+
+    def module(self):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "ci", "record-contributor.py")
+        spec = importlib.util.spec_from_file_location("record_contributor", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_it_reads_a_maintainer_and_a_contributor(self):
+        mod = self.module()
+        self.assertEqual(mod.addresses_in("M:\tIrvan Putra <irvan.putra@gmail.com>\n", "M"),
+                         {"irvan.putra@gmail.com"})
+        self.assertEqual(mod.addresses_in("N: Someone\nE: someone@example.org\n", "E"),
+                         {"someone@example.org"})
+
+    def test_a_bot_is_not_a_person(self):
+        mod = self.module()
+        self.assertTrue(mod.bot("dependabot[bot]", "1+dependabot[bot]@users.noreply.github.com"))
+        self.assertTrue(mod.bot("GitHub", "noreply@github.com"))
+        self.assertFalse(mod.bot("Someone", "someone@example.org"))
 
 
 if __name__ == "__main__":
