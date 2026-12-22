@@ -19,6 +19,9 @@
 
 GIT_IDENTITY_NAME="irvan-putra"
 GIT_IDENTITY_EMAIL="irvan.putra@gmail.com"
+# The GitHub noreply address of the same account: a commit that carries it is
+# still his, and GitHub links it to him.
+GIT_IDENTITY_ALSO="irvan-putra@users.noreply.github.com"
 
 export GIT_AUTHOR_NAME="$GIT_IDENTITY_NAME"
 export GIT_AUTHOR_EMAIL="$GIT_IDENTITY_EMAIL"
