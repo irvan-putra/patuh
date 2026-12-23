@@ -1919,3 +1919,45 @@ class RecordContributorTests(unittest.TestCase):
 
 if __name__ == "__main__":
         unittest.main(verbosity=2)
+
+
+class TestHardcodedTestPaths(unittest.TestCase):
+    """A test that writes to a fixed absolute path passes on the machine that
+    wrote it and fails on an isolated CI network. The check must fail on it,
+    pass on a path derived from the project, and never pass by accident."""
+
+    def _run(self, files):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        for rel, body in files.items():
+            full = os.path.join(d, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as f:
+                f.write(body)
+        rep = patuh.Report()
+        patuh.check_test_paths(rep, {"app": "fixture"}, d, {})
+        return [(sev, msg) for _, sev, _, msg in rep.rows]
+
+    def test_a_test_writing_to_tmp_fails(self):
+        rows = self._run({"app/src/test/java/T.java":
+                          'void t() throws Exception {\n'
+                          '  new FileOutputStream("/tmp/shot.png").close();\n}\n'})
+        self.assertEqual("FAIL", rows[0][0])
+        self.assertIn("/tmp/shot.png", rows[0][1])
+
+    def test_a_test_writing_to_home_fails(self):
+        rows = self._run({"app/src/androidTest/java/T.kt":
+                          'fun t() { File("/home/runner/x.png").writeText("x") }\n'})
+        self.assertEqual("FAIL", rows[0][0])
+
+    def test_a_path_derived_from_the_project_passes(self):
+        rows = self._run({"app/src/test/java/T.java":
+                          'void t() throws Exception {\n'
+                          '  File f = new File(projectDir, "build/shot.png");\n'
+                          '  File g = new File(System.getProperty("java.io.tmpdir"), "x.png");\n'
+                          '  String s = "/api/v1/items.json";\n}\n'})
+        self.assertEqual("PASS", rows[0][0])
+
+    def test_no_test_sources_is_a_skip_not_a_pass(self):
+        rows = self._run({})
+        self.assertEqual("SKIP", rows[0][0])

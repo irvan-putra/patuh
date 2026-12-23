@@ -506,6 +506,81 @@ def check_repo_hygiene(rep, proj, clone, conv, offline):
         rep.add(app, WARN, "commit-author", "last commit by %s" % (out or "unknown"))
 
 
+# Absolute roots that never belong in a test source file: a test that writes
+# to one of these passes on the machine it was written on and fails anywhere
+# else. A path derived from the project (build dir, temporary folder the test
+# itself creates, System.getProperty) is not a literal and is not flagged.
+_HARDCODED_ROOTS = ("/tmp", "/var", "/home", "/Users", "/root", "/sdcard",
+                    "/mnt", "/opt", "/etc", "/private/var", "/data/local")
+_TEST_SOURCE_DIRS = ("test", "androidTest", "testFixtures")
+_TEST_FILE_SUFFIXES = (".java", ".kt", ".groovy")
+_LITERAL_RE = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+_FILE_API_HINTS = ("File(", "Files.", "Paths.get(", "FileOutputStream", "FileInputStream",
+                   "FileWriter", "FileReader", "RandomAccessFile", "getPath", "toPath")
+_FILE_EXT_RE = re.compile(r"\.[A-Za-z0-9]{1,6}$")
+
+
+def _hardcoded_test_path(literal, line):
+    """True when a string literal in a test is an absolute path outside the
+    project, written out in full rather than derived."""
+    if not literal.startswith("/") or len(literal) < 2:
+        return False
+    if "${" in literal or "%s" in literal or "{" in literal:
+        return False  # built from something, not hardcoded
+    for root in _HARDCODED_ROOTS:
+        if literal == root or literal.startswith(root + "/"):
+            return True
+    # another absolute path is only suspicious when the line actually touches
+    # a file, so a URL path in a web test does not trip it
+    if _FILE_EXT_RE.search(literal) and any(h in line for h in _FILE_API_HINTS):
+        return True
+    return False
+
+
+def check_test_paths(rep, proj, clone, conv):
+    """No test may write to a hardcoded absolute path. A test that does passes
+    on the machine that wrote it and fails on an isolated CI network, which is
+    a rule this family has already paid for twice."""
+    app = proj["app"]
+    offenders = []
+    scanned = 0
+    skip_dirs = {".git", "build", ".gradle", "node_modules", ".idea"}
+    for root, dirs, files in os.walk(clone):
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        rel = os.path.relpath(root, clone).replace(os.sep, "/")
+        parts = rel.split("/")
+        # .../src/test, .../src/androidTest and anything below them
+        if not any(parts[i] == "src" and parts[i + 1] in _TEST_SOURCE_DIRS
+                   for i in range(len(parts) - 1)):
+            continue
+        for fn in files:
+            if not fn.endswith(_TEST_FILE_SUFFIXES):
+                continue
+            scanned += 1
+            path = os.path.join(root, fn)
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    for n, line in enumerate(f, 1):
+                        for m in _LITERAL_RE.finditer(line):
+                            if _hardcoded_test_path(m.group(1), line):
+                                offenders.append((os.path.relpath(path, clone).replace(os.sep, "/"),
+                                                  n, m.group(1)))
+            except OSError as e:
+                rep.add(app, WARN, "test-paths", "could not read %s: %s" % (fn, e))
+    if scanned == 0:
+        rep.add(app, SKIP, "test-paths", "no test sources found, so nothing to check")
+        return
+    if offenders:
+        shown = "; ".join("%s:%d %s" % o for o in offenders[:6])
+        more = "" if len(offenders) <= 6 else " (+%d more)" % (len(offenders) - 6)
+        rep.add(app, FAIL, "test-paths",
+                "%d hardcoded absolute path(s) in test sources: %s%s"
+                % (len(offenders), shown, more))
+    else:
+        rep.add(app, PASS, "test-paths",
+                "%d test source file(s), none writes to a hardcoded absolute path" % scanned)
+
+
 def check_naming(rep, proj, conv):
     app = proj["app"]
     rule = conv["naming"]
@@ -1806,6 +1881,7 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 
     check_repo_hygiene(rep, merged, clone, conv, offline)
     check_naming(rep, merged, conv)
+    check_test_paths(rep, merged, clone, conv)
     if kind == "web-site":
         # websites have no module, icon, package or APK release to check
         return merged, None
