@@ -966,12 +966,15 @@
     {
       "app": "munyuk",
       "repo": "munyuk",
-      "kind": "inventory",
-      "source_type": "repository",
-      "coverage": "inventory-only",
-      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: android-app - Android app source present; needs a qualified baseline (module, package, label, permissions, icon) before any gate. Enrolling into real checks stays his call.",
-      "fork": false,
-      "archived": false
+      "kind": "android-app",
+      "module": "app",
+      "package_expected": "com.vanipy.munyuk",
+      "label_expected": "munyuk",
+      "permissions_baseline": [
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "icon_mode": "family",
+      "permissions_note": "POST_NOTIFICATIONS is for the pet's notification bubble (roadmap issue #1). No overlay or foreground-service permission is declared yet."
     },
     {
       "app": "sahut",
