@@ -15,6 +15,15 @@ So a pull request from someone new needs one entry added before it merges.
    is published the moment it lands, so it is his call, not a step to automate.
 3. The merge then lands green.
 
+A contributor is never the maintainer. An entry naming his name, his address, or
+an address one or two edits from his on the same domain is refused: the recorder
+does not write it, the push guard refuses a commit that carries it whatever
+`CONTRIBUTORS` says, and patuh's identity check refuses it even when a repository
+records it. That rule is from 2026-12-25, when a commit carried
+irvan.puta@gmail.com, one letter short of the `MAINTAINERS` address, the recorder
+wrote it into `CONTRIBUTORS`, and the guard then accepted the very address it
+exists to refuse.
+
 If that step is skipped, the push that carries their work is red on the identity
 gate, and `.github/workflows/contributors.yml` records the author from that push
 in its own follow-up commit, so the next push is green. That is the backstop, not

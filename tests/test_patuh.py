@@ -7,6 +7,7 @@ negatives are generated with the family's own pinned font and constants.
 
 Run: python3 tests/test_patuh.py   (icon tests need pillow==12.3.0)
 """
+import base64
 import datetime
 import hashlib
 import json
@@ -1770,6 +1771,36 @@ class GuardScriptTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("someone@example.org", out.stdout.splitlines()[3].split())
 
+    def test_a_mistyped_maintainer_in_contributors_is_not_allowed(self):
+        """The contributors bot records the authors a push carries, so a push
+        that carries a mistyped maintainer address records that address
+        (2026-12-25: irvan.puta@gmail.com, one letter short). The allowlist must
+        not take it, or the guard accepts the very address it exists to refuse."""
+        out = self.source(self.repo(
+            contributors="N: irvan-putra\nE: irvan.puta@gmail.com\nD: a push\n"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        allowed = out.stdout.splitlines()[3].split()
+        self.assertNotIn("irvan.puta@gmail.com", allowed)
+        self.assertIn("irvan.putra@gmail.com", allowed)
+        self.assertIn("irvan.puta@gmail.com", out.stderr)
+
+    def test_a_maintainer_address_in_another_case_is_not_allowed(self):
+        out = self.source(self.repo(
+            contributors="N: Someone\nE: IRVAN.PUTA@GMAIL.COM\n"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("irvan.puta@gmail.com", out.stdout.splitlines()[3].lower())
+
+    def test_a_genuine_contributor_is_allowed_beside_a_refused_entry(self):
+        """Refusing the maintainer's own entry must not cost a real person: the
+        list still carries everyone else it recorded."""
+        out = self.source(self.repo(
+            contributors="N: irvan-putra\nE: irvan.puta@gmail.com\n"
+                         "\nN: Someone\nE: someone@example.org\n"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        allowed = out.stdout.splitlines()[3].split()
+        self.assertIn("someone@example.org", allowed)
+        self.assertNotIn("irvan.puta@gmail.com", allowed)
+
     def test_without_a_maintainer_it_refuses(self):
         out = self.source(self.repo(maintainers=None))
         self.assertNotEqual(out.returncode, 0)
@@ -1811,6 +1842,58 @@ class GuardScriptTests(unittest.TestCase):
         out = self.push(d)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("pushed main", out.stdout)
+
+    def test_a_push_of_the_maintainers_own_commit_still_passes(self):
+        """The rule refuses the maintainer as a contributor, never the maintainer
+        as the author of his own commits: every push here carries his address."""
+        d = self.repo()
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "irvan-putra", "irvan.putra@gmail.com").returncode, 0)
+        out = self.push(d)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("pushed main", out.stdout)
+
+    def test_a_push_refuses_a_mistyped_maintainer_address(self):
+        """The 2026-12-25 shape: the address is recorded in CONTRIBUTORS by the
+        contributors bot, and the push carries it. It is still refused, and the
+        message says why rather than only that nobody records it."""
+        d = self.repo(contributors="N: irvan-putra\nE: irvan.puta@gmail.com\nD: a push\n")
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "irvan-putra", "irvan.puta@gmail.com").returncode, 0)
+        out = self.push(d)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("irvan.puta@gmail.com", out.stderr)
+        self.assertIn("one or two edits", out.stderr)
+
+    def test_a_push_refuses_the_maintainers_name_with_another_address(self):
+        """A contributor is never the maintainer under another spelling: the
+        name is refused even when the address is a recorded person's."""
+        d = self.repo(contributors="N: Someone\nE: someone@example.org\n")
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "Irvan Putra", "someone@example.org").returncode, 0)
+        out = self.push(d)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("the maintainer's own name", out.stderr)
+
+    def test_an_allowed_address_does_not_override_the_maintainer_rule(self):
+        """PUSH_IDENTITY_ALLOW is for a person you checked. It cannot re-admit
+        the maintainer's own address or one a letter away from it."""
+        d = self.repo()
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "irvan-putra", "irvan.puta@gmail.com").returncode, 0)
+        env = dict(os.environ, PUSH_IDENTITY_ALLOW="irvan.puta@gmail.com")
+        out = subprocess.run(["sh", "ci/push.sh", "origin", "main"], cwd=d,
+                             capture_output=True, text=True, env=env)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("one or two edits", out.stderr)
 
 
 class RecordContributorTests(unittest.TestCase):
@@ -1915,6 +1998,131 @@ class RecordContributorTests(unittest.TestCase):
         self.assertIn("push:", triggers)
         self.assertIn("branches: [main]", triggers)
         self.assertNotIn("pull_request", triggers)
+
+    def test_the_maintainer_is_never_recorded(self):
+        """The recorder writes the allowlist the guard reads, so recording the
+        maintainer is how the allowlist starts accepting what the guard refuses.
+        His name, his address, and an address one or two edits from his on the
+        same domain are all refused; 2026-12-25 was irvan.puta@gmail.com, one
+        letter short."""
+        mod = self.module()
+        maintainers = [("Irvan Putra", "irvan.putra@gmail.com")]
+        for name, address in (("irvan-putra", "irvan.puta@gmail.com"),
+                              ("irvan-putra", "irvan.putra@gmail.com"),
+                              ("Irvan Putra", "someone@example.org"),
+                              ("Someone", "irvanputra@gmail.com"),
+                              ("Someone", "irvan.putra+ci@gmail.com"),
+                              ("irvan-putra", "irvan-putra@users.noreply.github.com")):
+            new, refused = mod.new_entries([self.commit((name, address))], set(),
+                                           maintainers)
+            self.assertEqual(new, {}, address)
+            self.assertEqual([email for email, _ in refused], [address], address)
+
+    def test_a_genuine_contributor_is_still_recorded(self):
+        """The refusals above are not the whole rule: a person the repository
+        does not record yet still gets in, even in a push that also carries the
+        maintainer's mistyped address."""
+        mod = self.module()
+        maintainers = [("Irvan Putra", "irvan.putra@gmail.com")]
+        new, refused = mod.new_entries(
+            [self.commit(("Someone", "someone@example.org")),
+             self.commit(("irvan-putra", "irvan.puta@gmail.com"))], set(), maintainers)
+        self.assertEqual(new, {"someone@example.org": "Someone"})
+        self.assertEqual([email for email, _ in refused], ["irvan.puta@gmail.com"])
+
+
+class RecorderRunTests(unittest.TestCase):
+    """The recorder end to end: a real contributor reaches CONTRIBUTORS, and the
+    maintainer's mistyped address stops the run instead of being recorded."""
+
+    def module(self):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "ci", "record-contributor.py")
+        spec = importlib.util.spec_from_file_location("record_contributor_run", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def run_recorder(self, authors,
+                     maintainers="M:\tIrvan Putra <irvan.putra@gmail.com>\n",
+                     contributors=""):
+        mod = self.module()
+        written = {}
+
+        def read_file(repo, path):
+            text = {"MAINTAINERS": maintainers, "CONTRIBUTORS": contributors}[path]
+            return text, "sha-" + path
+
+        def call(method, path, body=None, accept="application/vnd.github+json"):
+            if method == "GET":
+                return {"default_branch": "main"}
+            written["body"] = body
+            return {}
+
+        mod.read_file = read_file
+        mod.call = call
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        event = {"ref": "refs/heads/main",
+                 "commits": [{"timestamp": "2026-12-25T05:00:00+07:00",
+                              "author": {"name": n, "email": e}} for n, e in authors]}
+        event_path = os.path.join(d, "event.json")
+        pathlib.Path(event_path).write_text(json.dumps(event))
+        keys = {"GITHUB_REPOSITORY": "irvan-putra/bendang",
+                "GITHUB_EVENT_PATH": event_path, "GITHUB_TOKEN": "test"}
+        saved = {k: os.environ.get(k) for k in keys}
+        os.environ.update(keys)
+        try:
+            mod.main()
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        return written
+
+    def test_a_real_contributor_reaches_contributors(self):
+        written = self.run_recorder([("Someone", "someone@example.org")])
+        body = base64.b64decode(written["body"]["content"]).decode()
+        self.assertIn("E: someone@example.org", body)
+
+    def test_the_mistyped_maintainer_stops_the_run(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.run_recorder([("irvan-putra", "irvan.puta@gmail.com")])
+        self.assertIn("maintainer", str(caught.exception))
+
+
+class MaintainerShapedIdentityTests(unittest.TestCase):
+    """patuh's own identity check refuses the maintainer's near-miss address even
+    when a repository's CONTRIBUTORS records it: recording it is what made the
+    guard accept it on 2026-12-25."""
+
+    RULE = {"verified_emails": ["irvan.putra@gmail.com",
+                                "irvan-putra@users.noreply.github.com"],
+            "maintainer_names": ["irvan-putra", "Irvan Putra"],
+            "bot_patterns": ["[bot]", "noreply@github.com"]}
+
+    def test_the_mistyped_address_is_refused_even_when_recorded(self):
+        why = patuh.unowned_identity("irvan-putra", "irvan.puta@gmail.com",
+                                     self.RULE, {"irvan.puta@gmail.com"})
+        self.assertIn("one or two edits", why)
+
+    def test_the_verified_addresses_still_pass(self):
+        for address in ("irvan.putra@gmail.com",
+                        "irvan-putra@users.noreply.github.com"):
+            self.assertIsNone(patuh.unowned_identity("irvan-putra", address, self.RULE))
+
+    def test_a_genuine_contributor_still_passes(self):
+        self.assertIsNone(patuh.unowned_identity("Someone", "someone@example.org",
+                                                 self.RULE, {"someone@example.org"}))
+
+    def test_the_maintainers_name_with_another_address_is_refused(self):
+        why = patuh.unowned_identity("Irvan Putra", "someone@example.org", self.RULE,
+                                     {"someone@example.org"})
+        self.assertIn("own name", why)
+
 
 
 if __name__ == "__main__":

@@ -1324,6 +1324,60 @@ DEFAULT_COMMIT_IDENTITY = {
 }
 
 
+def _edits(a, b):
+    """How many single-character edits turn one short string into the other.
+
+    The plain Levenshtein distance, two rows at a time: the address that started
+    the near-miss rule was the maintainer's with one letter missing, and the next
+    typo is a different letter, so it is refused by distance rather than by name."""
+    if a == b:
+        return 0
+    if not a or not b:
+        return len(a) or len(b)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _plain_local(local):
+    """An address's local part with what a mail provider ignores taken out: the
+    dots Gmail does not read, and a +tag suffix."""
+    return local.split("+", 1)[0].replace(".", "")
+
+
+def maintainer_shaped_identity(name, email, rule):
+    """Why this identity is the maintainer rather than a contributor, or None.
+
+    The maintainer is never a contributor of his own repository (2026-12-25).
+    On that day a commit carried irvan.puta@gmail.com, one letter short of the
+    MAINTAINERS address, the contributors bot wrote that address into the
+    repository's CONTRIBUTORS, and every check that trusts CONTRIBUTORS then
+    accepted the very identity the guard exists to refuse. So an address one or
+    two edits from a verified one on the same domain, the verified address with
+    its dots or a tag changed, and the maintainer's own name are all refused
+    here, whether or not a CONTRIBUTORS records them."""
+    email = (email or "").strip().lower()
+    name = (name or "").strip()
+    local, _, domain = email.partition("@")
+    for address in rule.get("verified_emails", []):
+        address = address.strip().lower()
+        m_local, _, m_domain = address.partition("@")
+        if domain and domain == m_domain:
+            if _edits(local, m_local) <= 2:
+                return ("one or two edits from the maintainer's address %s" % address)
+            if _plain_local(local) == _plain_local(m_local):
+                return ("the maintainer's address %s with the dots or a tag changed" % address)
+    maintainer_names = {re.sub(r"[\s_-]+", " ", n.strip().lower()).strip()
+                        for n in rule.get("maintainer_names", [])}
+    if name and re.sub(r"[\s_-]+", " ", name.lower()).strip() in maintainer_names:
+        return "the maintainer's own name"
+    return None
+
+
 def unowned_identity(name, email, rule, recorded=()):
     """Why this identity belongs to nobody this family knows, or None.
 
@@ -1340,6 +1394,10 @@ def unowned_identity(name, email, rule, recorded=()):
     name = (name or "").strip()
     if email in {e.lower() for e in rule.get("verified_emails", [])}:
         return None
+    shaped = maintainer_shaped_identity(name, email, rule)
+    if shaped:
+        return ("%s, and the maintainer is not a contributor of his own repository, "
+                "so recording it in CONTRIBUTORS does not make it somebody's" % shaped)
     if email in recorded:
         return None
     for p in rule.get("bot_patterns", []):
