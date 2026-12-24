@@ -1550,6 +1550,18 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
                 % (commits_seen, scanned, where, empty, forks))
 
 
+def offline_repo_entry(name, projects):
+    """The repository entry the offline gates get for one project.
+
+    The registry records whether a repository is a fork, and the gates skip forks: an upstream's
+    commits and guard files are not this family's to answer for. They can only skip one when the
+    entry carries the flag, and a one-field entry silently checked a fork as if it were an ordinary
+    repository, which is how unggun failed the pre-publish gate on six of upstream Obtainium's files
+    (2026-12-24)."""
+    proj = next((p for p in projects if p.get("repo") == name), {})
+    return {"name": name, "fork": bool(proj.get("fork")), "private": bool(proj.get("private"))}
+
+
 def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None):
     """Every repository carries the same guard files, byte for byte, and its own CONTRIBUTORS.
 
@@ -2033,8 +2045,9 @@ def main(argv):
                         "candidate checkout not found at %s, so its identities are not proven either way"
                         % " or ".join(candidates))
                 continue
+            entry = offline_repo_entry(name, projects)
             try:
-                check_commit_identity(rep, [{"name": name}], rule, args.workdir,
+                check_commit_identity(rep, [entry], rule, args.workdir,
                                       log=local_commit_log(local),
                                       contributors=local_contributors(local),
                                       branches=lambda workdir, repo, sha: ["the candidate checkout"],
@@ -2043,7 +2056,7 @@ def main(argv):
                 rep.add(name, SKIP, "commit-identity",
                         "candidate identities not verified: %s" % e)
             try:
-                check_push_guard(rep, [{"name": name}], rule, guard_src,
+                check_push_guard(rep, [entry], rule, guard_src,
                                  reader=lambda repo, path: open(os.path.join(local, path), "rb").read())
             except Exception as e:
                 rep.add(name, SKIP, "push-guard", "candidate push guard not verified: %s" % e)

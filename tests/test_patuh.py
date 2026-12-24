@@ -1961,3 +1961,24 @@ class TestHardcodedTestPaths(unittest.TestCase):
     def test_no_test_sources_is_a_skip_not_a_pass(self):
         rows = self._run({})
         self.assertEqual("SKIP", rows[0][0])
+
+class OfflineEntryTests(unittest.TestCase):
+    """The pre-publish gate gets one entry per project; it has to carry the registry's fork flag."""
+
+    PROJECTS = [{"repo": "forked", "fork": True}, {"repo": "plain"}, {"repo": "private", "private": True}]
+
+    def test_a_fork_reaches_the_gate_as_a_fork(self):
+        self.assertTrue(patuh.offline_repo_entry("forked", self.PROJECTS)["fork"])
+
+    def test_an_ordinary_repository_is_not_a_fork(self):
+        entry = patuh.offline_repo_entry("plain", self.PROJECTS)
+        self.assertFalse(entry["fork"])
+        self.assertEqual(entry["name"], "plain")
+
+    def test_a_private_repository_keeps_its_flag(self):
+        self.assertTrue(patuh.offline_repo_entry("private", self.PROJECTS)["private"])
+
+    def test_an_unregistered_name_is_neither(self):
+        entry = patuh.offline_repo_entry("unknown", self.PROJECTS)
+        self.assertEqual(entry, {"name": "unknown", "fork": False, "private": False})
+
