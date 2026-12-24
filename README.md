@@ -74,7 +74,12 @@ For every repo:
   an open pull request has not been accepted. It reads commit authors only, never
   committers, and refuses every address shape the identity check refuses, so the
   list it writes can never widen itself with an invention (2026-12-22, after
-  bendang recorded an agent identity from an open pull request, fc72de0). The
+  bendang recorded an agent identity from an open pull request, fc72de0). It also
+  never records the maintainer himself: his name, his address, or an address one
+  or two edits from his on the same domain are refused, and the push guard
+  refuses a commit that carries one even when `CONTRIBUTORS` records it
+  (2026-12-25, after irvan.puta@gmail.com, one letter short of the `MAINTAINERS`
+  address, was recorded and then accepted by the guard). The
   workflow runs on `push` alone: GitHub's default event policy blocks
   `pull_request_target` in public repositories, so a workflow starting with it
   never loads at all. A missing or drifted copy fails, because that is how an
