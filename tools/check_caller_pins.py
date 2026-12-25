@@ -3,8 +3,10 @@
 
 Two pins, both of them a pin of a pin, checked across the owner's public repositories:
 
-  - a caller of cetakan's identity-guard workflow pins cetakan by commit SHA, and the CANONICAL
-    inside that cetakan commit names the patuh commit the guard copies are compared against;
+  - a caller of cetakan's identity-guard workflow pins cetakan by commit SHA, and either the
+    CANONICAL inside that cetakan commit names the patuh commit the guard copies are compared
+    against, or, in a guard that reads the repository's own ci/guards.pin, that pin file records
+    today's copies;
   - a caller of patuh's release gate pins patuh by commit SHA, and the checker ref inside that
     release-gate.yml names the patuh commit the gate runs from.
 
@@ -25,6 +27,7 @@ Needs GITHUB_TOKEN in the environment. Fails closed: a pin it cannot read is a f
 pass. Public repositories only, the same scope discovery uses.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -173,19 +176,49 @@ def main():
                         % (repo, path, pin)
                     )
                     continue
-                found = CANONICAL.search(guard.decode("utf-8", "replace"))
-                if not found:
+                guard_text = guard.decode("utf-8", "replace")
+                found = CANONICAL.search(guard_text)
+                if found:
+                    canonical = found.group(1)
+                    have = copies(canonical, paths, cache)
+                    drift = [p for p in paths if have.get(p) != wanted.get(p)]
+                    if drift:
+                        problems.append(
+                            "%s %s: pins cetakan %s, whose CANONICAL is patuh %s, older than %s "
+                            "on %s"
+                            % (repo, path, pin[:7], canonical[:7], current[:7], ", ".join(drift))
+                        )
+                    continue
+                # A guard that reads the repository's own ci/guards.pin names no CANONICAL: it
+                # compares the copies against digests the repository carries. So the pin is judged
+                # by that file instead - it must exist, and every digest in it must be today's.
+                if "ci/guards.pin" not in guard_text:
                     problems.append(
-                        "%s %s: cetakan at %s names no CANONICAL" % (repo, path, pin)
+                        "%s %s: cetakan at %s names no CANONICAL and reads no ci/guards.pin, so "
+                        "the pin cannot be judged" % (repo, path, pin[:7])
                     )
                     continue
-                canonical = found.group(1)
-                have = copies(canonical, paths, cache)
-                drift = [p for p in paths if have.get(p) != wanted.get(p)]
-                if drift:
+                body = text_at(repo, "main", "ci/guards.pin")
+                if body is None:
                     problems.append(
-                        "%s %s: pins cetakan %s, whose CANONICAL is patuh %s, older than %s "
-                        "on %s" % (repo, path, pin[:7], canonical[:7], current[:7], ", ".join(drift))
+                        "%s %s: pins cetakan %s, which reads ci/guards.pin, and this repository "
+                        "carries none" % (repo, path, pin[:7])
+                    )
+                    continue
+                recorded = {}
+                for line in body.decode("utf-8", "replace").splitlines():
+                    if "=" in line and not line.lstrip().startswith("#"):
+                        key, _, value = line.partition("=")
+                        recorded[key.strip()] = value.strip()
+                stale = []
+                for one in paths:
+                    digest = hashlib.sha256(wanted[one] or b"").hexdigest()
+                    if recorded.get(one) != digest:
+                        stale.append(one)
+                if stale:
+                    problems.append(
+                        "%s %s: pins cetakan %s and its ci/guards.pin does not record today's %s"
+                        % (repo, path, pin[:7], ", ".join(stale))
                     )
             for pin in set(RELEASE.findall(text)):
                 checked += 1
