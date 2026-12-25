@@ -1147,11 +1147,15 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
     cannot be read is a FAIL, not a skip. Repositories listed under
     "exempt" hold no AI-written content to declare, or are the owner's own
     words; each is reported as INFO with its reason, so an exemption is
-    always visible in the report."""
+    always visible in the report. A fork whose registry entry records the
+    "silent" AI stance (Irvan, 2026-12-25) is the other way round: it must
+    carry no declaration at all, because its upstream asks for no AI mentions
+    and the file would be one."""
     get = get or api_get
     owner = rule.get("owner", "irvan-putra")
     path = rule.get("path", "AI-DECLARATION.md")
     exempt = rule.get("exempt", {})
+    stance = {p["repo"]: (p.get("ai_stance") or {}) for p in projects}
     checked, bad, exempted = 0, 0, 0
     for r in sorted(repositories, key=lambda x: x["name"]):
         name = r["name"]
@@ -1159,6 +1163,25 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
             exempted += 1
             rep.add(name, INFO, "ai-declaration",
                     "no %s by the owner's rule: %s" % (path, exempt[name]))
+            continue
+        group = stance.get(name, {}).get("group")
+        if group == "silent":
+            # Its upstream asks for no AI mentions at all, so a declaration file
+            # here would be the mention the group forbids. The absence is the
+            # pass, and a file that cannot be read counts as absent.
+            try:
+                got = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path))
+                present = bool(got.get("path"))
+            except Exception:
+                present = False
+            if present:
+                bad += 1
+                rep.add(name, FAIL, "ai-declaration",
+                        "%s is present, and its silent group carries none: %s"
+                        % (path, stance[name].get("allows", "")))
+            else:
+                rep.add(name, PASS, "ai-declaration",
+                        "no %s, as its silent group requires" % path)
             continue
         checked += 1
         try:

@@ -304,6 +304,24 @@ class AIDeclarationTests(unittest.TestCase):
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
         self.assertIn("own words", rows[0][3])
 
+    def test_silent_fork_must_carry_no_declaration(self):
+        rows = self.run_check([{"name": "quiet"}, {"name": "quiet-ok"}],
+                              {"quiet": "AI-DECLARATION.md"},
+                              projects=[{"repo": "quiet", "ai_stance": {"group": "silent", "allows": "nothing"}},
+                                        {"repo": "quiet-ok", "ai_stance": {"group": "silent", "allows": "nothing"}}])
+        self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["quiet"])
+        self.assertTrue(any(row[0] == "quiet-ok" and row[1] == patuh.PASS for row in rows))
+
+    def test_unknown_fork_still_needs_its_declaration(self):
+        rows = self.run_check([{"name": "unsure"}], {},
+                              projects=[{"repo": "unsure", "ai_stance": {"group": "unknown", "allows": "ours here"}}])
+        self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["unsure"])
+
+    def test_open_fork_with_its_declaration_passes(self):
+        rows = self.run_check([{"name": "loud"}], {"loud": "AI-DECLARATION.md"},
+                              projects=[{"repo": "loud", "ai_stance": {"group": "open", "allows": "ours here"}}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS, patuh.PASS])
+
     def test_private_repo_is_outside_the_listing(self):
         rows = self.run_check([], {}, [{"repo": "p", "visibility": "private"}])
         self.assertTrue(any(row[0:2] == ("p", patuh.INFO) for row in rows))

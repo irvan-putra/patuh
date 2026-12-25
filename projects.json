@@ -29,7 +29,12 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "ai_stance": {
+        "group": "open",
+        "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "anyam",
@@ -77,7 +82,12 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "ai_stance": {
+        "group": "unknown",
+        "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "cabang",
@@ -139,7 +149,12 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "ai_stance": {
+        "group": "unknown",
+        "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "fantasi",
@@ -483,7 +498,12 @@
       ],
       "icon_mode": "family",
       "baseline_source": "Enrolled 2026-11-28 at the owner's ask (WhatsApp, same day): run patuh's audit on Pantau and register it. Unofficial fork of ActivityWatch/aw-android (MPL-2.0). The permission baseline is seeded from the shipped source: it detects future drift - it is not the owner's approval of those permissions, and not a security validation.",
-      "notes": "Personal time tracking, fully on-device; Rust backend vendored as pantau-server (with pantau-webui). Permissions are inherited from upstream aw-android (usage stats, app-usage query, notifications, exact alarms, boot receiver, foreground service)."
+      "notes": "Personal time tracking, fully on-device; Rust backend vendored as pantau-server (with pantau-webui). Permissions are inherited from upstream aw-android (usage stats, app-usage query, notifications, exact alarms, boot receiver, foreground service).",
+      "ai_stance": {
+        "group": "unknown",
+        "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "paper2repo",
@@ -513,7 +533,12 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "ai_stance": {
+        "group": "open",
+        "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "picu",
@@ -544,7 +569,12 @@
       "coverage_note": "Registered but not qualified. Private repository: only its name and this status are listed. No package, permission, license or icon baseline is claimed. Absent from the public listing patuh checks.",
       "fork": true,
       "archived": false,
-      "visibility": "private"
+      "visibility": "private",
+      "ai_stance": {
+        "group": "silent",
+        "allows": "nothing: no AI-DECLARATION.md and no AI mention in anything that repository would see, because its upstream asks for none",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "pustaka",
@@ -818,7 +848,12 @@
       "icon_mode": "family",
       "release_tag_prefix": "v1.",
       "baseline_source": "Qualified 2026-11-23 under the decision of that date that all repos are included, unggun no exception. The baseline describes the native recode under native/ (released as 1.0.x prereleases), which superseded the Flutter fork still in the tree (android/, lib/). The permission and license baselines are seeded from the shipped source: they detect FUTURE DRIFT - they are not the owner's approval of those permissions or that license, and not a security validation. GPL-3.0 is retained from upstream Obtainium as the fork requires.",
-      "notes": "Two release lines share the repo: superseded Flutter 0.1.x prereleases and the current native 1.0.x prereleases; release_tag_prefix v1. keeps release checks on the native line. REQUEST_INSTALL_PACKAGES is the updater's core function."
+      "notes": "Two release lines share the repo: superseded Flutter 0.1.x prereleases and the current native 1.0.x prereleases; release_tag_prefix v1. keeps release checks on the native line. REQUEST_INSTALL_PACKAGES is the updater's core function.",
+      "ai_stance": {
+        "group": "unknown",
+        "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      }
     },
     {
       "app": "utak",
