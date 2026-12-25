@@ -263,6 +263,46 @@ class ForkNameTests(unittest.TestCase):
                 self.assertNotIn("upstream_repo", entry)
 
 
+class UpstreamContactTests(unittest.TestCase):
+    RULE = {"owner": "me", "allow": [
+        {"upstream": "up/one", "kind": "pull_request", "number": 7, "approved": "he asked"},
+        {"upstream": "up/one", "kind": "issue", "number": 9, "approved": "he asked"}]}
+
+    def run_check(self, projects, payload):
+        def get(url):
+            if isinstance(payload, Exception):
+                raise payload
+            return payload
+        r = patuh.Report()
+        patuh.check_upstream_contact(r, list(projects), self.RULE, get=get)
+        return r.rows
+
+    def test_only_the_approved_items_pass(self):
+        rows = self.run_check([{"repo": "f", "upstream": "up/one"}],
+                              [{"number": 7, "title": "a", "pull_request": {}},
+                               {"number": 9, "title": "b"}])
+        self.assertEqual(rows[0][0:2], ("f", patuh.PASS))
+
+    def test_an_unapproved_item_fails(self):
+        rows = self.run_check([{"repo": "f", "upstream": "up/one"}],
+                              [{"number": 7, "title": "a", "pull_request": {}},
+                               {"number": 12, "title": "sneaked in"}])
+        self.assertEqual(rows[0][0:2], ("f", patuh.FAIL))
+        self.assertIn("12", rows[0][3])
+
+    def test_an_unreadable_upstream_is_reported_not_failed(self):
+        rows = self.run_check([{"repo": "f", "upstream": "up/private"}], OSError("HTTP Error 404"))
+        self.assertEqual(rows[0][0:2], ("f", patuh.INFO))
+
+    def test_the_comment_gap_is_always_reported(self):
+        rows = self.run_check([{"repo": "f", "upstream": "up/one"}], [])
+        self.assertTrue(any("comments" in row[3] for row in rows if row[0] == "(registry)"))
+
+    def test_a_fork_without_an_upstream_is_not_checked(self):
+        rows = self.run_check([{"repo": "f"}], [])
+        self.assertFalse(any(row[0] == "f" for row in rows))
+
+
 class AIDeclarationTests(unittest.TestCase):
     RULE = {"owner": "me", "path": "AI-DECLARATION.md",
             "exempt": {"own-words": "the owner's own words"}}

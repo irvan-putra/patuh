@@ -120,5 +120,30 @@
     "source": "Decided 2026-11-17: one page listing every APK with icons and links"
   },
   "repos_public": true,
-  "repos_public_source": "Decided 2026-11-16: all repos should be public"
+  "repos_public_source": "Decided 2026-11-16: all repos should be public",
+  "upstream_contact": {
+    "owner": "irvan-putra",
+    "allow": [
+      {
+        "upstream": "cth9191/animate",
+        "kind": "pull_request",
+        "number": 7,
+        "approved": "2026-11-15: he asked Instinct to open it (\"let's go, our first PR together\")"
+      },
+      {
+        "upstream": "rezhajulio/PythonID-bot",
+        "kind": "issue",
+        "number": 59,
+        "approved": "2026-11-24: the moderator cleanup request he asked for"
+      },
+      {
+        "upstream": "rezhajulio/PythonID-bot",
+        "kind": "pull_request",
+        "number": 60,
+        "approved": "2026-11-25: the same fix, opened after no reply on the issue"
+      }
+    ],
+    "gap": "issues and pull requests only: comments and review comments are not enumerated, so a comment upstream is outside this check",
+    "source": "Irvan, 2026-12-25: \"yes, never contact upstream\", then: check it rather than promise it"
+  }
 }

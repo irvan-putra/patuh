@@ -245,14 +245,17 @@ Generated """ + esc(generated) + " (" + esc(generated_wib) + """).</div>
 <p class="legend">Each fork carries one of three groups, from Irvan on 2026-12-25.
 The declaration check reads this table: a silent fork must carry no
 AI-DECLARATION.md, and an unknown or open one must carry it. Nothing goes
-upstream from any of them.</p>
+upstream from any of them: the upstream-contact check fails any issue or pull
+request of his there that he has not approved, and it reads issues and pull
+requests only.</p>
 <table class="stances">
-<thead><tr><th class="proj">fork</th><th>group</th><th>what it allows</th></tr></thead>
+<thead><tr><th class="proj">fork</th><th>upstream</th><th>group</th><th>what it allows</th></tr></thead>
 <tbody>""")
         for proj in sorted(stances, key=lambda x: x["repo"]):
             st = proj["ai_stance"]
-            parts.append('<tr><td class="proj">%s</td><td>%s</td><td>%s</td></tr>'
-                         % (esc(proj["repo"]), esc(st.get("group", "")), esc(st.get("allows", ""))))
+            parts.append('<tr><td class="proj">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
+                         % (esc(proj["repo"]), esc(proj.get("upstream", "")),
+                            esc(st.get("group", "")), esc(st.get("allows", ""))))
         parts.append("""</tbody>
 </table>
 </section>""")

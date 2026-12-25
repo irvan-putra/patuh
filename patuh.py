@@ -1139,6 +1139,61 @@ def check_fork_names(rep, projects, repositories, rule, get=None):
                 "all %d public forks have a repo name different from their upstream's (%d private forks excluded)" % (checked, excluded))
 
 
+def check_upstream_contact(rep, projects, rule, get=None):
+    """Nothing goes upstream unless the owner approved that exact item.
+
+    Irvan, 2026-12-25: "yes, never contact upstream", and the same day: check it
+    rather than promise it. For each registered fork this reads the upstream
+    repository's issues and pull requests written by the owner and fails every
+    one the allow-list does not name. Issues and pull requests only: comments
+    and review comments are not enumerated reliably, so a comment upstream is
+    outside this check and the report says so rather than implying it was read.
+    An upstream that cannot be read is reported, not failed: a private upstream
+    is unreadable to the workflow token, and a check that could not read is not
+    a check that passed."""
+    get = get or api_get
+    owner = rule.get("owner", "irvan-putra")
+    allow = rule.get("allow", [])
+    allowed = {(a["upstream"].lower(), a.get("kind", "issue"), int(a["number"])) for a in allow}
+    bad = 0
+    seen = 0
+    for proj in sorted(projects, key=lambda p: p.get("repo", "")):
+        upstream = proj.get("upstream")
+        if not upstream:
+            continue
+        seen += 1
+        try:
+            items = get("%s/repos/%s/issues?creator=%s&state=all&per_page=100"
+                        % (GH_API, upstream, owner))
+            if not isinstance(items, list):
+                raise ValueError("unexpected response")
+        except Exception as e:
+            rep.add(proj["repo"], INFO, "upstream-contact",
+                    "upstream %s could not be read, so its contact is unverified: %s"
+                    % (upstream, e))
+            continue
+        extra = []
+        for it in items:
+            kind = "pull_request" if "pull_request" in it else "issue"
+            if (upstream.lower(), kind, int(it["number"])) not in allowed:
+                extra.append("%s #%s %s" % (kind.replace("_", " "), it["number"],
+                                            it.get("title", "")))
+        if extra:
+            bad += 1
+            rep.add(proj["repo"], FAIL, "upstream-contact",
+                    "contact upstream %s that the owner never approved: %s"
+                    % (upstream, "; ".join(extra)))
+        else:
+            rep.add(proj["repo"], PASS, "upstream-contact",
+                    "nothing upstream %s beyond the %d item(s) he approved"
+                    % (upstream, len([a for a in allowed if a[0] == upstream.lower()])))
+    if not bad:
+        rep.add("(registry)", PASS, "upstream-contact",
+                "%d forks checked against %d approved items" % (seen, len(allowed)))
+    rep.add("(registry)", INFO, "upstream-contact",
+            rule.get("gap", "issues and pull requests only: comments are not enumerated"))
+
+
 def check_ai_declaration(rep, projects, repositories, rule, get=None):
     """Every owner repository carries AI-DECLARATION.md (Irvan, WhatsApp
     2026-12-09 18:25: "let's add AI-DECLARATION.md in all our repos", then
@@ -2180,6 +2235,7 @@ def main(argv):
             check_default_branch(rep, repositories, conv.get("default_branch", {}))
             check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))
             check_ai_declaration(rep, all_projects, repositories, conv.get("ai_declaration", {"owner": conv["owner"]}))
+            check_upstream_contact(rep, all_projects, conv.get("upstream_contact", {"owner": conv["owner"]}))
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)

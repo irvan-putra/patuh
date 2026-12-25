@@ -34,7 +34,8 @@
         "group": "open",
         "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "cth9191/animate"
     },
     {
       "app": "anyam",
@@ -87,7 +88,8 @@
         "group": "unknown",
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "heroku/node-js-sample"
     },
     {
       "app": "cabang",
@@ -154,7 +156,8 @@
         "group": "unknown",
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "chatmail/core"
     },
     {
       "app": "fantasi",
@@ -503,7 +506,8 @@
         "group": "unknown",
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "ActivityWatch/aw-android"
     },
     {
       "app": "paper2repo",
@@ -538,7 +542,8 @@
         "group": "open",
         "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "BlankOn/pelokalan"
     },
     {
       "app": "picu",
@@ -574,7 +579,8 @@
         "group": "silent",
         "allows": "nothing: no AI-DECLARATION.md and no AI mention in anything that repository would see, because its upstream asks for none",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "rezhajulio/PythonID-bot"
     },
     {
       "app": "pustaka",
@@ -853,7 +859,8 @@
         "group": "unknown",
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
-      }
+      },
+      "upstream": "ImranR98/Obtainium"
     },
     {
       "app": "utak",
