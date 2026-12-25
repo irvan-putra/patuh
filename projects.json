@@ -92,6 +92,22 @@
       "upstream": "heroku/node-js-sample"
     },
     {
+      "app": "cacah",
+      "repo": "cacah",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
+      "fork": true,
+      "archived": false,
+      "ai_stance": {
+        "group": "unknown",
+        "allows": "our own AI-DECLARATION.md here, and nothing sent upstream: the fork's AGENTS.md forbids any contact with the JaCoCo project",
+        "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
+      },
+      "upstream": "jacoco/jacoco"
+    },
+    {
       "app": "cabang",
       "repo": "cabang",
       "kind": "android-app",
