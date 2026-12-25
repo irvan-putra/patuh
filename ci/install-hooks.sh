@@ -18,6 +18,13 @@ if [ ! -f ci/hooks/pre-push ]; then
 fi
 chmod +x ci/hooks/pre-push 2>/dev/null || true
 
-git config core.hooksPath ci/hooks
-echo "ci/install-hooks.sh: core.hooksPath is now $(git config core.hooksPath)"
+git config --local core.hooksPath ci/hooks
+# Read back what this clone stores, not what git resolves: a command-line or
+# global core.hooksPath can still override it, and saying so beats pretending.
+echo "ci/install-hooks.sh: this clone's core.hooksPath is $(git config --local core.hooksPath)"
+_resolved=$(git config core.hooksPath 2>/dev/null || true)
+if [ "$_resolved" != "ci/hooks" ]; then
+    echo "ci/install-hooks.sh: warning, git currently resolves core.hooksPath to ${_resolved:-nothing}," >&2
+    echo "ci/install-hooks.sh: so the hook will not run until that override is removed" >&2
+fi
 echo "ci/install-hooks.sh: $(ls ci/hooks | tr '\n' ' ')"
