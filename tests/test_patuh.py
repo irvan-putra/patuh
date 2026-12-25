@@ -455,6 +455,106 @@ class CommitIdentityTests(unittest.TestCase):
         self.assertFalse(any(row[0] == "(registry)" and row[1] == patuh.PASS for row in rows))
 
 
+class HookPinTests(unittest.TestCase):
+    """Every repository pins the same cetakan commit, and the digests hash the hooks there."""
+    RULE = patuh.DEFAULT_COMMIT_IDENTITY
+
+    def setUp(self):
+        self.hooks = {p: ("canonical %s\n" % p).encode() for p in self.RULE["hook_paths"]}
+        self.pin = ("REF=%s PRE_COMMIT=%s PRE_PUSH=%s\n"
+                    % ("3c4ea725ebc96e3043f377973ec4c48448e1d861",
+                       hashlib.sha256(self.hooks[self.RULE["hook_paths"][0]]).hexdigest(),
+                       hashlib.sha256(self.hooks[self.RULE["hook_paths"][1]]).hexdigest()))
+
+    @staticmethod
+    def contents(body):
+        return {"path": "x", "encoding": "base64",
+                "content": base64.b64encode(body).decode()}
+
+    def run_check(self, repos, files):
+        files = dict(files)
+
+        def get(url):
+            path = url.rsplit("/contents/", 1)[-1]
+            repo = None
+            if "?ref=" in path:
+                path, ref = path.split("?ref=", 1)
+                if ref != "3c4ea725ebc96e3043f377973ec4c48448e1d861":
+                    raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            for name in list(files):
+                if "/%s/" % name in url:
+                    repo = name
+                    break
+            body = files.get(repo, {}).get(path)
+            if body is None:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return self.contents(body)
+
+        r = patuh.Report()
+        patuh.check_hook_pins(r, repos, self.RULE, get=get)
+        return r.rows
+
+    def files(self, *others):
+        out = {"cetakan": {"ci/hooks.pin": self.pin.encode()}}
+        out["cetakan"].update({p: b for p, b in self.hooks.items()})
+        for name in others:
+            out[name] = {"ci/hooks.pin": self.pin.encode()}
+        return out
+
+    def test_a_family_on_one_pin_passes(self):
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], self.files("a"))
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("3c4ea725", rows[0][3])
+
+    def test_a_repository_on_an_older_pin_fails(self):
+        f = self.files("a")
+        f["a"]["ci/hooks.pin"] = (
+            "REF=%s PRE_COMMIT=%s PRE_PUSH=%s\n"
+            % ("a858599d0476c5995edaddd8a8c9a7e8e4b08c32",
+               hashlib.sha256(self.hooks[self.RULE["hook_paths"][0]]).hexdigest(),
+               hashlib.sha256(self.hooks[self.RULE["hook_paths"][1]]).hexdigest())).encode()
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], f)
+        self.assertEqual(rows[0][0], "a")
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("a858599d", rows[0][3])
+
+    def test_a_digest_that_does_not_hash_the_hook_fails(self):
+        f = self.files("a")
+        f["cetakan"]["ci/hooks.pin"] = (
+            "REF=%s PRE_COMMIT=%s PRE_PUSH=%s\n"
+            % ("3c4ea725ebc96e3043f377973ec4c48448e1d861", "0" * 64,
+               hashlib.sha256(self.hooks[self.RULE["hook_paths"][1]]).hexdigest())).encode()
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], f)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("parted", rows[0][3])
+
+    def test_a_hook_missing_at_the_pinned_commit_fails(self):
+        f = self.files("a")
+        del f["cetakan"][self.RULE["hook_paths"][1]]
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], f)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("nobody can fetch", rows[0][3])
+
+    def test_a_repository_with_no_pin_fails(self):
+        f = self.files("a")
+        del f["a"]["ci/hooks.pin"]
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], f)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("missing or unreadable", rows[0][3])
+
+    def test_a_pin_nobody_can_read_fails(self):
+        f = self.files("a")
+        f["cetakan"]["ci/hooks.pin"] = b"the hooks are the ones in cetakan\n"
+        rows = self.run_check([{"name": "a"}, {"name": "cetakan"}], f)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("does not name a ref", rows[0][3])
+
+    def test_a_fork_is_outside_the_check(self):
+        rows = self.run_check([{"name": "cetakan"}, {"name": "f", "fork": True}], self.files())
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("1 forks", rows[0][3])
+
+
 class PushGuardTests(unittest.TestCase):
     """Every repository carries patuh's own guard files, byte for byte, and its own CONTRIBUTORS."""
     RULE = patuh.DEFAULT_COMMIT_IDENTITY
