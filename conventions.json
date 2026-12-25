@@ -21,7 +21,8 @@
     ],
     "bot_patterns": [
       "[bot]",
-      "noreply@github.com"
+      "noreply@github.com",
+      "actions@github.com"
     ],
     "maintainers": "MAINTAINERS",
     "contributors": "CONTRIBUTORS",
