@@ -1,0 +1,22 @@
+name: gate pin
+# The gate has two pins: callers pin release-gate.yml by commit SHA, and that file checks out
+# the checker code at a `ref:` of its own. A guard copy that changes on main without moving the
+# inner ref leaves the gate judging every caller against the old copy, so a repository that
+# synced the new guard goes red for a defect here. On 2026-12-26 that turned 23 repositories red
+# on `push-guard` at once. This runs in seconds on every push, where the weekly audit would let
+# the drift sit for a week.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: the pinned checker ref carries HEAD's guard copies
+        run: python3 tools/check_inner_pin.py
