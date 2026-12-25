@@ -1201,7 +1201,7 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
     reports a missing file, it never adds one. Fail closed: a file that
     cannot be read is a FAIL, not a skip. Repositories listed under
     "exempt" hold no AI-written content to declare, or are the owner's own
-    words; each is reported as INFO with its reason, so an exemption is
+    words; each is reported as a pass with its reason, so an exemption is
     always visible in the report. A fork whose registry entry records the
     "silent" AI stance (Irvan, 2026-12-25) is the other way round: it must
     carry no declaration at all, because its upstream asks for no AI mentions
@@ -1214,12 +1214,18 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
     checked, bad, exempted = 0, 0, 0
     for r in sorted(repositories, key=lambda x: x["name"]):
         name = r["name"]
-        if name in exempt:
-            exempted += 1
-            rep.add(name, INFO, "ai-declaration",
-                    "no %s by the owner's rule: %s" % (path, exempt[name]))
-            continue
         group = stance.get(name, {}).get("group")
+        if group != "silent" and name in exempt:
+            # An exemption is a pass with its reason, not a finding: the
+            # repository is out of scope because something about it is written
+            # down, and the reason travels with the result so it is never a
+            # silent exception. A silent fork is checked before this, because
+            # its group is the stricter rule: a declaration appearing there is
+            # a failure whatever else the registry says.
+            exempted += 1
+            rep.add(name, PASS, "ai-declaration",
+                    "no %s, exempt by the owner's rule: %s" % (path, exempt[name]))
+            continue
         if group == "silent":
             # Its upstream asks for no AI mentions at all, so a declaration file
             # here would be the mention the group forbids. The absence is the

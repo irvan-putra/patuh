@@ -339,10 +339,15 @@ class AIDeclarationTests(unittest.TestCase):
         patuh.check_ai_declaration(r, [], [{"name": "a"}], self.RULE, get=lambda u: {})
         self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
 
-    def test_exempt_repo_is_listed_with_its_reason(self):
+    def test_exempt_repo_passes_with_its_reason(self):
         rows = self.run_check([{"name": "own-words"}], {})
-        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS, patuh.PASS])
         self.assertIn("own words", rows[0][3])
+
+    def test_a_silent_fork_is_checked_even_when_it_is_exempt(self):
+        rows = self.run_check([{"name": "own-words"}], {"own-words": "AI-DECLARATION.md"},
+                              projects=[{"repo": "own-words", "ai_stance": {"group": "silent", "allows": "nothing"}}])
+        self.assertEqual(rows[0][0:2], ("own-words", patuh.FAIL))
 
     def test_silent_fork_must_carry_no_declaration(self):
         rows = self.run_check([{"name": "quiet"}, {"name": "quiet-ok"}],

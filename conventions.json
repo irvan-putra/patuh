@@ -48,12 +48,12 @@
   "ai_declaration": {
     "owner": "irvan-putra",
     "path": "AI-DECLARATION.md",
-    "source": "Irvan, WhatsApp 2026-12-09 18:25: 'let's add AI-DECLARATION.md in all our repos', then 18:26: 'also add Patuh to check all repos have that'. Read-only: patuh reports a missing file and never adds one. Fail closed: an unreadable file is a failure, not a skip. Repositories under 'exempt' are out of scope for a reason that is written down; each one is reported as INFO, so an exemption is always visible. The six hand-written, third-party and profile repositories were exempted by his call at 18:41 the same evening, after a short-lived attempt to give them a 'no AI here' file that he then asked to leave alone. tembung left this list when he asked for a declaration on that fork.",
+    "source": "Irvan, WhatsApp 2026-12-09 18:25: 'let's add AI-DECLARATION.md in all our repos', then 18:26: 'also add Patuh to check all repos have that'. Read-only: patuh reports a missing file and never adds one. Fail closed: an unreadable file is a failure, not a skip. Repositories under 'exempt' are out of scope for a reason that is written down; each one is reported as a pass with its reason, so an exemption is always visible. The six hand-written, third-party and profile repositories were exempted by his call at 18:41 the same evening, after a short-lived attempt to give them a 'no AI here' file that he then asked to leave alone. tembung left this list when he asked for a declaration on that fork.",
     "exempt": {
       "PL101ProjectTemplate": "hand-written 2012 coursework; the owner said leave it alone (2026-12-09 18:41)",
       "adaptek": "hand-written 2020 page; the owner said leave it alone (2026-12-09 18:41)",
       "haskell-intro": "Erik Dominikus's 2015 slides, none of it written by the owner; he said leave it alone (2026-12-09 18:41)",
-      "monoton": "hand-written 2013 coursework; the owner said leave it alone (2026-12-09 18:41)",
+      "monoton": "a fork of heroku/node-js-sample, an archived sample whose content is upstream's; a declaration here would claim our authorship of someone else's sample",
       "irvan-putra": "profile README in the owner's own words; he said leave it alone (2026-12-09 18:41)",
       "irvan-putra.github.io": "profile site in the owner's own words; he said leave it alone (2026-12-09 18:41)",
       "vnproject.id": "the owner's own words; he said don't touch it (2026-11-29)",
