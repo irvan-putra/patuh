@@ -310,11 +310,12 @@
       "package_expected": "com.vanipy.kapan",
       "label_expected": "kapan",
       "permissions_baseline": [
-        "android.permission.INTERNET"
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "icon_mode": "family",
       "baseline_source": "Enrolled 2026-11-24 with the first kapan release: the owner asked for the kapan Android APK and widget the same day (WhatsApp). Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions follow the family rules. The permission baseline is seeded from the shipped source: it detects future drift - it is not the owner's approval of that permission, and not a security validation.",
-      "notes": "Developer events + moviegoer film/festival dates (vanipy.com/kapan/ with /jakarta/ and /jogja/ routes). The single INTERNET permission fetches the public listings for the offline cache and the home-screen widget."
+      "notes": "Developer events + moviegoer film/festival dates (vanipy.com/kapan/ with /jakarta/ and /jogja/ routes). INTERNET fetches the public listings for the offline cache and the home-screen widget. POST_NOTIFICATIONS (added 2026-12-25, owner-approved for the feature, not drift) carries the optional countdown notification: the next personal pick with the system chronometer counting down to its start. Off by default, asked for only when the switch in the app is turned on, and used for nothing else."
     },
     {
       "app": "kemas",
