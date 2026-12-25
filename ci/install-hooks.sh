@@ -12,11 +12,13 @@ set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
-if [ ! -f ci/hooks/pre-push ]; then
-    echo "ci/install-hooks.sh: ci/hooks/pre-push is missing" >&2
-    exit 1
-fi
-chmod +x ci/hooks/pre-push 2>/dev/null || true
+for _hook in ci/hooks/pre-commit ci/hooks/pre-push; do
+    if [ ! -f "$_hook" ]; then
+        echo "ci/install-hooks.sh: $_hook is missing" >&2
+        exit 1
+    fi
+    chmod +x "$_hook" 2>/dev/null || true
+done
 
 git config --local core.hooksPath ci/hooks
 # Read back what this clone stores, not what git resolves: a command-line or
@@ -28,3 +30,4 @@ if [ "$_resolved" != "ci/hooks" ]; then
     echo "ci/install-hooks.sh: so the hook will not run until that override is removed" >&2
 fi
 echo "ci/install-hooks.sh: $(ls ci/hooks | tr '\n' ' ')"
+echo "ci/install-hooks.sh: next, in this shell, run '. ci/git-identity.sh' so a commit here is authored as the maintainer"
