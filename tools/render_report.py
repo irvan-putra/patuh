@@ -150,6 +150,9 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 12px; font-size: 0.72rem; color: #444; }
   .chips b { padding: 0 5px; border-radius: 3px; color: #fff; }
   section { padding: 0 12px 16px; }
+  section.stances-section { display: block; flex: 0 0 auto; max-height: 36vh; overflow: auto; padding: 8px 12px 10px; border-top: 2px solid #455a64; background: #fff; }
+  section.stances-section h2 { margin: 4px 0 6px; font-size: 0.95rem; }
+  section.stances-section .legend { font-size: 0.75rem; margin: 0 0 8px; }
   footer { padding: 0 12px 24px; }
   #detail { display: block; position: static; height: 20vh; max-height: 20vh; overflow: auto; background: #fff; border-top: 3px solid #455a64; padding: 8px 12px; font-size: 0.85rem; z-index: 10; box-shadow: 0 -2px 8px rgba(0,0,0,.2); }
   #detail .hint { color: #666; }
@@ -195,6 +198,13 @@ ul.findings .sev { display: inline-block; min-width: 52px; padding: 0 6px; borde
 ul.findings code { background: #eee; padding: 0 4px; border-radius: 3px; font-size: 0.78rem; }
 .legend { font-size: 0.82rem; color: #444; }
 .legend li { margin: 2px 0; }
+.stances { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.stance { border: 1px solid #cfd8dc; border-radius: 6px; padding: 8px 10px; background: #fff; overflow-wrap: anywhere; }
+.stance h3 { margin: 0 0 2px; font-size: 0.95rem; }
+.stance h3 .grp { font-size: 0.7rem; padding: 1px 6px; border-radius: 3px; background: #eceff1; color: #37474f; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }
+.stance dl { margin: 0; font-size: 0.82rem; }
+.stance dt { color: #607d8b; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 6px; }
+.stance dd { margin: 1px 0 0; }
 footer { padding: 0 24px 32px; color: #666; font-size: 0.8rem; }
 a { color: #1565c0; }
 </style>
@@ -242,24 +252,34 @@ Generated """ + esc(generated) + " (" + esc(generated_wib) + """).</div>
 </div>""")
     stances = [p for p in registry if p.get("ai_stance")]
     if stances:
-        parts.append("""<section>
+        parts.append("""<section class="stances-section">
 <h2>Forks and their AI stance</h2>
 <p class="legend">Each fork carries one of three groups, from Irvan on 2026-12-25.
-The declaration check reads this table: a silent fork must carry no
+The declaration check reads this list: a silent fork must carry no
 AI-DECLARATION.md, and an unknown or open one must carry it. Nothing goes
 upstream from any of them: the upstream-contact check fails any issue or pull
 request of his there that he has not approved, and it reads issues and pull
-requests only.</p>
-<table class="stances">
-<thead><tr><th class="proj">fork</th><th>upstream</th><th>group</th><th>what it allows</th></tr></thead>
-<tbody>""")
+requests only, so an upstream it cannot read leaves that fork's contact
+unverified rather than zero.</p>
+<div class="stances">""")
         for proj in sorted(stances, key=lambda x: x["repo"]):
             st = proj["ai_stance"]
-            parts.append('<tr><td class="proj">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-                         % (esc(proj["repo"]), esc(proj.get("upstream", "")),
-                            esc(st.get("group", "")), esc(st.get("allows", ""))))
-        parts.append("""</tbody>
-</table>
+            crows = [r for r in rows if r["check"] == "upstream-contact"
+                     and r["project"] == proj["repo"]]
+            if crows:
+                csev = worst(crows)
+                cmsg = [r["message"] for r in crows if r["severity"] == csev][0]
+            else:
+                cmsg = "not checked in this run"
+            parts.append('<article class="stance">'
+                         '<h3><a href="https://github.com/irvan-putra/%s">%s</a>'
+                         ' <span class="grp">%s</span></h3><dl>'
+                         '<dt>upstream</dt><dd>%s</dd>'
+                         '<dt>what it allows</dt><dd>%s</dd>'
+                         '<dt>contact upstream</dt><dd>%s</dd></dl></article>'
+                         % (esc(proj["repo"]), esc(proj["repo"]), esc(st.get("group", "")),
+                            esc(proj.get("upstream", "")), esc(st.get("allows", "")), esc(cmsg)))
+        parts.append("""</div>
 </section>""")
     parts.append("""<section>
 <h2>Legend</h2>
