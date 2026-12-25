@@ -68,7 +68,7 @@ For every repo:
   whose author or committer is not an address the repository records (the
   maintainer's, the people in `CONTRIBUTORS`), a bot's, or one named in
   `PUSH_IDENTITY_ALLOW` for that push, then reads the branch back from the remote.
-  The same check runs as a hook: `ci/hooks/pre-push` asks the same questions of the
+  The same check runs as a hook: cetakan's `pre-push` asks the same questions of the
   commits a push would add, so a clone that has been set up cannot push a bad identity
   whatever command is typed. `ci/push.sh` stays the explicit route and this gate is
   the backstop behind both. The hook itself lives in one place, cetakan: a repository
