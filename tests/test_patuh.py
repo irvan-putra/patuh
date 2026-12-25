@@ -1843,6 +1843,22 @@ class GuardScriptTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("pushed main", out.stdout)
 
+    def test_a_platform_sender_still_passes(self):
+        """GitHub's own senders are the platform's, not a person's: the web UI and
+        merge buttons write noreply@github.com, and a workflow's own API commit is
+        "GitHub Actions Bot". Both checks must allow them, or the gate fails on a
+        commit nobody wrote and everyone learns to ignore it (kembang,
+        ai-response/issue-7, 2026-12-22)."""
+        d = self.repo()
+        remote = os.path.join(self.dir, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
+        subprocess.run(["git", "-C", d, "remote", "add", "origin", remote], check=True)
+        self.assertEqual(self.commit(d, "GitHub Actions Bot",
+                                     "actions" + "@" + "github.com").returncode, 0)
+        out = self.push(d)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("pushed main", out.stdout)
+
     def test_a_push_of_the_maintainers_own_commit_still_passes(self):
         """The rule refuses the maintainer as a contributor, never the maintainer
         as the author of his own commits: every push here carries his address."""
@@ -1919,6 +1935,7 @@ class RecordContributorTests(unittest.TestCase):
         mod = self.module()
         self.assertTrue(mod.bot("dependabot[bot]", "1+dependabot[bot]@users.noreply.github.com"))
         self.assertTrue(mod.bot("GitHub", "noreply@github.com"))
+        self.assertTrue(mod.bot("GitHub Actions Bot", "actions" + "@" + "github.com"))
         self.assertFalse(mod.bot("Someone", "someone@example.org"))
 
     def commit(self, author, committer=None):
@@ -2102,7 +2119,7 @@ class MaintainerShapedIdentityTests(unittest.TestCase):
     RULE = {"verified_emails": ["irvan.putra@gmail.com",
                                 "irvan-putra@users.noreply.github.com"],
             "maintainer_names": ["irvan-putra", "Irvan Putra"],
-            "bot_patterns": ["[bot]", "noreply@github.com"]}
+            "bot_patterns": ["[bot]", "noreply@github.com", "actions@github.com"]}
 
     def test_the_mistyped_address_is_refused_even_when_recorded(self):
         why = patuh.unowned_identity("irvan-putra", "irvan.puta@gmail.com",
@@ -2117,6 +2134,11 @@ class MaintainerShapedIdentityTests(unittest.TestCase):
     def test_a_genuine_contributor_still_passes(self):
         self.assertIsNone(patuh.unowned_identity("Someone", "someone@example.org",
                                                  self.RULE, {"someone@example.org"}))
+
+    def test_the_platform_senders_pass(self):
+        for name, address in (("GitHub Actions Bot", "actions@github.com"),
+                              ("GitHub", "noreply@github.com")):
+            self.assertIsNone(patuh.unowned_identity(name, address, self.RULE))
 
     def test_the_maintainers_name_with_another_address_is_refused(self):
         why = patuh.unowned_identity("Irvan Putra", "someone@example.org", self.RULE,
