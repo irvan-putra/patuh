@@ -20,3 +20,11 @@ jobs:
         with: { python-version: "3.12" }
       - name: the pinned checker ref carries HEAD's guard copies
         run: python3 tools/check_inner_pin.py
+      # The other half of the same pin: a caller that pins an older canonical is red for a defect
+      # here, not in itself. On 2026-12-26 that happened twice, once through CANONICAL and once
+      # through the release gate's inner ref, and both times it was found one red repository at a
+      # time. Every workflow file in every repository is read, never one file by name.
+      - name: every caller pins a canonical that carries HEAD's guard copies
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/check_caller_pins.py
