@@ -134,7 +134,26 @@ For every repo:
 - Secrets. Use a separate secret scanner.
 - Inside the built APK, it does not read the app ID, permissions or name. It
   reads those from source. It does check the APK file, checksum and icon.
-- Licenses.
+- Licences. The ladder below is the rule; no check enforces it yet.
+
+## The licence ladder
+
+The rule for every repo, set by Irvan on 25 Dec 2026:
+
+- Forks keep their upstream's licence. Do not change them.
+- Everything else takes the highest rung its own shipped dependencies allow:
+  AGPL-3.0, else GPL-3.0, else GPL-2.0, else MIT.
+- What it guards against, in his words: free riding and the tragedy of the
+  commons, tivoization, and the paradox of intolerance.
+- AGPL-3.0 is the only rung with a network clause, which is where free riding
+  happens now, and it and GPL-3.0 both carry the anti-tivoization terms, so a
+  device that ships the code has to let its owner replace it. GPL-2.0 has
+  neither: a GPL-2.0-only repo gives up the network clause and permits
+  tivoization, so it is a weaker rung, not an equal one.
+- Contributors are the blocker, not dependencies: every author of real code has
+  to agree before a repo moves.
+
+The audit of every repo against this rule: https://vanipy.com/kaji/repo-licences/
 
 Reading the result: CLEAN means every check ran and passed. Skipped or REVIEW
 items are always listed, so a green run is not proof that everything is fine.
