@@ -614,6 +614,25 @@ class PushGuardTests(unittest.TestCase):
         self.assertEqual(rows[0][1], patuh.FAIL)
         self.assertIn("missing or unreadable", rows[0][3])
 
+    def test_the_installer_and_the_pin_are_guarded(self):
+        paths = patuh.DEFAULT_COMMIT_IDENTITY["guard_paths"]
+        self.assertIn("ci/install-hooks.sh", paths)
+        self.assertIn("ci/hooks.pin", paths)
+
+    def test_a_missing_hook_pin_fails(self):
+        bodies = self.canonical()
+        del bodies["ci/hooks.pin"]
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("ci/hooks.pin", rows[0][3])
+
+    def test_a_missing_installer_fails(self):
+        bodies = self.canonical()
+        del bodies["ci/install-hooks.sh"]
+        rows = self.run_check([{"name": "a"}], bodies)
+        self.assertEqual(rows[0][1], patuh.FAIL)
+        self.assertIn("ci/install-hooks.sh", rows[0][3])
+
     def test_a_missing_contributors_fails(self):
         bodies = self.canonical()
         bodies["CONTRIBUTORS"] = None
