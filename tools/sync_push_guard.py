@@ -18,6 +18,7 @@ alone when it does.
 """
 import argparse
 import filecmp
+import hashlib
 import json
 import os
 import shutil
@@ -33,6 +34,46 @@ def commit_identity():
 
 def guard_paths():
     return commit_identity()["guard_paths"]
+
+
+# The two names the older checks read the pin by, kept beside the path-keyed lines so
+# `sh ci/local-checks.sh guards` and the release gate keep working unchanged.
+ALIASES = {"ci/git-identity.sh": "IDENTITY", "ci/push.sh": "PUSH"}
+
+PIN_HEADER = """# The references this repository's checks compare against.
+#
+# Written by patuh's tools/sync_push_guard.py when it last ran, so the checks read it and
+# never the network: an unreachable server cannot turn a green repository red, while a
+# guard copy that really drifted still fails. One line per guard copy, keyed by its path,
+# then the hook line this repository's ci/hooks.pin carries (HOOKS=), and IDENTITY=/PUSH=
+# for the checks that name those two files directly.
+"""
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def pin_lines(repo, rule):
+    """The pin for the tree as it stands, one line per guard copy that is present."""
+    lines = []
+    for path in rule["guard_paths"]:
+        full = os.path.join(repo, path)
+        if not os.path.isfile(full):
+            continue
+        digest = sha256_file(full)
+        lines.append("%s=%s" % (path, digest))
+        if path in ALIASES:
+            lines.append("%s=%s" % (ALIASES[path], digest))
+    hooks = os.path.join(repo, rule.get("hook_pin", "ci/hooks.pin"))
+    if os.path.isfile(hooks):
+        with open(hooks, encoding="utf-8") as f:
+            lines.append("HOOKS=%s" % f.readline().strip())
+    return lines
 
 
 def main():
@@ -71,6 +112,23 @@ def main():
         else:
             shutil.copyfile(os.path.join(HERE, contributors), dst)
             print("wrote   %s (nobody recorded yet)" % contributors)
+    pin = os.path.join(args.repo, "ci/guards.pin")
+    wanted = PIN_HEADER + "\n".join(pin_lines(args.repo, rule)) + "\n"
+    current = ""
+    if os.path.isfile(pin):
+        with open(pin, encoding="utf-8") as f:
+            current = f.read()
+    if current == wanted:
+        print("ok      ci/guards.pin")
+    else:
+        drift += 1
+        if args.check:
+            print("DRIFT   ci/guards.pin")
+        else:
+            os.makedirs(os.path.dirname(pin), exist_ok=True)
+            with open(pin, "w", encoding="utf-8") as f:
+                f.write(wanted)
+            print("wrote   ci/guards.pin")
     return 1 if (args.check and drift) else 0
 
 
