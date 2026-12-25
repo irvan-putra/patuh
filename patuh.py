@@ -1321,6 +1321,9 @@ DEFAULT_COMMIT_IDENTITY = {
     "contributors": "CONTRIBUTORS",
     "guard_paths": ["ci/git-identity.sh", "ci/push.sh", "ci/record-contributor.py",
                     ".github/workflows/contributors.yml", "MAINTAINERS"],
+    "hook_pin": "ci/hooks.pin",
+    "hook_source": "cetakan",
+    "hook_paths": ["ci/hooks/pre-commit", "ci/hooks/pre-push"],
 }
 
 
@@ -1688,6 +1691,115 @@ def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None)
                 "all %d public owner repositories carry %s, byte-identical to patuh's, and their own "
                 "%s (%d forks and %d private repositories outside)"
                 % (checked, ", ".join(paths), contributors_path, forks, private))
+
+
+HOOK_PIN_LINE = re.compile(r"REF=([0-9a-f]{40}) PRE_COMMIT=([0-9a-f]{64}) PRE_PUSH=([0-9a-f]{64})")
+
+
+def parse_hook_pin(text):
+    """The ref and the two digests ci/hooks.pin names, or None if the line is not one.
+
+    One line, three fields, in that order: anything else is a pin nobody can
+    compare, and a pin nobody can compare is a pin that has already drifted."""
+    for line in text.splitlines():
+        m = HOOK_PIN_LINE.search(line)
+        if m:
+            return {"ref": m.group(1), "pre": m.group(2), "push": m.group(3)}
+    return None
+
+
+def check_hook_pins(rep, repositories, rule, get=None):
+    """Every repository pins the same cetakan commit, and the digests hash the hooks there.
+
+    The hook body lives in cetakan alone and each repository carries only the
+    installer and one line naming the version. The line is worth nothing if it
+    can say anything, so two things are checked. The digests in cetakan's own
+    line must hash the hooks actually at the commit it names: that catches a
+    digest edited by hand and a cetakan commit that moved without a pin bump.
+    And every other repository's line must be cetakan's line, field for field:
+    that catches a repository left on an older cetakan, which would otherwise
+    keep installing an older hook for as long as nobody looked.
+
+    `get` replaces the API, the same way check_push_guard takes one."""
+    get = get or api_get
+    owner = rule.get("owner", "irvan-putra")
+    pin_path = rule.get("hook_pin", "ci/hooks.pin")
+    source = rule.get("hook_source", "cetakan")
+    hooks = rule.get("hook_paths", ["ci/hooks/pre-commit", "ci/hooks/pre-push"])
+    if len(hooks) != 2:
+        rep.add("(registry)", SKIP, "hook-pin",
+                "this check reads one pre-commit and one pre-push hook, and the rule names %d"
+                % len(hooks))
+        return
+
+    def fetch(name, path, ref=None):
+        url = "%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path)
+        if ref:
+            url += "?ref=" + ref
+        got = get(url)
+        if got.get("encoding") != "base64" or not got.get("content"):
+            raise KeyError("no base64 content in the response")
+        return base64.b64decode(got["content"])
+
+    try:
+        source_pin = parse_hook_pin(fetch(source, pin_path).decode("utf-8", "replace"))
+    except Exception as e:
+        rep.add("(registry)", FAIL, "hook-pin",
+                "%s/%s is missing or unreadable, so nothing can be compared to it: %s"
+                % (source, pin_path, e))
+        return
+    if source_pin is None:
+        rep.add("(registry)", FAIL, "hook-pin",
+                "%s/%s does not name a ref and two digests on one line" % (source, pin_path))
+        return
+
+    bad = 0
+    for path, want in ((hooks[0], source_pin["pre"]), (hooks[1], source_pin["push"])):
+        try:
+            body = fetch(source, path, ref=source_pin["ref"])
+        except Exception as e:
+            bad += 1
+            rep.add("(registry)", FAIL, "hook-pin",
+                    "%s at %s %s is missing or unreadable, so the pin names a hook nobody can fetch: %s"
+                    % (path, source, source_pin["ref"][:8], e))
+            continue
+        got = hashlib.sha256(body).hexdigest()
+        if got != want:
+            bad += 1
+            rep.add("(registry)", FAIL, "hook-pin",
+                    "%s at %s %s hashes to %s, but %s/%s pins %s: the pin and the hook have parted"
+                    % (path, source, source_pin["ref"][:8], got, source, pin_path, want))
+
+    checked = forks = private = 0
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        name = r["name"]
+        if r.get("fork"):
+            forks += 1
+            continue
+        if r.get("private"):
+            private += 1
+            continue
+        if name == source:
+            continue
+        checked += 1
+        try:
+            line = fetch(name, pin_path).decode("utf-8", "replace")
+        except Exception as e:
+            bad += 1
+            rep.add(name, FAIL, "hook-pin", "%s missing or unreadable: %s" % (pin_path, e))
+            continue
+        got = parse_hook_pin(line)
+        if got != source_pin:
+            bad += 1
+            rep.add(name, FAIL, "hook-pin",
+                    "%s pins %s, and %s pins %s; the installer here would fetch a different hook"
+                    % (pin_path, (got or {}).get("ref", "nothing it can read")[:8],
+                       source, source_pin["ref"][:8]))
+    if not bad:
+        rep.add("(registry)", PASS, "hook-pin",
+                "all %d public owner repositories pin %s %s, and its digests hash the hooks at that "
+                "commit (%d forks and %d private repositories outside)"
+                % (checked, source, source_pin["ref"][:8], forks, private))
 
 
 # ---------------------------------------------------------------- branches
@@ -2068,6 +2180,10 @@ def main(argv):
             check_push_guard(rep, scoped, rule, os.path.dirname(os.path.abspath(__file__)))
         except Exception as e:
             rep.add("(registry)", SKIP, "push-guard", "push guard files not verified: %s" % e)
+        try:
+            check_hook_pins(rep, scoped, rule)
+        except Exception as e:
+            rep.add("(registry)", SKIP, "hook-pin", "hook pins not verified: %s" % e)
         try:
             # Dead branches fail; open-PR heads, upstream-facing branches and
             # branches carrying work that is not on main are reported and
