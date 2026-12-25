@@ -69,12 +69,15 @@ For every repo:
   maintainer's, the people in `CONTRIBUTORS`), a bot's, or one named in
   `PUSH_IDENTITY_ALLOW` for that push, then reads the branch back from the remote.
   The same check runs as a hook: `ci/hooks/pre-push` asks the same questions of the
-  commits a push would add, and `ci/install-hooks.sh` points a clone's
-  `core.hooksPath` at it, so a clone that has been set up cannot push a bad identity
+  commits a push would add, so a clone that has been set up cannot push a bad identity
   whatever command is typed. `ci/push.sh` stays the explicit route and this gate is
-  the backstop behind both. The hook is in patuh as the canonical copy; it is not
-  yet in `guard_paths`, because adding it there fails every repository that has not
-  been synced, so it goes out with the sync rather than ahead of it.
+  the backstop behind both. The hook itself lives in one place, cetakan: a repository
+  carries `ci/install-hooks.sh` and a one-line `ci/hooks.pin` naming the cetakan
+  commit and the sha256 of each hook, and the installer fetches at that commit,
+  verifies both digests and installs only on a match. When it cannot fetch, or a
+  digest differs, it fails and says the clone has no hook, so a hook that looks
+  installed and is not cannot happen. A cetakan rewrite breaks every pin at once and
+  loudly, which is the cost of one copy.
   `CONTRIBUTORS` is each repository's own list of people, so it is required and
   never compared, and the workflow records a newcomer from the push to the default
   branch that lands their work: recording is part of accepting a contribution, and
