@@ -39,6 +39,9 @@ jobs:
           restore-keys: patuh-cache-
       - name: tests (positive and known-bad cases)
         run: python3 tests/test_patuh.py
+      - name: the pinned checker ref carries HEAD's guard copies
+        # The gate's inner pin, checked here too so the weekly audit reports it with the rest.
+        run: python3 tools/check_inner_pin.py
       - name: source + release + gallery checks
         run: python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
       - name: APK verification
