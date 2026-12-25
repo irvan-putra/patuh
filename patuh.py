@@ -506,6 +506,32 @@ def check_repo_hygiene(rep, proj, clone, conv, offline):
         rep.add(app, WARN, "commit-author", "last commit by %s" % (out or "unknown"))
 
 
+def check_local_checks(rep, proj, clone, conv):
+    """The workflow that runs ci/local-checks.sh must check the commits the run is about.
+
+    Two defects let the identity check pass, or fail, for the wrong reason: a checkout that takes
+    GitHub's synthetic merge commit on a pull request, and a job that never tells the script which
+    range to read. Both are read from the workflow file. A repo with no such workflow is not
+    flagged here: the check is about the shape of a workflow that exists."""
+    app = proj["app"]
+    path = os.path.join(clone, ".github", "workflows", "local-checks.yml")
+    if not os.path.isfile(path):
+        return
+    text = read(path)
+    if "pull_request.head.sha" in text:
+        rep.add(app, PASS, "local-checks-ref", "local-checks.yml checks out the pull request head")
+    else:
+        rep.add(app, FAIL, "local-checks-ref",
+                "local-checks.yml checks out without the pull request head, so a pull request is "
+                "checked against GitHub's merge commit, whose committer is GitHub")
+    if "CHECKS_BASE" in text and "CHECKS_HEAD" in text:
+        rep.add(app, PASS, "local-checks-range", "local-checks.yml passes the range the run is about")
+    else:
+        rep.add(app, FAIL, "local-checks-range",
+                "local-checks.yml never passes CHECKS_BASE/CHECKS_HEAD, so the identity check "
+                "cannot say which commits the run is about")
+
+
 # Absolute roots that never belong in a test source file: a test that writes
 # to one of these passes on the machine it was written on and fails anywhere
 # else. A path derived from the project (build dir, temporary folder the test
@@ -2147,6 +2173,7 @@ def check_source_tree(rep, proj, conv, workdir, offline):
     merged.update(local)
 
     check_repo_hygiene(rep, merged, clone, conv, offline)
+    check_local_checks(rep, merged, clone, conv)
     check_naming(rep, merged, conv)
     check_test_paths(rep, merged, clone, conv)
     if kind == "web-site":
