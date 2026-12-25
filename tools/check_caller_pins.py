@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Fail when a repository pins an older canonical than the current one.
+
+Two pins, both of them a pin of a pin, checked across the owner's public repositories:
+
+  - a caller of cetakan's identity-guard workflow pins cetakan by commit SHA, and the CANONICAL
+    inside that cetakan commit names the patuh commit the guard copies are compared against;
+  - a caller of patuh's release gate pins patuh by commit SHA, and the checker ref inside that
+    release-gate.yml names the patuh commit the gate runs from.
+
+Either pin can name a commit that is older than the guard copies on patuh's main. When it does,
+every repository that synced the newer copies goes red on a defect here, not in itself: on
+2026-12-26 that happened twice in one night, once through CANONICAL and once through the release
+gate's inner ref.
+
+Every workflow file in the repository is read, never one file by name. On 2026-12-26 tanah, denting
+and kenong called the identity guard from check.yml, pages.yml and code-checks.yml, and a sweep
+that matched the file name missed all three.
+
+    python3 tools/check_caller_pins.py             # check every public repository
+    python3 tools/check_caller_pins.py --repo NAME # check one (for a single-repo run)
+    python3 tools/check_caller_pins.py --ref SHA   # compare against another patuh commit
+
+Needs GITHUB_TOKEN in the environment. Fails closed: a pin it cannot read is a failure, never a
+pass. Public repositories only, the same scope discovery uses.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+IDENTITY = re.compile(r"cetakan/\.github/workflows/identity-guard\.yml@([0-9a-f]{40})")
+RELEASE = re.compile(r"patuh/\.github/workflows/release-gate\.yml@([0-9a-f]{40})")
+CANONICAL = re.compile(r"CANONICAL:\s*([0-9a-f]{40})")
+INNER = re.compile(r"repository:\s*irvan-putra/patuh,\s*ref:\s*([0-9a-f]{40})")
+FALLBACK_GUARD_PATHS = [
+    "ci/git-identity.sh",
+    "ci/push.sh",
+    "ci/record-contributor.py",
+    ".github/workflows/contributors.yml",
+    "MAINTAINERS",
+    "ci/install-hooks.sh",
+    "ci/hooks.pin",
+]
+API = "https://api.github.com"
+
+
+def guard_paths():
+    try:
+        with open("conventions.json", encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return FALLBACK_GUARD_PATHS
+    for value in doc.values():
+        if isinstance(value, dict) and isinstance(value.get("guard_paths"), list):
+            return value["guard_paths"]
+    return FALLBACK_GUARD_PATHS
+
+
+def owner():
+    try:
+        with open("conventions.json", encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return "irvan-putra"
+    for value in doc.values():
+        if isinstance(value, dict) and value.get("owner"):
+            return value["owner"]
+    return "irvan-putra"
+
+
+def get(path, raw=False):
+    req = urllib.request.Request(API + path)
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    req.add_header("Accept", "application/vnd.github+json")
+    with urllib.request.urlopen(req) as r:
+        body = r.read()
+    return body if raw else json.loads(body)
+
+
+def text_at(repo, ref, path):
+    """The file's bytes at that commit, or None when it is not there."""
+    try:
+        doc = get("/repos/%s/%s/contents/%s?ref=%s" % (owner(), repo, path, ref))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    if doc.get("encoding") != "base64":
+        return None
+    import base64
+
+    return base64.b64decode(doc["content"])
+
+
+def repositories():
+    out, page = [], 1
+    while True:
+        batch = get("/users/%s/repos?per_page=100&page=%d&type=public" % (owner(), page))
+        if not batch:
+            return out
+        out += [r["name"] for r in batch]
+        page += 1
+
+
+def workflows(repo):
+    try:
+        listing = get("/repos/%s/%s/contents/.github/workflows?ref=main" % (owner(), repo))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return []
+        raise
+    if not isinstance(listing, list):
+        return []
+    out = []
+    for item in listing:
+        if not item["name"].endswith((".yml", ".yaml")):
+            continue
+        body = text_at(repo, "main", item["path"])
+        if body is not None:
+            out.append((item["path"], body.decode("utf-8", "replace")))
+    return out
+
+
+def copies(ref, paths, cache):
+    """The guard copies at that commit, by path, as bytes."""
+    if ref not in cache:
+        cache[ref] = {p: text_at("patuh", ref, p) for p in paths}
+    return cache[ref]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", action="append", default=[])
+    ap.add_argument("--ref", default=None)
+    args = ap.parse_args()
+
+    paths = guard_paths()
+    # The reference is the commit the gate itself runs from, not patuh's main: release-gate.yml
+    # checks out the checker at an inner ref, and that is the copy every caller is judged against.
+    current = args.ref
+    if not current:
+        gate = text_at("patuh", "main", ".github/workflows/release-gate.yml")
+        found = INNER.search((gate or b"").decode("utf-8", "replace"))
+        if not found:
+            print("cannot read the checker ref from patuh's release gate")
+            return 1
+        current = found.group(1)
+    cache = {}
+    wanted = copies(current, paths, cache)
+    if any(v is None for v in wanted.values()):
+        print("cannot read patuh's guard copies at %s" % current)
+        return 1
+
+    problems = []
+    checked = 0
+    for repo in args.repo or repositories():
+        for path, text in workflows(repo):
+            for pin in set(IDENTITY.findall(text)):
+                checked += 1
+                try:
+                    guard = text_at("cetakan", pin, ".github/workflows/identity-guard.yml")
+                except urllib.error.HTTPError:
+                    guard = None
+                if guard is None:
+                    problems.append(
+                        "%s %s: cannot read cetakan at %s, so the pin cannot be judged"
+                        % (repo, path, pin)
+                    )
+                    continue
+                found = CANONICAL.search(guard.decode("utf-8", "replace"))
+                if not found:
+                    problems.append(
+                        "%s %s: cetakan at %s names no CANONICAL" % (repo, path, pin)
+                    )
+                    continue
+                canonical = found.group(1)
+                have = copies(canonical, paths, cache)
+                drift = [p for p in paths if have.get(p) != wanted.get(p)]
+                if drift:
+                    problems.append(
+                        "%s %s: pins cetakan %s, whose CANONICAL is patuh %s, older than %s "
+                        "on %s" % (repo, path, pin[:7], canonical[:7], current[:7], ", ".join(drift))
+                    )
+            for pin in set(RELEASE.findall(text)):
+                checked += 1
+                try:
+                    gate = text_at("patuh", pin, ".github/workflows/release-gate.yml")
+                except urllib.error.HTTPError:
+                    gate = None
+                if gate is None:
+                    problems.append(
+                        "%s %s: cannot read patuh at %s, so the pin cannot be judged"
+                        % (repo, path, pin)
+                    )
+                    continue
+                found = INNER.search(gate.decode("utf-8", "replace"))
+                if not found:
+                    problems.append("%s %s: release gate at %s names no inner ref" % (repo, path, pin))
+                    continue
+                inner = found.group(1)
+                have = copies(inner, paths, cache)
+                drift = [p for p in paths if have.get(p) != wanted.get(p)]
+                if drift:
+                    problems.append(
+                        "%s %s: pins release gate %s, whose checker ref is patuh %s, older than "
+                        "%s on %s" % (repo, path, pin[:7], inner[:7], current[:7], ", ".join(drift))
+                    )
+
+    for message in problems:
+        print("FAIL caller-pin " + message)
+    print(
+        "%d pins read across %d repositories, against patuh %s"
+        % (checked, len(args.repo) or len(repositories()), current[:7])
+    )
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
