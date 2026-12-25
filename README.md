@@ -5,6 +5,10 @@ It only reads and reports. It never changes a project.
 
 **Live report:** https://vanipy.com/patuh/ (every check for every project in one table)
 
+Why these rules live in one place instead of in each repository, and
+which of them the tools now do instead (mise, hk, axe-core), is on
+[Our five check tools](https://vanipy.com/kaji/check-tools/).
+
 ## What it checks
 
 For each Android app:
