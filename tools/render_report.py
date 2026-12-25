@@ -68,11 +68,13 @@ def main():
         rows = json.load(f)
 
     kinds = {}
+    registry = []
     if registry_path and os.path.isfile(registry_path):
         with open(registry_path, encoding="utf-8") as f:
-            for p in json.load(f)["projects"]:
-                kinds[p["app"]] = p.get("kind", "inventory")
-                kinds.setdefault(p["repo"], p.get("kind", "inventory"))
+            registry = json.load(f)["projects"]
+        for p in registry:
+            kinds[p["app"]] = p.get("kind", "inventory")
+            kinds.setdefault(p["repo"], p.get("kind", "inventory"))
 
     # matrix[project][check] = list of rows
     matrix = {}
@@ -238,7 +240,7 @@ Generated """ + esc(generated) + " (" + esc(generated_wib) + """).</div>
     parts.append("""</tbody>
 </table>
 </div>""")
-    stances = [p for p in projects if p.get("ai_stance")]
+    stances = [p for p in registry if p.get("ai_stance")]
     if stances:
         parts.append("""<section>
 <h2>Forks and their AI stance</h2>
