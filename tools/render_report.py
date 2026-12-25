@@ -134,12 +134,12 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
   header { padding: 10px 12px 4px; }
   h1 { font-size: 1.1rem; }
   .meta { font-size: 0.75rem; }
-  html, body { height: 100%; overflow: hidden; }
-  body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-  header, .chips, #detail { flex: none; }
-  header > .meta { display: none; }
-  .wrap { flex: 1 1 auto; min-height: 0; max-height: none; padding: 0; -webkit-overflow-scrolling: touch; }
-  section, footer { display: none; }
+  /* At phone width the page is a normal scrolling document and every section
+     shows. The matrix is the one wide block, so it keeps its own scroll box;
+     everything else wraps to the screen instead of being cut off. */
+  html, body { height: auto; overflow: visible; }
+  body { height: auto; display: block; }
+  .wrap { max-height: 70vh; overflow: auto; padding: 0; -webkit-overflow-scrolling: touch; }
   table { font-size: 0.75rem; }
   thead th.check { height: 105px; }
   thead th.check span { font-size: 0.7rem; padding: 4px 0; }
@@ -150,11 +150,8 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 12px; font-size: 0.72rem; color: #444; }
   .chips b { padding: 0 5px; border-radius: 3px; color: #fff; }
   section { padding: 0 12px 16px; }
-  section.stances-section { display: block; flex: 0 0 auto; max-height: 36vh; overflow: auto; padding: 8px 12px 10px; border-top: 2px solid #455a64; background: #fff; }
-  section.stances-section h2 { margin: 4px 0 6px; font-size: 0.95rem; }
-  section.stances-section .legend { font-size: 0.75rem; margin: 0 0 8px; }
   footer { padding: 0 12px 24px; }
-  #detail { display: block; position: static; height: 20vh; max-height: 20vh; overflow: auto; background: #fff; border-top: 3px solid #455a64; padding: 8px 12px; font-size: 0.85rem; z-index: 10; box-shadow: 0 -2px 8px rgba(0,0,0,.2); }
+  #detail { display: block; position: static; height: auto; max-height: 34vh; overflow: auto; background: #fff; border-top: 3px solid #455a64; padding: 8px 12px; font-size: 0.85rem; }
   #detail .hint { color: #666; }
   #detail .sev { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fff; font-size: 0.72rem; font-weight: 700; margin-right: 6px; }
   #detail p { margin: 4px 0; }
@@ -250,6 +247,8 @@ Generated """ + esc(generated) + " (" + esc(generated_wib) + """).</div>
     parts.append("""</tbody>
 </table>
 </div>""")
+    parts.append("""<div id="detail"><span class="hint">Tap a cell to see the check and its findings.</span></div>
+""")
     stances = [p for p in registry if p.get("ai_stance")]
     if stances:
         parts.append("""<section class="stances-section">
@@ -327,7 +326,6 @@ audit and on every push to this repo.</p>
 <button type="button" id="jump-next" aria-label="next matching cell">&#9654;</button>
 <button type="button" id="jump-clear" aria-label="clear highlight">&#10005;</button>
 </div>
-<div id="detail"><span class="hint">Tap a cell to see the check and its findings.</span></div>
 <script>
 (function () {
   var d = document.getElementById("detail"), sel = null;
