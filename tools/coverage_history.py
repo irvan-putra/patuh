@@ -387,6 +387,9 @@ def render(history, generated_at=None, badges=None):
  .chart .leader { fill: none; stroke: #bbb; stroke-width: 1; }
  .chart .end-label { font-size: 11px; }
  .chart .hundred { fill: none; stroke: #3a6ea5; stroke-width: 1.6; stroke-dasharray: 5 4; }
+ .bubbles { margin: 6px 0 14px; }
+ .bubbles img { display: block; max-width: 100%%; height: auto; }
+ .bubbles figcaption { color: #555; font-size: .85rem; margin-top: 6px; max-width: 780px; }
  .bricks { list-style: none; padding: 0; margin: 6px 0 18px; max-width: 780px; display: flex;
            flex-wrap: wrap; gap: 6px 8px; }
  .bricks li { margin: 0; }
@@ -403,6 +406,7 @@ def render(history, generated_at=None, badges=None):
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
+%(bubbles)s
 %(chart)s
 <p class="note">%(how)s %(flat)s</p>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each brick is that repository's own coverage gate, and a repository that is not passing comes first.</p>
@@ -426,6 +430,15 @@ a run that recorded nothing, not a straight segment through it.</p>
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp, "chart": _chart_lines(by_repo),
        "badges": _bricks(latest, badges) if gated else "",
+       "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
+                   'alt="coverage against activity, one bubble per repository, animated over the '
+                   'recorded samples" width="480" height="430" '
+                   'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
+                   '<figcaption>Coverage up, commits in the last thirty days across, bubble size '
+                   'is lines of code, the bubble is a pie of the repository\'s languages and the '
+                   'ring is its gate. The frames are every recorded sample in time order; the '
+                   'still below the chart is the first frame.</figcaption></figure>'
+                   % {"q": "'"}),
        "flat": ("Every gated repository is at 100 percent tonight, so the lines lie on top of one "
                 "another; the names at the right are stacked with a leader to each line's last "
                 "point so the overlap is shown rather than hidden.")
@@ -458,7 +471,11 @@ def _read_public(url, token=None):
 
 GATE_MARKERS = ("gate", "jacoco", "lcov", "--coverage", "coverage-threshold",
                 "coveragethreshold", "nyc check-coverage", "c8 check-coverage",
-                "check-coverage", "fail_under", "--min-coverage", "coverage minimum")
+                "check-coverage", "fail_under", "fail-under", "--min-coverage",
+                "coverage minimum", "show-missing", "missed-line")
+# A workflow step that calls a script counts as a gate when the script enforces the
+# threshold, so the script is followed one level in (Irvan's inventory, 2026-12-26 19:59).
+CALLED_SCRIPT = re.compile(r"(?:bash|sh|python3?|node|npm run)\s+([\w./-]+\.(?:sh|py|js))")
 # A threshold does not have to live in a workflow: c8, nyc, jest and coverage.py all
 # keep it in a config file beside the code (found 2026-12-26 19:51: the workflow-only
 # probe found 21 repositories with a gate where the inventory found 35).
@@ -522,7 +539,9 @@ def has_gate(get, owner, name, raw=None):
                                   "build.gradle", "pom.xml", "Makefile")):
                 paths.append(path)
     except urllib.error.HTTPError as e:
-        if e.code != 404:
+        # 404 is a repository with no files, 409 an empty Git repository: neither is
+        # a read that failed, so neither leaves a gate unknown (gotong, kunjung).
+        if e.code not in (404, 409):
             unknown = True
     except Exception:
         unknown = True
@@ -539,6 +558,15 @@ def has_gate(get, owner, name, raw=None):
             return _UNREAD
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         texts = list(pool.map(read, paths))
+    called = set()
+    for text in texts:
+        if isinstance(text, str):
+            for match in CALLED_SCRIPT.findall(text):
+                called.add(match.lstrip("./"))
+    called = sorted(called)[:4]
+    if called:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            texts += list(pool.map(read, called))
     for text in texts:
         if text is _UNREAD:
             unknown = True

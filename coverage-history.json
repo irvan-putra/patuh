@@ -661,6 +661,18 @@
    "lines_covered": 54,
    "lines_total": 54,
    "source": "repo"
+  },
+  {
+   "repo": "onda",
+   "run_id": "51950544146",
+   "run_at": "2026-12-26T12:59:44Z",
+   "statements": 97.97,
+   "branches": 94.41,
+   "functions": 95.27,
+   "lines": 97.82,
+   "lines_covered": 1031,
+   "lines_total": 1054,
+   "source": "repo"
   }
  ],
  "no_gate": [
@@ -671,10 +683,10 @@
   "bakat",
   "bedah",
   "bingkai",
-  "buat",
   "code4nation.id",
   "denting",
   "gitsafescan",
+  "gotong",
   "hackathonmerdeka.id",
   "haskell-intro",
   "irvan-putra",
@@ -685,9 +697,9 @@
   "kaidah",
   "kembang",
   "kostum",
+  "kunjung",
   "mimpi",
   "naga",
-  "naung",
   "pangkas",
   "paper2repo",
   "patuh",
@@ -707,8 +719,8 @@
   "wanda"
  ],
  "unread": [
-  "gotong (workflows could not be read, so a gate cannot be ruled out)",
-  "kunjung (workflows could not be read, so a gate cannot be ruled out)"
+  "buat (workflows could not be read, so a gate cannot be ruled out)",
+  "naung (workflows could not be read, so a gate cannot be ruled out)"
  ],
  "pending": [
   "bendang",
@@ -726,7 +738,6 @@
   "masak",
   "menit",
   "munyuk",
-  "onda",
   "sahut",
   "saku",
   "sapa",
@@ -775,10 +786,6 @@
    "gate": false,
    "on": "2026-12-26"
   },
-  "buat": {
-   "gate": false,
-   "on": "2026-12-26"
-  },
   "cabang": {
    "gate": true,
    "on": "2026-12-26"
@@ -812,6 +819,10 @@
    "on": "2026-12-26"
   },
   "gitsafescan": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "gotong": {
    "gate": false,
    "on": "2026-12-26"
   },
@@ -871,6 +882,10 @@
    "gate": false,
    "on": "2026-12-26"
   },
+  "kunjung": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
   "masak": {
    "gate": true,
    "on": "2026-12-26"
@@ -889,14 +904,6 @@
   },
   "naga": {
    "gate": false,
-   "on": "2026-12-26"
-  },
-  "naung": {
-   "gate": false,
-   "on": "2026-12-26"
-  },
-  "onda": {
-   "gate": true,
    "on": "2026-12-26"
   },
   "pangkas": {
@@ -1003,5 +1010,269 @@
    "gate": false,
    "on": "2026-12-26"
   }
+ },
+ "activity": {
+  "jumpa": {
+   "commits": 72,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "kapan": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "kemas": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "kenong": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "nada": {
+   "commits": 87,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "sambung": {
+   "commits": 80,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "sanggup": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "sapi": {
+   "commits": 67,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "semestanya": {
+   "commits": 74,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "tagih": {
+   "commits": 69,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "tampung": {
+   "commits": 69,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "unggah": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "onda": {
+   "commits": 95,
+   "capped": false,
+   "on": "2026-12-26"
+  }
+ },
+ "languages": {
+  "jumpa": {
+   "bytes": {
+    "Java": 117945,
+    "Python": 64480,
+    "JavaScript": 36413,
+    "Shell": 24087,
+    "HTML": 6000,
+    "Pkl": 1410
+   },
+   "on": "2026-12-26"
+  },
+  "kapan": {
+   "bytes": {
+    "HTML": 225301,
+    "Java": 164817,
+    "Python": 102255,
+    "Shell": 24184,
+    "Pkl": 1399
+   },
+   "on": "2026-12-26"
+  },
+  "kemas": {
+   "bytes": {
+    "JavaScript": 581133,
+    "Kotlin": 222260,
+    "Python": 49784,
+    "Shell": 34174,
+    "TypeScript": 11398,
+    "HTML": 3745,
+    "Pkl": 1399
+   },
+   "on": "2026-12-26"
+  },
+  "kenong": {
+   "bytes": {
+    "JavaScript": 338932,
+    "Shell": 20917,
+    "Python": 16087,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "nada": {
+   "bytes": {
+    "Python": 92756,
+    "Shell": 30652,
+    "Kotlin": 16956,
+    "JavaScript": 15874,
+    "HTML": 11422,
+    "Pkl": 1410
+   },
+   "on": "2026-12-26"
+  },
+  "sambung": {
+   "bytes": {
+    "JavaScript": 52574,
+    "Python": 42462,
+    "Shell": 26388,
+    "Kotlin": 21649,
+    "HTML": 4297,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "sanggup": {
+   "bytes": {
+    "JavaScript": 711915,
+    "Python": 61593,
+    "HTML": 39813,
+    "Kotlin": 31647,
+    "Shell": 28736,
+    "CSS": 20386,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "sapi": {
+   "bytes": {
+    "HTML": 384018,
+    "JavaScript": 70629,
+    "Python": 27175,
+    "Shell": 20917,
+    "Java": 13106,
+    "CSS": 8149,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "semestanya": {
+   "bytes": {
+    "HTML": 1570526,
+    "JavaScript": 68264,
+    "Python": 44839,
+    "Shell": 23311,
+    "Java": 10478,
+    "CSS": 8149,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "tagih": {
+   "bytes": {
+    "HTML": 43946,
+    "Python": 42438,
+    "JavaScript": 38121,
+    "Shell": 25991,
+    "Kotlin": 24630,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "tampung": {
+   "bytes": {
+    "Java": 89774,
+    "Python": 40290,
+    "Shell": 23166,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "unggah": {
+   "bytes": {
+    "Kotlin": 125964,
+    "Python": 50533,
+    "JavaScript": 37819,
+    "Shell": 22423,
+    "HTML": 9793,
+    "Dockerfile": 149
+   },
+   "on": "2026-12-26"
+  },
+  "onda": {
+   "bytes": {
+    "Java": 223246,
+    "JavaScript": 78657,
+    "Python": 49914,
+    "Shell": 29357,
+    "HTML": 4684,
+    "Pkl": 1744
+   },
+   "on": "2026-12-26"
+  }
+ },
+ "badges": {
+  "sanggup": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "tampung": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "nada": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "semestanya": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "sapi": {
+   "status": "failing",
+   "color": "#D73A49"
+  },
+  "tagih": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "kapan": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "unggah": {
+   "status": "passing",
+   "color": "#34D058"
+  },
+  "kemas": {
+   "status": "failing",
+   "color": "#D73A49"
+  },
+  "sambung": {
+   "status": "failing",
+   "color": "#D73A49"
+  },
+  "jumpa": null,
+  "kenong": null,
+  "onda": {
+   "status": "failing",
+   "color": "#D73A49"
+  }
+ },
+ "bubbles": {
+  "frames": 8,
+  "unread": [],
+  "on": "2026-12-26"
  }
 }

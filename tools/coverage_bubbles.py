@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""The bubble chart: coverage against activity, sized by code, coloured by language.
+
+Irvan, app chat 2026-12-26 19:50, 19:54 and 19:55: a Gapminder-style bubble chart
+as the page's first view. Vertical is coverage, horizontal is commits in the last
+thirty days, bubble size is the lines of code the repository records, the bubble
+itself is a pie of its languages in GitHub's own colours, and the ring around it is
+the gate: green passing, red failing, grey for a gate with no point yet. It plays as
+a looping GIF over every recorded sample, with the still frame beside it, and a grey
+band underneath for the repositories with a gate and nothing measured.
+
+Every read here is a public API read. A rate-limited one is named as unread for that
+repository: never zero, never a default colour, never dropped.
+"""
+import argparse
+import datetime
+import json
+import math
+import os
+import sys
+import urllib.error
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import coverage_history as ch  # noqa: E402
+
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+W, H = 480, 452
+PLOT = (52, 52, 452, 330)          # left, top, right, bottom of the plot area
+BAND = (52, 352, 452, 404)         # the grey band for the unmeasured
+LEGEND_Y = 428
+ACTIVITY_DAYS = 30
+
+# GitHub's linguist colours, for the languages these repositories actually use.
+LINGUIST = {
+    "Kotlin": "#A97BFF", "Java": "#b07219", "Python": "#3572A5", "TypeScript": "#3178c6",
+    "JavaScript": "#f1e05a", "HTML": "#e34c26", "CSS": "#563d7c", "SCSS": "#c6538c",
+    "Shell": "#89e051", "Dart": "#00B4AB", "Go": "#00ADD8", "Ruby": "#701516",
+    "C": "#555555", "C++": "#f34b7d", "C#": "#178600", "Swift": "#F05138",
+    "Rust": "#dea584", "PHP": "#4F5D95", "Dockerfile": "#384d54", "Makefile": "#427819",
+    "Jupyter Notebook": "#DA5B0B", "Vue": "#41b883", "TeX": "#3D6117", "HCL": "#844FBA",
+    "PowerShell": "#012456", "Batchfile": "#C1F12E", "Groovy": "#4298b8",
+    "Objective-C": "#438eff", "Perl": "#0298c3", "R": "#198CE7", "Lua": "#000080",
+    "Haskell": "#5e5086", "Elixir": "#6e4a7e", "Clojure": "#db5855", "Assembly": "#6E4C13",
+    "CMake": "#DA3434", "Procfile": "#3B2F63", "AIDL": "#6F4E37", "JSON": "#8b8b8b",
+    "Markdown": "#083fa1", "Gherkin": "#5B2063", "Jinja": "#a52a22", "Nix": "#7e7eff",
+}
+OTHER = "#8b8b8b"
+PASSING, FAILING, NO_POINT = "#2c974b", "#cb2431", "#9a9a9a"
+
+
+def font(size, bold=False):
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    for path in ("/usr/share/fonts/truetype/dejavu/" + name, name):
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def read_json(get, url):
+    return json.loads(get(url))
+
+
+def activity_of(get, owner, repo, cache):
+    """Commits in the last thirty days, or None when the read was refused."""
+    entry = cache.get(repo) or {}
+    today = datetime.date.today().isoformat()
+    if entry.get("on") == today and "commits" in entry:
+        return entry["commits"], entry.get("capped", False)
+    since = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(days=ACTIVITY_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        got = get("%s/repos/%s/%s/commits?since=%s&per_page=100" % (ch.GH_API, owner, repo, since))
+        commits = json.loads(got) if isinstance(got, str) else got
+        if not isinstance(commits, list):
+            raise ValueError("commits response was not a list")
+    except Exception:
+        return None, False
+    capped = len(commits) >= 100
+    cache[repo] = {"commits": len(commits), "capped": capped, "on": today}
+    return len(commits), capped
+
+
+def languages_of(get, owner, repo, cache):
+    """Bytes per language, or None when the read was refused."""
+    entry = cache.get(repo) or {}
+    today = datetime.date.today().isoformat()
+    if entry.get("on") and entry["on"] >= (
+            datetime.date.today() - datetime.timedelta(days=7)).isoformat() and entry.get("bytes"):
+        return entry["bytes"]
+    try:
+        got = get("%s/repos/%s/%s/languages" % (ch.GH_API, owner, repo))
+        langs = json.loads(got) if isinstance(got, str) else got
+        if not isinstance(langs, dict):
+            raise ValueError("languages response was not an object")
+    except Exception:
+        return None
+    cache[repo] = {"bytes": langs, "on": today}
+    return langs
+
+
+def slices(langs):
+    """The pie: (colour, fraction) for each language, largest first."""
+    total = sum(v for v in langs.values() if isinstance(v, (int, float)) and v > 0)
+    if not total:
+        return [(OTHER, 1.0)]
+    parts = sorted(((k, v) for k, v in langs.items() if v > 0), key=lambda kv: -kv[1])
+    return [(LINGUIST.get(name, OTHER), value / total) for name, value in parts]
+
+
+def radius(lines_total, biggest):
+    if not lines_total:
+        return 4.0
+    return max(3.5, 17.0 * math.sqrt(lines_total / float(biggest or 1)))
+
+
+def draw_pie(draw, cx, cy, r, parts, ring):
+    """A pie of the languages, with the gate as a ring around it."""
+    box = [cx - r, cy - r, cx + r, cy + r]
+    if len(parts) == 1:
+        draw.ellipse(box, fill=parts[0][0])
+    else:
+        start = -90.0
+        for colour, fraction in parts:
+            end = start + 360.0 * fraction
+            draw.pieslice(box, start=start, end=end, fill=colour)
+            start = end
+    if ring:
+        draw.ellipse([cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2], outline=ring, width=2)
+
+
+def sample_times(points):
+    return sorted({p["run_at"] for p in points if p.get("lines") is not None})
+
+
+def state_at(points, when):
+    """Each repository's latest point at or before `when`."""
+    latest = {}
+    for p in sorted(points, key=lambda p: p["run_at"]):
+        if p["run_at"] <= when and p.get("lines") is not None:
+            latest[p["repo"]] = p
+    return latest
+
+
+def frame(rows, when, legend, unmeasured, ring_for):
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    f, fb, small = font(11), font(12, bold=True), font(9)
+    left, top, right, bottom = PLOT
+    d.text((8, 6), "Coverage against activity", font=font(14, bold=True), fill="#111")
+    d.text((8, 26), "commits in the last %d days across, coverage up, bubble size = lines of code"
+           % ACTIVITY_DAYS, font=small, fill="#555")
+    if when:
+        stamp = when.replace("T", " ").replace("Z", " UTC")
+        d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
+    for value in (0, 25, 50, 75, 100):
+        y = bottom - (bottom - top) * value / 100.0
+        d.line([left, y, right, y], fill="#e6e6e6")
+        d.text((left - 26, y - 6), "%d%%" % value, font=small, fill="#666")
+    busiest = max([r["commits"] for r in rows] + [1])
+    biggest = max([r["lines_total"] for r in rows] + [1])
+    for value in (0, busiest // 2, busiest):
+        x = left + (right - left) * (value / float(busiest))
+        d.text((x - 6, bottom + 4), str(value), font=small, fill="#666")
+    d.text((right - 60, bottom + 4), "commits", font=small, fill="#666")
+    placed = []
+    for row in sorted(rows, key=lambda r: -r["lines_total"]):
+        x = left + (right - left) * (row["commits"] / float(busiest))
+        y = bottom - (bottom - top) * row["coverage"] / 100.0
+        r = radius(row["lines_total"], biggest)
+        draw_pie(d, x, y, r, row["parts"], ring_for(row["repo"]))
+        row["xy"] = (x, y, r)
+    # Names on the largest bubbles, skipped where a name would collide with one placed.
+    for row in sorted(rows, key=lambda r: -r["lines_total"])[:6]:
+        x, y, r = row["xy"]
+        text = row["repo"]
+        box = d.textbbox((0, 0), text, font=f)
+        w, h = box[2] - box[0], box[3] - box[1]
+        tx, ty = x + r + 4, y - h / 2.0 - 1
+        if tx + w > right - 2:
+            tx = x - r - 4 - w
+        ty = max(PLOT[1], min(ty, PLOT[3] - h))
+        rect = (tx - 2, ty - 2, tx + w + 2, ty + h + 2)
+        if any(not (rect[2] < o[0] or rect[0] > o[2] or rect[3] < o[1] or rect[1] > o[3]) for o in placed):
+            continue
+        placed.append(rect)
+        d.rectangle(rect, fill="white")
+        d.text((tx, ty), text, font=f, fill="#111")
+    # The grey band: a gate and nothing measured, so it cannot sit on the axis.
+    d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
+    d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
+    wrapped, current = [], ""
+    for name in unmeasured:
+        candidate = (current + ", " + name) if current else name
+        if d.textlength(candidate, font=small) > BAND[2] - BAND[0] - 12:
+            wrapped.append(current)
+            current = name
+        else:
+            current = candidate
+    if current:
+        wrapped.append(current)
+    for i, line in enumerate(wrapped[:4]):
+        text = line if i < 3 else line + " ..."
+        d.text((BAND[0] + 6, BAND[1] + 16 + 11 * i), text, font=small, fill="#666")
+    # The language legend: only the colours on this chart, on its own row.
+    lx = 8
+    d.text((lx, LEGEND_Y + 1), "languages:", font=small, fill="#444")
+    lx += 12 + int(d.textlength("languages:", font=small))
+    for name, colour in legend[:6]:
+        d.rectangle([lx, LEGEND_Y, lx + 8, LEGEND_Y + 8], fill=colour)
+        d.text((lx + 11, LEGEND_Y - 1), name, font=small, fill="#444")
+        lx += 15 + int(d.textlength(name, font=small))
+    return img
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="the bubble chart, still and animated")
+    ap.add_argument("--history", default=os.path.join(ch.ROOT, "coverage-history.json"))
+    ap.add_argument("--out", default=os.path.join(ch.ROOT, "site"))
+    ap.add_argument("--owner", default="irvan-putra")
+    ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN"))
+    ap.add_argument("--frames", type=int, default=8)
+    args = ap.parse_args(argv)
+    os.makedirs(args.out, exist_ok=True)
+    history = ch.load(args.history) if os.path.exists(args.history) else {"points": []}
+    get = lambda url: ch._read_public(url, args.token)  # noqa: E731
+    points = history.get("points", [])
+    latest = {}
+    for p in sorted(points, key=lambda p: p["run_at"]):
+        if p.get("lines") is not None:
+            latest[p["repo"]] = p
+    activity = history.setdefault("activity", {})
+    languages = history.setdefault("languages", {})
+    rows, unread = [], []
+    for repo, p in sorted(latest.items()):
+        commits, capped = activity_of(get, args.owner, repo, activity)
+        langs = languages_of(get, args.owner, repo, languages)
+        if commits is None:
+            unread.append("%s (commits unread)" % repo)
+            continue
+        if langs is None:
+            unread.append("%s (languages unread)" % repo)
+            continue
+        rows.append({"repo": repo, "commits": commits, "capped": capped,
+                     "coverage": p["lines"], "lines_total": p.get("lines_total") or 0,
+                     "parts": slices(langs)})
+    badges = history.setdefault("badges", {})
+    for repo in latest:
+        if repo not in badges:
+            try:
+                body = ch._read_public(ch.badge_url(args.owner, repo), args.token)
+                badges[repo] = ch.read_badge(body)
+            except Exception:
+                badges[repo] = None
+
+    def ring_for(repo):
+        state = badges.get(repo)
+        status = (state or {}).get("status") if isinstance(state, dict) else None
+        if status == "passing":
+            return PASSING
+        if status == "failing":
+            return FAILING
+        return NO_POINT
+
+    counts = {}
+    for repo in latest:
+        langs = (languages.get(repo) or {}).get("bytes") or {}
+        for name in langs:
+            counts[name] = counts.get(name, 0) + langs[name]
+    legend = [(name, LINGUIST.get(name, OTHER))
+              for name in sorted(counts, key=lambda n: -counts[n])[:7]]
+    unmeasured = sorted(set(history.get("pending", [])))
+    times = sample_times(points)[-args.frames:]
+    images = [frame(rows_for(rows, points, when), when, legend, unmeasured, ring_for)
+              for when in times] if times else []
+    if not images:
+        images = [frame(rows, "", legend, unmeasured, ring_for)]
+    still = os.path.join(args.out, "coverage-bubbles.png")
+    gif = os.path.join(args.out, "coverage-bubbles.gif")
+    images[0].save(still)
+    images[0].save(gif, save_all=True, append_images=images[1:], duration=900, loop=0,
+                   optimize=True, disposal=2)
+    history["bubbles"] = {"frames": len(images), "unread": unread,
+                          "on": datetime.date.today().isoformat()}
+    with open(args.history, "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=1)
+        f.write("\n")
+    print("bubbles: %d frame(s), %d repositories, %d unread; %s is %d bytes"
+          % (len(images), len(rows), len(unread), gif, os.path.getsize(gif)))
+    return 0
+
+
+def rows_for(rows, points, when):
+    """The same repositories, with the coverage each had at this sample."""
+    at = state_at(points, when)
+    out = []
+    for row in rows:
+        p = at.get(row["repo"])
+        if not p:
+            continue
+        copy = dict(row)
+        copy["coverage"] = p["lines"]
+        out.append(copy)
+    return out
+
+
+if __name__ == "__main__":
+    sys.exit(main())
