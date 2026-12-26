@@ -30,7 +30,6 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 W, H = 400, 452
 PLOT = (46, 58, 384, 330)          # left, top, right, bottom of the plot area
 BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
-LEGEND_Y = 428                    # the top of the band boxes; the language key sits below them
 ACTIVITY_DAYS = 30
 
 # GitHub's linguist colours, for the languages these repositories actually use.
@@ -349,6 +348,23 @@ def cluster_box(left, bottom, caption_width):
     return (left + 14, bottom - 20, left + 14 + 18 + int(caption_width) + 4, bottom - 2)
 
 
+def distinct_frames(images):
+    """The frames that show something new: a picture identical to the one before it is dropped.
+
+    Irvan, app chat 2026-12-27 00:42: thirteen identical frames held one picture for 1.95 s of
+    a 4.5 s loop. Nothing is padded back - a shorter loop that moves beats a longer one that
+    sits still - and the first frame is always kept.
+    """
+    kept, previous = [], None
+    for i, picture in enumerate(images):
+        raw = picture.tobytes()
+        if i and raw == previous:
+            continue
+        kept.append(picture)
+        previous = raw
+    return kept or list(images[:1])
+
+
 def legend_rows(d, legend, fnt, width):
     """The language key, wrapped into rows that fit the width, every language in it."""
     rows, current = [], []
@@ -377,16 +393,23 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     band_lines = _wrap_names(d, unmeasured, small, W - 46 - 12, 4)
     zero_lines = _wrap_names(d, [r["repo"] for r in sorted(at_zero, key=lambda r: r["repo"])],
                              small, W - 46 - 12, 4)
-    band_h = 16 + 11 * max(1, len(band_lines)) + 4
-    zero_h = 16 + 11 * max(1, len(zero_lines)) + 4
-    band = (46, LEGEND_Y - 6 - band_h, 392, LEGEND_Y - 6)
-    zero = (46, band[1] - 4 - zero_h, 392, band[1] - 4)
     key_rows = legend_rows(d, legend, small, W - 8)
     legend_top = H - 8 - 11 * len(key_rows)
+    # A box with no names in it is a heading saying nothing, so it is not drawn at all
+    # (Irvan, app chat 2026-12-27 00:42: cetakan wrote its first point, and the unmeasured list
+    # went empty under its own heading).
+    box_bottom = legend_top - 4
+    band = zero = None
+    if band_lines:
+        band = (46, box_bottom - (16 + 11 * len(band_lines) + 4), 392, box_bottom)
+        box_bottom = band[1] - 4
+    if zero_lines:
+        zero = (46, box_bottom - (16 + 11 * len(zero_lines) + 4), 392, box_bottom)
+        box_bottom = zero[1] - 4
     left, top, right = PLOT[0], PLOT[1], PLOT[2]
-    # The rank ticks and their caption sit under the plot, above the language key, and the plot
-    # gives the key as many rows as it needs.
-    bottom = min(zero[1] - 32, legend_top - 30)
+    # The rank ticks and their caption sit under the plot, above the boxes and the language key,
+    # and the plot gives them as many rows as they need.
+    bottom = min(box_bottom - 28, legend_top - 30)
     d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
     d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
            font=small, fill="#555")
@@ -540,9 +563,13 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # Two boxes under the chart, same shape: the clean repositories first, then the ones with
     # a gate and nothing measured. The clean box says the count and names them, so a reader
     # knows at a glance that those are the ones with nothing left to fix.
+    drawn_boxes = []
     for box, heading, lines in (
             (zero, "%d at 0 uncovered - nothing left to fix:" % len(at_zero), zero_lines),
             (band, "Not measured yet - has a gate, no point recorded:", band_lines)):
+        if box is None:
+            continue
+        drawn_boxes.append(heading)
         d.rectangle(box, fill="#f2f2f2", outline="#dcdcdc")
         d.text((box[0] + 6, box[1] + 3), heading, font=small, fill="#444")
         for i, line in enumerate(lines):
@@ -558,6 +585,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.rectangle([x, y, x + 8, y + 8], fill=colour)
             d.text((x + 11, y - 1), name, font=small, fill="#444")
     img.named = named
+    img.boxes = drawn_boxes
     return img
 
 
@@ -646,6 +674,7 @@ def main(argv=None):
               for k in times] if times else []
     if not images:
         images = [frame(rows, "", legend, unmeasured, ring_for, counts_on)]
+    images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
     images[0].save(still)
