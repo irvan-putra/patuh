@@ -3776,6 +3776,21 @@ def main(argv):
             repositories = []
             listing_error = e
         run_owner_checks(rep, conv, all_projects, repositories, listing_error)
+        # What the per-repository checks read: everything, or one app's
+        # repositories on a scoped run. Defined here, before any check that
+        # takes it: on 2026-12-26 it was defined further down, and eight checks
+        # silently SKIPped with a NameError for two report runs.
+        if args.only:
+            # A scoped run (the release gate's --only app) judges one app, so it
+            # reads that app's own repositories and nothing else: a family-wide
+            # audit would fail a release for a commit it cannot touch, while a
+            # per-repository one is exactly what a push gate has to catch
+            # (2026-12-22: bendang shipped 25 commits as "bendang
+            # <dev@vanipy.com>" with every gate green).
+            wanted = {p.get("repo") for p in projects} | {p.get("app") for p in projects}
+            scoped = [r for r in repositories if r["name"] in wanted]
+        else:
+            scoped = repositories
         # Its own try: a listing that fails must not hide the token check, and
         # the registry would read a hidden check as a rule nothing enforces.
         try:
@@ -3825,17 +3840,6 @@ def main(argv):
         except Exception as e:
             rep.add("(registry)", SKIP, "commit-type", "commit kinds not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
-        if args.only:
-            # A scoped run (the release gate's --only app) judges one app, so it
-            # reads that app's own repositories and nothing else: a family-wide
-            # audit would fail a release for a commit it cannot touch, while a
-            # per-repository one is exactly what a push gate has to catch
-            # (2026-12-22: bendang shipped 25 commits as "bendang
-            # <dev@vanipy.com>" with every gate green).
-            wanted = {p.get("repo") for p in projects} | {p.get("app") for p in projects}
-            scoped = [r for r in repositories if r["name"] in wanted]
-        else:
-            scoped = repositories
         try:
             check_commit_identity(rep, scoped, rule, args.workdir)
         except Exception as e:

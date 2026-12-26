@@ -3578,3 +3578,23 @@ class CallerPinTokenScopeTests(unittest.TestCase):
             else:
                 os.environ["GITHUB_TOKEN"] = real_token
         self.assertEqual(1, len(calls))
+
+
+class MainOrderTests(unittest.TestCase):
+    """Every name main() uses is defined before the line that uses it.
+
+    Two report runs skipped eight checks with "cannot access local variable
+    'scoped'" because the definition sat below the checks that take it, and a
+    check that SKIPs looks like a check that had nothing to say. Found
+    2026-12-26 13:11 in the published report.
+    """
+
+    def test_scoped_is_defined_before_its_first_use(self):
+        import inspect, re as _re
+        src = inspect.getsource(patuh.main)
+        lines = [_re.sub(r"#.*$", "", l) for l in src.splitlines()]
+        first_use = next(i for i, l in enumerate(lines)
+                         if _re.search(r"\bscoped\b", l) and not _re.search(r"\bscoped = ", l))
+        first_def = next(i for i, l in enumerate(lines) if _re.search(r"\bscoped = ", l))
+        self.assertLess(first_def, first_use,
+                        "main() uses scoped on line %d before defining it on line %d" % (first_use, first_def))
