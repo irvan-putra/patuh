@@ -3737,3 +3737,91 @@ class ConventionsDocTests(unittest.TestCase):
         self.assertEqual("appended", action)
         self.assertIn("The old body.", new)
         self.assertIn(self.doc.BEGIN, new)
+
+
+class ApiCacheTests(unittest.TestCase):
+    """One read per URL per run: the audit's own token ran out at 09:53 on
+    2026-12-26 because several checks asked the same question separately."""
+
+    def setUp(self):
+        patuh._API_CACHE.clear()
+        self.addCleanup(patuh._API_CACHE.clear)
+
+    def test_a_get_is_read_once(self):
+        calls = []
+        real = patuh.urllib.request.urlopen
+        class Resp:
+            def __init__(self, body): self.body = body
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def fake(req, timeout=None):
+            calls.append(req.full_url)
+            return Resp(b'{"ok": 1}')
+        patuh.urllib.request.urlopen = fake
+        try:
+            self.assertEqual({"ok": 1}, patuh.api_get("https://api.github.com/x"))
+            self.assertEqual({"ok": 1}, patuh.api_get("https://api.github.com/x"))
+        finally:
+            patuh.urllib.request.urlopen = real
+        self.assertEqual(1, len(calls))
+
+    def test_a_graphql_read_is_read_once_and_a_mutation_never_cached(self):
+        calls = []
+        real = patuh.urllib.request.urlopen
+        class Resp:
+            def read(self): return b'{"data": {}}'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def fake(req, timeout=None):
+            calls.append(req.full_url)
+            return Resp()
+        patuh.urllib.request.urlopen = fake
+        try:
+            q = {"query": "query { viewer { login } }", "variables": {"a": 1}}
+            patuh.api_post("https://api.github.com/graphql", q, "t")
+            patuh.api_post("https://api.github.com/graphql", q, "t")
+            m = {"query": "mutation { addStar(input: {}) { clientMutationId } }"}
+            patuh.api_post("https://api.github.com/graphql", m, "t")
+            patuh.api_post("https://api.github.com/graphql", m, "t")
+        finally:
+            patuh.urllib.request.urlopen = real
+        self.assertEqual(3, len(calls), "two reads once each, two mutations never cached")
+
+
+class RateLimitTests(unittest.TestCase):
+    """A read refused for the run's rate limit is a SKIP, not drift
+    (found 2026-12-26 17:00: 540 FAILs, all "403: Forbidden")."""
+
+    def setUp(self):
+        patuh.RATE_LIMIT["hit"] = False
+        patuh.RATE_LIMIT["detail"] = ""
+        self.addCleanup(patuh.RATE_LIMIT.update, {"hit": False, "detail": ""})
+
+    def test_a_403_with_no_requests_left_marks_the_run(self):
+        e = urllib.error.HTTPError("u", 403, "Forbidden",
+                                   {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1799"}, None)
+        self.assertTrue(patuh._note_rate_limit(e))
+        self.assertTrue(patuh.RATE_LIMIT["hit"])
+        self.assertIn("1799", patuh.RATE_LIMIT["detail"])
+
+    def test_a_plain_403_is_not_a_rate_limit(self):
+        e = urllib.error.HTTPError("u", 403, "Forbidden",
+                                   {"x-ratelimit-remaining": "4999"}, None)
+        self.assertFalse(patuh._note_rate_limit(e))
+        self.assertFalse(patuh.RATE_LIMIT["hit"])
+
+    def test_a_failed_read_becomes_a_skip_while_limited(self):
+        patuh.RATE_LIMIT["hit"] = True
+        patuh.RATE_LIMIT["detail"] = "this run's token spent its request limit"
+        rep = patuh.Report()
+        rep.add("bendang", patuh.FAIL, "push-guard", "CONTRIBUTORS missing or unreadable: HTTP Error 403: Forbidden")
+        severity = rep.rows[-1][1]
+        self.assertEqual(patuh.SKIP, severity)
+        self.assertIn("not judged", rep.rows[-1][3])
+
+    def test_a_real_finding_is_not_downgraded(self):
+        patuh.RATE_LIMIT["hit"] = True
+        rep = patuh.Report()
+        rep.add("bendang", patuh.FAIL, "commit-title", "1 commit carries no issue number")
+        self.assertEqual(patuh.FAIL, rep.rows[-1][1])
