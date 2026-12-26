@@ -361,7 +361,7 @@ def render(history, generated_at=None, badge_ok=None):
 </style></head><body>
 <h1>Coverage over time</h1>
 %(chart)s
-<p class="note">%(how)s</p>
+<p class="note">%(how)s %(flat)s</p>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each badge is that repository's own coverage gate, and a repository not at 100 percent comes first.</p>
 %(badges)s
 <table>
@@ -383,6 +383,10 @@ a run that recorded nothing, not a straight segment through it.</p>
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp, "chart": _chart(series, len(gated)),
        "badges": _badge_strip(latest, badge_ok) if gated else "",
+       "flat": ("Every gated repository is at 100 percent, so this line has nowhere to move "
+                "until one of them slips or a new repository joins with a gate: a flat line "
+                "here is the whole set passing, not nothing being measured.")
+               if gated and len(at_hundred) == len(gated) else "",
        "how": ("The green line is every gated repository's covered lines summed, over every line "
                "summed, so a large repository moves it more than a small one; each repository's "
                "latest point is carried forward until it writes a new one, and a repository joins "
