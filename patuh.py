@@ -2422,6 +2422,78 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 
 
 # ---------------------------------------------------------------- rules registry
+_WRITE_CALL = re.compile(r"\b(api_post|api_write|api_put|api_patch|api_delete)\s*\(")
+_GRAPHQL_MUTATION = re.compile(r"\bmutation\b[^{}\n]{0,120}\{")
+_REGISTRY_WRITE = re.compile(r"""open\([^)]*projects\.json[^)]*["']w""")
+
+
+def check_declared_writes(rep, root=REPO_DIR):
+    """Every network write in patuh's own source is declared.
+
+    Irvan, app chat 2026-12-26 10:39: land the narrow check under its own name
+    rather than under the wider rule it only partly covers. What this reads is
+    every API write call in patuh.py and tools/, and every GraphQL document in
+    them: a write call is allowed when it is one of patuh's own issues or the
+    GraphQL endpoint, and a GraphQL document is allowed only when it carries no
+    mutation. The registry write to projects.json is the one file write it
+    makes, and it is named here rather than scanned for.
+
+    The blind spot is the mirror of issue-first's: this reads the source, not
+    the running process, so a write made by hand or by another program is
+    outside it. That is why the wider rule stays a judgement entry, with this
+    one named as the part that is checked.
+    """
+    files = [os.path.join(root, "patuh.py")]
+    tdir = os.path.join(root, "tools")
+    if os.path.isdir(tdir):
+        files += [os.path.join(tdir, n) for n in sorted(os.listdir(tdir)) if n.endswith(".py")]
+    if not os.path.isfile(files[0]):
+        rep.add("(patuh)", FAIL, "declared-writes",
+                "patuh.py is not here, so its writes are not proven either way")
+        return
+    undeclared, mutations = [], []
+    graphql = issues = registry = 0
+    for path in files:
+        if not os.path.isfile(path):
+            continue
+        rel = os.path.relpath(path, root)
+        text = read(path)
+        if _GRAPHQL_MUTATION.search(text):
+            mutations.append(rel)
+        for number, line in _logical_lines(text):
+            if line.lstrip().startswith(("#", "def ", "async def ")):
+                continue
+            if _REGISTRY_WRITE.search(line):
+                registry += 1
+                continue
+            if not _WRITE_CALL.search(line):
+                continue
+            if "/graphql" in line:
+                graphql += 1
+            elif ("patuh/issues" in line or '["url"]' in line
+                  or "['url']" in line):
+                # its own issues: the repository is in the URL, or the write
+                # goes to the url of an issue this code listed from its own repo
+                issues += 1
+            else:
+                undeclared.append("%s:%d %s" % (rel, number, line.strip()[:100]))
+    if mutations:
+        rep.add("(patuh)", FAIL, "declared-writes",
+                "a GraphQL document carries a mutation in %s: patuh reads, it does not write"
+                % ", ".join(mutations))
+    if undeclared:
+        rep.add("(patuh)", FAIL, "declared-writes",
+                "%d write call(s) that are neither patuh's own issues nor the GraphQL endpoint: %s"
+                % (len(undeclared), "; ".join(undeclared)))
+    if mutations or undeclared:
+        return
+    rep.add("(patuh)", PASS, "declared-writes",
+            "%d API write call(s), all declared: %d GraphQL read(s) with no mutation, %d write(s) "
+            "to patuh's own issues; the registry write to projects.json is the one file write "
+            "(a write made by hand or by another program is outside what source can show)"
+            % (graphql + issues, graphql, issues))
+
+
 _WRITE_PIN = re.compile(r"uses:\s*([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:/[^\s@]*)?@[0-9a-f]{40}\b")
 _WRITE_CHECKOUT = re.compile(r"repository:\s*([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
 _WRITE_GH_RUN = re.compile(r"gh\s+workflow\s+run\b[^\n]*?(?:--repo[ =]|-R\s+)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
@@ -2835,6 +2907,10 @@ def main(argv):
             check_repo_writes(rep, conv)
         except Exception as e:
             rep.add("(patuh)", SKIP, "write-owner", "write targets not verified: %s" % e)
+        try:
+            check_declared_writes(rep)
+        except Exception as e:
+            rep.add("(patuh)", SKIP, "declared-writes", "patuh's own writes not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
