@@ -4256,6 +4256,35 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["tumpuk"], self.history["no_gate"],
                          "a scan that read no repository must not empty the list")
 
+    def test_a_repository_whose_head_has_not_moved_is_not_read_again(self):
+        # Irvan, app chat 2026-12-26 23:32: we do not cache enough. The coverage file is cached
+        # on each repository's last push, so an unchanged head costs no read at all.
+        self.raw_files({})
+        reads = []
+        real = self.mod._read_raw
+        def counting(owner, name, path):
+            reads.append((name, path))
+            return real(owner, name, path)
+        self.mod._read_raw = counting
+        self.addCleanup(setattr, self.mod, "_read_raw", real)
+        listing = json.dumps([{"name": "kemas", "pushed_at": "2026-12-26T10:00:00Z"},
+                              {"name": "tumpuk", "pushed_at": "2026-12-26T10:00:00Z"}])
+        real_public = self.mod._read_public
+        def public(url, token=None):
+            if "/users/" in url and "repos?" in url:
+                return listing
+            raise urllib.error.HTTPError(url, 404, "no", {}, None)
+        self.mod._read_public = public
+        self.addCleanup(setattr, self.mod, "_read_public", real_public)
+        def get(url):
+            raise urllib.error.HTTPError(url, 404, "no", {}, None)
+        self.mod.collect(self.history, get=get)
+        first = len(reads)
+        self.assertGreater(first, 0, "the first run reads")
+        reads.clear()
+        self.mod.collect(self.history, get=get)
+        self.assertEqual([], reads, "an unchanged head is not read again")
+
     def test_a_refused_repository_list_still_checks_what_the_file_already_knows(self):
         # The listing is one read; a 403 on it stopped a whole deploy on
         # 2026-12-26 19:50, so it now falls back to the repositories on file.

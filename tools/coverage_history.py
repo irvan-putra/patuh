@@ -827,7 +827,8 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                 # 2026-12-26 21:50: "why you still insist for patuh to read private repos?
                 # Please remove that scope"). The listing below is already public-only; the
                 # filter makes the rule explicit rather than incidental.
-                repos += [{"name": r["name"], "fork": r.get("fork"), "private": r.get("private")}
+                repos += [{"name": r["name"], "fork": r.get("fork"),
+                           "private": r.get("private"), "pushed_at": r.get("pushed_at")}
                           for r in batch if not r.get("private")]
         except Exception as e:
             # A refused listing is not the end of the build any more: the audit has already
@@ -851,6 +852,12 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             history["unread"] = ["the repository list could not be read, so nothing was collected"]
             return added, unread, sorted(history.get("no_gate", []))
         repos = [{"name": n} for n in sorted(known)]
+    # A repository whose head has not moved since its file was read cannot have written a new
+    # point, so it is not read again (Irvan, app chat 2026-12-26 23:32: "we don't cache
+    # enough"). Keyed on the last push, not on a clock.
+    reads = history.setdefault("coverage_reads", {})
+    have_points = {p.get("repo") for p in history.get("points", [])}
+    read_count, skipped_count = 0, 0
     for r in sorted(repos, key=lambda x: x["name"]):
         # A fork with its own gate and its own point file is part of the set: cacah, unggun and
         # five others are forks that carry their own threshold (found 2026-12-26 21:36, when
@@ -858,12 +865,28 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         name = r["name"]
         if name == AGGREGATOR:
             continue
+        pushed = r.get("pushed_at")
+        seen = (reads.get(name) or {})
+        if pushed and seen.get("pushed_at") == pushed:
+            skipped_count += 1
+            if name in GATES and name not in have_points:
+                pending.add(name)
+                no_gate.discard(name)
+            elif name in GATES:
+                no_gate.discard(name)
+                pending.discard(name)
+            else:
+                # Not gated: it keeps the label it had, whether or not it has a point.
+                no_gate.add(name)
+                pending.discard(name)
+            continue
         # Raw first: every public repository serves this file without spending the
         # installation's hourly API budget, and a 404 there is the answer - the repository has
         # written no point. The contents API is asked only after that 404, for a private
         # repository or a raw edge that has not caught up, and a refused contents read is not a
         # failed read: raw already answered (2026-12-26 23:16: twenty-six repositories read as
         # unread because the contents fallback got a 403 when the budget ran out).
+        read_count += 1
         try:
             text = _read_raw(owner, name, "coverage-history.json")
         except urllib.error.HTTPError as e:
@@ -891,7 +914,12 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                 continue
         if text is None:
             # A gated repository with no file is waiting for its first point; one without a
-            # gate is gateless. The gate list decides, not the missing file.
+            # gate is gateless. The gate list decides, not the missing file. The absence is
+            # cached on the head too: a repository that has not been pushed cannot have grown
+            # a file since, so it is not asked about again.
+            if pushed:
+                reads[name] = {"pushed_at": pushed, "absent": True,
+                               "on": datetime.date.today().isoformat()}
             if name in GATES:
                 pending.add(name)
                 no_gate.discard(name)
@@ -901,6 +929,8 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             continue
         no_gate.discard(name)
         pending.discard(name)
+        if pushed:
+            reads[name] = {"pushed_at": pushed, "on": datetime.date.today().isoformat()}
         try:
             doc = json.loads(text)
         except ValueError:
@@ -914,6 +944,8 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                      "source": "repo"}
             if append(history, point):
                 added += 1
+    print("coverage: %d file(s) read, %d skipped because the head has not moved"
+          % (read_count, skipped_count))
     history["no_gate"] = sorted(no_gate)
     history["unread"] = ["%s (%s)" % (name, why) for name, why in unread]
     history["pending"] = sorted(pending)

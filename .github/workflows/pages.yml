@@ -49,8 +49,19 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pillow==12.3.0
+      - name: Restore the unchanged-work cache
+        # The audit asks about every repository's boards and issues, and that is what spends the
+        # installation's hourly API budget; without this cache the coverage read after it paid
+        # for a cold audit every build (Irvan, app chat 2026-12-26 23:32: "we don't cache
+        # enough"). The cache is keyed on each repository's last push, so an unchanged head is
+        # not asked about again. Losing it only costs a full run.
+        uses: actions/cache/restore@v4
+        with:
+          path: .patuh-cache
+          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: patuh-cache-
       - name: run checks, machine-readable report
-        run: python3 patuh.py --json report.json --workdir "$RUNNER_TEMP/patuh-clones" || true
+        run: python3 patuh.py --json report.json --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" || true
         # || true: FAIL findings must still publish - the page is how they are seen.
       - name: render the table page
         run: python3 tools/render_report.py report.json site/index.html projects.json
@@ -73,6 +84,12 @@ jobs:
         # shows a reader a blank block and passes every other check here. The binary is pinned in
         # tools/bombadil_check.mjs. Added 2026-12-26.
         run: node tools/bombadil_check.mjs
+      - name: Save the unchanged-work cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .patuh-cache
+          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
