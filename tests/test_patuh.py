@@ -4269,7 +4269,10 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["no_gate"] = ["tumpuk"]
         added, unread, no_gate = self.mod.collect(self.history, get=get)
         self.assertEqual(["tumpuk"], no_gate, "the known repository is still checked and kept")
-        self.assertTrue(self.history["unread"], "the refused listing is named, not hidden")
+        # A refused listing no longer stops the build: the audit has already written which
+        # projects it looked at, so the set comes from there (Irvan, 2026-12-26 23:28).
+        self.assertEqual([], self.history["unread"],
+                         "the fallback means no failed read to report")
 
     def raw_files(self, files):
         """Install a fake raw reader: path -> text, None for absent."""

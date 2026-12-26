@@ -770,6 +770,36 @@ def pending_reason(owner, name, get, gate_why="", raw=None):
             % latest.get("conclusion")}
 
 
+def local_repo_names(report_path="report.json", registry_path="projects.json", known=()):
+    """The repositories this page covers, read from what the audit already wrote.
+
+    The listing costs one API call, and by the time this step runs the audit has usually spent
+    the hour's budget, so that call answers 403 and the build stops for a reason that has
+    nothing to do with the page (2026-12-26 23:16). report.json carries every project the audit
+    looked at, projects.json carries the registry, and the gate list and the history carry the
+    rest; together they are the set, with no second read.
+    """
+    names = set(n for n in known if n)
+    for path, key in ((report_path, "project"), (registry_path, None)):
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception:
+            continue
+        if isinstance(doc, list):
+            for row in doc:
+                if isinstance(row, dict) and row.get(key):
+                    names.add(row[key])
+        elif isinstance(doc, dict):
+            for row in doc.get("projects") or []:
+                if isinstance(row, dict):
+                    if row.get("repo"):
+                        names.add(row["repo"])
+    names |= set(GATES)
+    # A family label is not a repository ("(nada family)").
+    return sorted(n for n in names if n and not n.startswith("("))
+
+
 def collect(history, owner="irvan-putra", get=None, repos=None, token=None, check_gates=False):
     """Read each repository's own coverage-history.json and merge it in.
 
@@ -800,11 +830,20 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                 repos += [{"name": r["name"], "fork": r.get("fork"), "private": r.get("private")}
                           for r in batch if not r.get("private")]
         except Exception as e:
-            # The listing is one read; a refused listing must not fail the page build
-            # and must not read as "no repository has a gate" (pages run 51949709004,
-            # 2026-12-26 19:50: a 403 on it stopped the whole deploy).
-            repos = []
-            unread.append(("the repository list", "could not be read: %s" % str(e)[:80]))
+            # A refused listing is not the end of the build any more: the audit has already
+            # written down which projects it looked at, so the set comes from there instead of
+            # from a second API call (Irvan, app chat 2026-12-26 23:28). Only names the page
+            # has evidence for are kept: a gated repository, or one the history already knew.
+            known = set(history.get("no_gate", [])) | set(history.get("pending", []))
+            known |= {p.get("repo") for p in history.get("points", [])}
+            local = [n for n in local_repo_names(known=known)
+                     if n in known or n in GATES]
+            print("coverage: the repository list could not be read (%s), so the set came from "
+                  "report.json and the registry: %d repositories" % (str(e)[:60], len(local)))
+            repos = [{"name": n} for n in local]
+            if not repos:
+                unread.append(("the repository list",
+                               "could not be read: %s" % str(e)[:80]))
     if not repos:
         known = set(history.get("no_gate", [])) | set(history.get("pending", []))
         known |= {p["repo"] for p in history.get("points", [])}
