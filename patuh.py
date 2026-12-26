@@ -2582,13 +2582,31 @@ def check_unit_tests_first(rep, repositories, rule, get=None, owner=None):
                     "the file list could not be read, so its tests are not classified: %s" % e)
             continue
         read += 1
-        device = [p for p in paths if _DEVICE_TEST.search(p) and _TEST_FILE.search(p)]
-        browser = [p for p in paths if _BROWSER_TEST.search(p) and _TEST_FILE.search(p)]
+        device = [p for p in paths if _DEVICE_TEST.search(p) and p.endswith((".kt", ".java", ".groovy"))]
+        browser = [p for p in paths if _BROWSER_TEST.search(p) and p.endswith((".js", ".cjs", ".mjs", ".ts"))]
         unit = [p for p in paths if _TEST_FILE.search(p) and p not in device and p not in browser]
         if not (device or browser) or unit:
             continue
         touched = _parse_iso(r.get("pushed_at"))
-        if touched and touched < since:
+        counts = True
+        if touched and touched >= since:
+            # a push counts when it touched something other than the roadmap: a
+            # documentation commit is not the repository going back to work
+            try:
+                commits = get("%s/repos/%s/%s/commits?since=%s&per_page=20"
+                              % (GH_API, owner, name, since.isoformat())) or []
+                real = False
+                for commit in commits:
+                    files = get("%s/repos/%s/%s/commits/%s"
+                                % (GH_API, owner, name, commit.get("sha"))) or {}
+                    for f in files.get("files") or []:
+                        path = f.get("filename") or ""
+                        if not (path.upper().startswith(("README", "ROADMAP")) or path.startswith("docs/")):
+                            real = True
+                counts = real
+            except Exception:
+                pass
+        if not counts or (touched and touched < since):
             warned += 1
             rep.add(name, WARN, "unit-tests-first",
                     "its %d test file(s) all drive a browser or a device and it has no unit test, "
