@@ -148,18 +148,36 @@ LABEL_FLOOR = 0.55
 LABEL_BASE = 11
 
 
-def label_candidates(x, y, r, gap=5):
-    """The spots tried around a bubble, in order: beside it first, then above and below."""
-    return [(x + r + gap, y, "left"), (x - r - gap, y, "right"),
-            (x, y - r - gap, "center"), (x, y + r + gap, "center"),
-            (x + r * 0.72 + gap, y - r * 0.72 - gap, "left"),
-            (x - r * 0.72 - gap, y - r * 0.72 - gap, "right"),
-            (x + r * 0.72 + gap, y + r * 0.72 + gap, "left"),
-            (x - r * 0.72 - gap, y + r * 0.72 + gap, "right"),
-            # Further out, for a crowded top row: still around its own bubble, and the
-            # space below it is empty because every bubble is at 100 tonight.
-            (x, y + r + gap + 13, "center"), (x, y + r + gap + 26, "center"),
-            (x, y - r - gap - 13, "center")]
+def label_candidates(x, y, r, gap=5, rows=5, step=13):
+    """The spots tried around a bubble, in order.
+
+    Beside it first, then above and below, then rows further down and the spots left and
+    right of those rows: this chart has a large empty area under the bubbles, and the rule
+    is only as good as the places it may put a name (Irvan, app chat 2026-12-26 20:22).
+    """
+    spots = [(x + r + gap, y, "left"), (x - r - gap, y, "right"),
+             (x, y - r - gap, "center"), (x, y + r + gap, "center"),
+             (x + r * 0.72 + gap, y - r * 0.72 - gap, "left"),
+             (x - r * 0.72 - gap, y - r * 0.72 - gap, "right"),
+             (x + r * 0.72 + gap, y + r * 0.72 + gap, "left"),
+             (x - r * 0.72 - gap, y + r * 0.72 + gap, "right")]
+    for k in range(1, rows + 1):
+        dy = r + gap + k * step
+        for dx, align in ((0, "center"), (r + gap + 8, "left"), (-(r + gap + 8), "right"),
+                          (2 * (r + gap) + 18, "left"), (-2 * (r + gap) - 18, "right")):
+            spots.append((x + dx, y + dy, align))
+    return spots
+
+
+def leader(x, y, r, box):
+    """A short line from a bubble to a name placed further away, so it stays attached."""
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    dx, dy = cx - x, cy - y
+    dist = math.hypot(dx, dy) or 1.0
+    start = (x + dx / dist * (r + 3), y + dy / dist * (r + 3))
+    nx = max(box[0], min(cx, box[2]))
+    ny = max(box[1], min(cy, box[3]))
+    return start, (nx, ny)
 
 
 def _box(anchor, width, height):
@@ -256,6 +274,10 @@ def frame(rows, when, legend, unmeasured, ring_for):
             continue
         size, box, anchor = got
         boxes.append(box)
+        cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+        if math.hypot(cx - x, cy - y) > r + 8:
+            a, b = leader(x, y, r, box)
+            d.line([a, b], fill="#b9b9b9")
         d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
         named += 1
     # The grey band: a gate and nothing measured, so it cannot sit on the axis.
