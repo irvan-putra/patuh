@@ -180,6 +180,102 @@ def _sparkline(points, width=160, height=34):
             'aria-label="lines covered over time">%s%s</svg>' % (width, height, width, height, polylines, dots))
 
 
+def _aggregate(points, gated):
+    """One weighted line over every repository, and the count at 100.
+
+    Weighted, not an average of percentages (Irvan, app chat 2026-12-26 19:16):
+    covered lines summed over total lines summed, so a large repository moves the
+    line more than a small one. A repository's latest point is carried forward
+    until it writes a new one; it joins the aggregate at its first recorded point
+    that carries counts.
+    """
+    timed = [p for p in points if p.get("lines_total")]
+    timed.sort(key=lambda p: p["run_at"])
+    samples = sorted({p["run_at"] for p in timed})
+    latest, series = {}, []
+    for stamp in samples:
+        for p in timed:
+            if p["run_at"] <= stamp:
+                latest[p["repo"]] = p
+        covered = sum(p["lines_covered"] for p in latest.values())
+        total = sum(p["lines_total"] for p in latest.values())
+        if not total:
+            continue
+        series.append((stamp, 100.0 * covered / total,
+                       sum(1 for p in latest.values() if (p.get("lines") or 0) >= 100)))
+    return series
+
+
+def _parse_stamp(stamp):
+    try:
+        return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _chart(series, gated_count, width=780, height=280):
+    """The one chart: percentage on the left, repositories at 100 on the right."""
+    left, right, top, bottom = 46, 46, 34, 34
+    plot_w, plot_h = width - left - right, height - top - bottom
+    if not series:
+        return ('<p class="note">No repository has recorded a point with line counts yet, so there '
+                'is no aggregate line to draw.</p>')
+    times = [_parse_stamp(s[0]) for s in series]
+    known = [t for t in times if t]
+    if len(known) > 1:
+        t0, t1 = min(known), max(known)
+        span = (t1 - t0).total_seconds() or 1
+    else:
+        t0 = t1 = known[0] if known else None
+        span = 1
+
+    def x(i):
+        if len(series) == 1:
+            return left + plot_w / 2.0
+        t = times[i] or t0
+        return left + plot_w * ((t - t0).total_seconds() / span)
+
+    def y(pct):
+        return top + plot_h * (1 - pct / 100.0)
+
+    def y_count(n):
+        top_n = max(1, gated_count)
+        return top + plot_h * (1 - min(n, top_n) / float(top_n))
+
+    def line(values, yf, cls):
+        pts = " ".join("%.1f,%.1f" % (x(i), yf(v)) for i, v in enumerate(values))
+        return '<polyline class="%s" points="%s"/>' % (cls, pts)
+
+    agg = [s[1] for s in series]
+    counts = [s[2] for s in series]
+    dots = "".join('<circle class="agg-dot" cx="%.1f" cy="%.1f" r="2"/>' % (x(i), y(v))
+                   for i, v in enumerate(agg))
+    grid = "".join('<line class="grid" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>'
+                   % (left, y(p), width - right, y(p)) for p in (0, 25, 50, 75, 100))
+    labels = "".join('<text class="tick" x="%d" y="%.1f" text-anchor="end">%d%%</text>'
+                     % (left - 6, y(p) + 4, p) for p in (0, 50, 100))
+    right_labels = "".join('<text class="tick" x="%d" y="%.1f">%d</text>'
+                           % (width - right + 6, y_count(n) + 4, n)
+                           for n in sorted({0, gated_count}))
+    first = times[0].strftime("%Y-%m-%d") if times[0] else ""
+    last = times[-1].strftime("%Y-%m-%d") if times[-1] else ""
+    axis = ('<text class="tick" x="%d" y="%d">%s</text><text class="tick" x="%d" y="%d" '
+            'text-anchor="end">%s</text>' % (left, height - 12, first, width - right,
+                                             height - 12, last))
+    legend = ('<line class="agg" x1="%d" y1="12" x2="%d" y2="12"/>'
+              '<text class="axis" x="%d" y="16">lines covered (%%), every gated repository weighted</text>'
+              '<line class="hundred" x1="%d" y1="12" x2="%d" y2="12"/>'
+              '<text class="axis" x="%d" y="16">repositories at 100 (right axis)</text>'
+              % (left, left + 20, left + 26,
+                 left + 330, left + 350, left + 356))
+    return ('<svg class="chart" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
+            'aria-label="weighted coverage and repositories at 100 over time">'
+            '%s%s%s%s%s%s%s%s</svg>'
+            % (width, height, width, height, legend, grid, labels, right_labels,
+               line(agg, y, "agg"), line(counts, y_count, "hundred"), dots, axis))
+
+
 def render(history, generated_at=None):
     points = history.get("points", [])
     by_repo = {}
@@ -197,6 +293,7 @@ def render(history, generated_at=None):
     unread = sorted(history.get("unread", []))
     pending = sorted(history.get("pending", []))
     by_hand = [p for p in points if p.get("source") != "repo"]
+    series = _aggregate(points, len(by_repo))
     started = history.get("started", "unknown")
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
@@ -219,11 +316,20 @@ def render(history, generated_at=None):
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 180px; }
+ .chart { display: block; margin: 4px 0 6px; max-width: 100%%; height: auto; }
+ .chart .agg { fill: none; stroke: #0a6; stroke-width: 2; }
+ .chart .hundred { fill: none; stroke: #3a6ea5; stroke-width: 1.6; stroke-dasharray: 5 4; }
+ .chart .agg-dot { fill: #0a6; }
+ .chart .grid { stroke: #e5e5e5; stroke-width: 1; }
+ .chart .tick { fill: #666; font-size: 11px; }
+ .chart .axis { fill: #444; font-size: 11px; }
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
+%(chart)s
+<p class="note">%(how)s</p>
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Points</th></tr></thead>
 <tbody>
@@ -241,7 +347,12 @@ a run that recorded nothing, not a straight segment through it.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
-       "started": started, "stamp": stamp,
+       "started": started, "stamp": stamp, "chart": _chart(series, len(gated)),
+       "how": ("The green line is every gated repository's covered lines summed, over every line "
+               "summed, so a large repository moves it more than a small one; each repository's "
+               "latest point is carried forward until it writes a new one, and a repository joins "
+               "the line at its first point that carries line counts. The dashed blue line is how "
+               "many repositories are at 100 percent, read on the right axis."),
        "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "
@@ -323,13 +434,15 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             point = {"repo": name, "run_id": p.get("run_id"), "run_at": p.get("run_at"),
                      "statements": p.get("statements"), "branches": p.get("branches"),
                      "functions": p.get("functions"), "lines": p.get("lines"),
+                     "lines_covered": p.get("lines_covered"),
+                     "lines_total": p.get("lines_total"),
                      "source": "repo"}
             if append(history, point):
                 added += 1
     history["no_gate"] = sorted(no_gate)
     history["unread"] = ["%s (%s)" % (name, why) for name, why in unread]
     history["pending"] = sorted(pending)
-    return added, unread, no_gate
+    return added, unread, sorted(no_gate)
 
 
 def main(argv=None):

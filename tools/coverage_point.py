@@ -33,38 +33,60 @@ DEFAULT = os.path.join(ROOT, "coverage-history.json")
 
 
 def parse_jacoco(xml):
+    """The report-level counters, as percentages and as the raw counts.
+
+    The counts matter: one aggregate line over every repository has to weight a
+    large repository above a small one, and that cannot be done from percentages
+    (Irvan, app chat 2026-12-26 19:16).
+    """
     out = {}
-    for kind in ("INSTRUCTION", "BRANCH", "METHOD", "LINE"):
+    for kind, name in (("INSTRUCTION", "statements"), ("BRANCH", "branches"),
+                       ("METHOD", "functions"), ("LINE", "lines")):
         found = re.findall(r'<counter type="%s" missed="(\d+)" covered="(\d+)"/>' % kind, xml)
         if not found:
             continue
         missed, covered = int(found[-1][0]), int(found[-1][1])
         total = missed + covered
-        out[kind] = round(100.0 * covered / total, 2) if total else None
-    return {"statements": out.get("INSTRUCTION"), "branches": out.get("BRANCH"),
-            "functions": out.get("METHOD"), "lines": out.get("LINE")}
+        out[name] = covered
+        out[name + "_total"] = total
+    return _with_percentages(out)
 
 
 def parse_lcov(text):
     def last(key):
         found = re.findall(r"^%s:(\d+)$" % key, text, re.M)
         return int(found[-1]) if found else None
-    lf, lh = last("LF"), last("LH")
-    brf, brh = last("BRF"), last("BRH")
-    fnf, fnh = last("FNF"), last("FNH")
-    def pct(hit, total):
-        return round(100.0 * hit / total, 2) if hit is not None and total else None
-    return {"statements": pct(lh, lf), "branches": pct(brh, brf),
-            "functions": pct(fnh, fnf), "lines": pct(lh, lf)}
+    out = {}
+    for name, hit_key, total_key in (("lines", "LH", "LF"), ("branches", "BRH", "BRF"),
+                                     ("functions", "FNH", "FNF")):
+        hit, total = last(hit_key), last(total_key)
+        if hit is not None and total:
+            out[name], out[name + "_total"] = hit, total
+    out.setdefault("lines", out.get("statements"))
+    out["statements"] = out.get("lines")
+    out["statements_total"] = out.get("lines_total")
+    return _with_percentages(out)
 
 
 def parse_istanbul(doc):
     total = (doc or {}).get("total") or {}
-    def pct(key):
-        v = (total.get(key) or {}).get("pct")
-        return round(float(v), 2) if isinstance(v, (int, float)) else None
-    return {"statements": pct("statements"), "branches": pct("branches"),
-            "functions": pct("functions"), "lines": pct("lines")}
+    out = {}
+    for name in ("statements", "branches", "functions", "lines"):
+        block = total.get(name) or {}
+        if isinstance(block.get("covered"), int) and isinstance(block.get("total"), int):
+            out[name], out[name + "_total"] = block["covered"], block["total"]
+    return _with_percentages(out)
+
+
+def _with_percentages(counts):
+    """Both the percentages the page shows and the counts the aggregate needs."""
+    out = {}
+    for name in ("statements", "branches", "functions", "lines"):
+        covered, total = counts.get(name), counts.get(name + "_total")
+        out[name] = round(100.0 * covered / total, 2) if covered is not None and total else None
+        if covered is not None and total:
+            out[name + "_covered"], out[name + "_total"] = covered, total
+    return out
 
 
 def load(path):
@@ -108,7 +130,7 @@ def main(argv=None):
     else:
         print("coverage_point: name one of --jacoco, --lcov or --istanbul", file=sys.stderr)
         return 2
-    if not counts or all(v is None for v in counts.values()):
+    if not counts or all(v is None for k, v in counts.items() if "_" not in k):
         print("coverage_point: no counters found, so nothing was recorded", file=sys.stderr)
         return 1
 
