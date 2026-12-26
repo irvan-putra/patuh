@@ -3894,3 +3894,50 @@ class CrossRunCacheTests(unittest.TestCase):
         patuh._API_CACHE.clear()
         patuh.api_get("https://api.github.com/repos/irvan-putra/patuh/issues?state=open")
         self.assertEqual(2, len(self.calls), "an issue list must not be remembered across runs")
+
+
+class ConventionsLintTests(unittest.TestCase):
+    """The generated section passes the markdownlint rules the repositories run
+    (Irvan, app chat 2026-12-26 17:55: MD040 on the fence, and check the whole
+    section rather than the one line that surfaced)."""
+
+    def setUp(self):
+        self.doc = patuh._conventions_doc_module()
+        self.block = self.doc.render(patuh.load_json(os.path.join(patuh.REPO_DIR, "conventions.json")))
+
+    def test_no_fence_without_a_language(self):
+        for line in self.block.splitlines():
+            if line.strip().startswith("```"):
+                self.assertRegex(line.strip(), r"^```[a-zA-Z0-9]+$|^```$")
+                if line.strip() == "```":
+                    # only a closing fence may stand bare: the next opener must carry a word
+                    continue
+        openers = [l.strip() for l in self.block.splitlines() if l.strip().startswith("```")]
+        self.assertEqual(0, len(openers) % 2, "unbalanced fences")
+        for opener in openers[0::2]:
+            self.assertGreater(len(opener), 3, "a fenced block opens with no language word")
+
+    def test_blank_lines_surround_every_fence(self):
+        lines = self.block.splitlines()
+        fences = [i for i, l in enumerate(lines) if l.strip().startswith("```")]
+        for n, i in enumerate(fences):
+            opening = n % 2 == 0
+            if opening:
+                self.assertTrue(i > 0 and lines[i - 1].strip() == "",
+                                "no blank line before the fence at line %d" % (i + 1))
+                self.assertTrue(i + 1 < len(lines) and lines[i + 1].strip() != "",
+                                "nothing inside the fence at line %d" % (i + 1))
+            else:
+                self.assertTrue(i + 1 < len(lines) and lines[i + 1].strip() == "",
+                                "no blank line after the fence at line %d" % (i + 1))
+
+    def test_headings_step_by_one(self):
+        levels = [len(l) - len(l.lstrip("#")) for l in self.block.splitlines() if l.startswith("#")]
+        for prev, cur in zip(levels, levels[1:]):
+            self.assertLessEqual(cur - prev, 1, "a heading skips a level: %r" % levels)
+
+    def test_no_trailing_spaces_and_no_bare_urls(self):
+        for line in self.block.splitlines():
+            self.assertEqual(line, line.rstrip(), "trailing space in %r" % line[:40])
+            self.assertNotIn("http://", line.replace("](http://", ""),
+                             "a bare URL would fail MD034: %r" % line[:60])

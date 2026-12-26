@@ -58,7 +58,7 @@ def render(conv):
         "",
         "Four lines at the top, then the detail:",
         "",
-        "```",
+        "```text",
         "Type: bug",
         "From: where this came from, with the date",
         "Why later: what has to happen first, or Standalone: yes",
