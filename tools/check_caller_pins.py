@@ -76,13 +76,30 @@ def owner():
 
 
 def get(path, raw=False):
-    req = urllib.request.Request(API + path)
+    """Read the API, and read a public path anonymously when the token cannot.
+
+    The workflow's own token is scoped to this one repository, so asking it for
+    another repository's contents answers 403 while the same URL read with no
+    credential answers 200 (checked 2026-12-26 11:14: cetakan's hook file is 200
+    anonymous and 403 with the token). patuh holds no secret, so the public
+    route is the fix; a private repository still fails, because an anonymous
+    read of it is a 404 (Irvan, app chat 2026-12-26 11:14).
+    """
+    def read(auth):
+        req = urllib.request.Request(API + path)
+        if auth:
+            req.add_header("Authorization", "Bearer " + auth)
+        req.add_header("Accept", "application/vnd.github+json")
+        with urllib.request.urlopen(req) as r:
+            return r.read()
+
     token = os.environ.get("GITHUB_TOKEN")
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
-    req.add_header("Accept", "application/vnd.github+json")
-    with urllib.request.urlopen(req) as r:
-        body = r.read()
+    try:
+        body = read(token)
+    except urllib.error.HTTPError as e:
+        if e.code != 403 or not token:
+            raise
+        body = read(None)
     return body if raw else json.loads(body)
 
 
