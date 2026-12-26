@@ -331,15 +331,15 @@
     },
     {
       "id": "issue-states-its-origin",
-      "rule": "A new issue says where it came from, in a line beginning \"From:\", and why it can be done later, in a line beginning \"Why later:\". An issue opened since 2026-12-26 10:50 that is missing either line fails.",
+      "rule": "A new issue says where it came from (\"From:\"), why it can be done later (\"Why later:\"), and whether it continues another issue (\"Follows: #12\") or does not (\"Standalone: yes\"). An issue opened since 2026-12-26 10:50 missing any of them fails, and so does a Follows: naming an issue that does not exist.",
       "kind": "check",
       "check": "patuh:issue-provenance",
       "where": [
         "weekly"
       ],
       "repos": "all repositories except forks, for issues opened from 2026-12-26 10:50 onward",
-      "blind_spot": "patuh cannot read the conversation: it reads that both lines are there and filled, not that either is true.",
-      "source": "Irvan, app chat 2026-12-26 10:50: the answer to work being avoided is a design, and the issue's own two lines are part of it (conventions.json issue_provenance)."
+      "blind_spot": "The lines are claims. patuh reads that they are there, that each has something after it, and that a Follows: points at an issue that exists; it cannot read whether any of them is true.",
+      "source": "Irvan, app chat 2026-12-26 10:50 and 10:57 (conventions.json issue_provenance)."
     },
     {
       "id": "roadmap-budget",
@@ -364,6 +364,14 @@
       "repos": "all repositories except forks",
       "blind_spot": "It groups by what the From: line says. Two tickets describing the same ask in different words do not group, and two separate asks written the same way do.",
       "source": "Irvan, app chat 2026-12-26 10:55: with provenance required, the grouping is worth having as a signal beside the follow-on rule."
+    },
+    {
+      "id": "fake-states-its-limit",
+      "rule": "A test that drives a real browser or a real device carries one line saying what a fake would get wrong about it, so the reason the browser is there is written down.",
+      "kind": "judgement",
+      "repos": "repositories with browser or device tests",
+      "reason": "Proposed to him on 2026-12-26 10:57 and not agreed yet, so nothing is wired. The shape would be one line per test file, checked for presence and content after the label, the same way From: and Why later: are; whether the reason is true stays unreadable.",
+      "source": "Irvan's unit-tests-first rule, app chat 2026-12-26 10:55; the observable was put to him at 10:57."
     },
     {
       "id": "rules-registry",
@@ -396,15 +404,19 @@
       "reason": "Which issues are one piece of work is read from the conversation. Two issues can both be honest and still be one job split up, and only a reader can tell.",
       "signal": "patuh:issue-sources",
       "source": "Irvan, app chat 2026-12-26 10:40, narrowed at 10:55 and kept as judgement at 10:56: the grouping is a signal, not the reason the rule can be checked.",
-      "signal_note": "The grouping narrows where to look: open issues are grouped by their From: line and any ask that produced more than one is reported. It does not decide the rule, because two tickets for one ask written in different words do not group."
+      "signal_note": "The Follows: line narrows it further, and patuh:issue-sources groups open issues by their From: line and reports any ask that produced more than one. Both narrow where to look; neither decides the rule."
     },
     {
       "id": "unit-tests-first",
-      "rule": "Unit tests are the primary route, and a real browser runs only where a fake would be dishonest: the canvas, Web MIDI and audio, a service worker, a camera.",
-      "kind": "judgement",
-      "repos": "web repositories",
-      "reason": "Whether a fake would lie about a given screen is a judgement about what the test proves, not a property of the code.",
-      "source": "Irvan, app chat 2026-12-26 09:32: unit tests are cheaper though, if possible."
+      "rule": "A repository's only tests may not be the ones that need a real browser or a real device: unit tests are the primary route, and a browser runs only where a fake would be dishonest.",
+      "kind": "check",
+      "check": "patuh:unit-tests-first",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, from 2026-12-26 10:56 onward",
+      "blind_spot": "It reads paths, not what a test proves. A file under tests/ that launches Chrome counts as a browser test whatever it asserts, and a unit test that fakes everything counts as a unit test.",
+      "source": "Irvan, app chat 2026-12-26 10:55, started from that minute so nothing is failed retroactively (conventions.json unit_tests_first)."
     },
     {
       "id": "report-never-changes",

@@ -2536,6 +2536,78 @@ _PROVENANCE_Q = """query($o:String!,$n:String!){
 
 
 _FROM_LINE = re.compile(r"(?mi)^\s*From:\s*(.+?)\s*$")
+_FOLLOWS_LINE = re.compile(r"(?mi)^\s*Follows:\s*#([0-9]+)\s*$")
+_STANDALONE_LINE = re.compile(r"(?mi)^\s*Standalone:\s*yes\s*$")
+
+
+_TEST_FILE = re.compile(r"(Test|Tests|Spec)\.(java|kt|groovy)$|_test\.py$|^test_.*\.py$|\.(test|spec)\.(js|ts|jsx|tsx|mjs|cjs)$", re.I)
+_DEVICE_TEST = re.compile(r"androidTest|instrumented", re.I)
+_BROWSER_TEST = re.compile(r"(^|/)(e2e|browser|playwright|cypress)/|\.browser\.|\.e2e\.|playwright\.config|cypress\.config|puppeteer", re.I)
+
+
+def check_unit_tests_first(rep, repositories, rule, get=None, owner=None):
+    """A repository's only tests may not be the ones that need a browser or a device.
+
+    Irvan, app chat 2026-12-26 10:55: unit tests are the primary route, and a
+    real browser runs only where a fake would be dishonest. So a repository
+    whose whole suite drives a browser or a device has no cheap proof at all,
+    and one whose only tests are like that fails.
+
+    From the minute he said it: a repository already in that state is reported
+    and not failed, so nothing is turned red for what it already was. It fails
+    once the repository is pushed to again, which is when the rule can be met.
+
+    The blind spot: it reads paths, not what a test proves. A file under
+    tests/ that launches Chrome counts as a browser test whatever it asserts,
+    and a unit test that fakes everything counts as a unit test.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "unit-tests-first",
+                "the rule names no start, so which repositories it applies to is unproven")
+        return
+    get = get or api_get
+    read = failed = warned = 0
+    bad = []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            tree = get("%s/repos/%s/%s/git/trees/HEAD?recursive=1" % (GH_API, owner, name)) or {}
+            paths = [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+        except Exception as e:
+            rep.add(name, SKIP, "unit-tests-first",
+                    "the file list could not be read, so its tests are not classified: %s" % e)
+            continue
+        read += 1
+        device = [p for p in paths if _DEVICE_TEST.search(p) and _TEST_FILE.search(p)]
+        browser = [p for p in paths if _BROWSER_TEST.search(p) and _TEST_FILE.search(p)]
+        unit = [p for p in paths if _TEST_FILE.search(p) and p not in device and p not in browser]
+        if not (device or browser) or unit:
+            continue
+        touched = _parse_iso(r.get("pushed_at"))
+        if touched and touched < since:
+            warned += 1
+            rep.add(name, WARN, "unit-tests-first",
+                    "its %d test file(s) all drive a browser or a device and it has no unit test, "
+                    "which predates the rule; unit tests for the pure parts are ordinary work, and "
+                    "the rule fails it once it is pushed to again"
+                    % (len(device) + len(browser)))
+        else:
+            failed += 1
+            bad.append(name)
+            rep.add(name, FAIL, "unit-tests-first",
+                    "its %d test file(s) all drive a browser or a device and it has no unit test, "
+                    "so nothing cheap proves its logic" % (len(device) + len(browser)))
+    if bad:
+        rep.add("(registry)", FAIL, "unit-tests-first",
+                "%d of %d repositories have browser or device tests and no unit test" % (len(bad), read))
+    else:
+        rep.add("(registry)", PASS, "unit-tests-first",
+                "no repository's only tests are browser or device tests (%d read, %d reported as "
+                "predating the rule)" % (read, warned))
 
 
 def check_issue_sources(rep, repositories, rule, post=None, owner=None):
@@ -2666,7 +2738,7 @@ def check_roadmap_budget(rep, repositories, rule, post=None, owner=None):
                 "%d budget)" % (fail_at, judged, warned, buffer, budget))
 
 
-def check_issue_provenance(rep, repositories, rule, post=None, owner=None):
+def check_issue_provenance(rep, repositories, rule, post=None, owner=None, get=None):
     """A new issue says where it came from, and why it can be done later.
 
     Irvan, app chat 2026-12-26 10:50: the answer to work being avoided is a
@@ -2685,6 +2757,7 @@ def check_issue_provenance(rep, repositories, rule, post=None, owner=None):
                 "the rule names no start, so which issues it applies to is unproven")
         return
     labels = rule.get("lines") or ["From:", "Why later:"]
+    get = get or api_get
     if post is None:
         token = GH_TOKEN
         if not token:
@@ -2714,7 +2787,16 @@ def check_issue_provenance(rep, repositories, rule, post=None, owner=None):
             judged += 1
             body = issue.get("bodyText") or ""
             lacking = [label for label in labels
-                       if not re.search(r"(?mi)^\s*" + re.escape(label) + r"\s*\S", body)]
+                       if not re.search(r"(?mi)^[ \t]*" + re.escape(label) + r"[ \t]*\S", body)]
+            follows = _FOLLOWS_LINE.search(body)
+            if not follows and not _STANDALONE_LINE.search(body):
+                lacking.append("Follows: #N or Standalone: yes")
+            elif follows:
+                target = int(follows.group(1))
+                try:
+                    get("%s/repos/%s/%s/issues/%d" % (GH_API, owner, name, target))
+                except Exception:
+                    lacking.append("Follows: #%d, which cannot be read in this repository" % target)
             if lacking:
                 missing.append("#%d lacks %s" % (issue.get("number"), ", ".join(lacking)))
         if missing:
@@ -3400,6 +3482,10 @@ def main(argv):
             check_issue_sources(rep, scoped, conv.get("issue_provenance", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "issue-sources", "issue sources not grouped: %s" % e)
+        try:
+            check_unit_tests_first(rep, scoped, conv.get("unit_tests_first", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "unit-tests-first", "test shapes not classified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
