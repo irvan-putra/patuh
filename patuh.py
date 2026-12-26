@@ -2897,6 +2897,82 @@ def check_roadmap_budget(rep, repositories, rule, post=None, owner=None):
                 "%d budget)" % (fail_at, judged, warned, buffer, budget))
 
 
+def _conventions_doc_module():
+    """tools/conventions_doc.py, loaded by path: it is not a package."""
+    import importlib.util
+    path = os.path.join(REPO_DIR, "tools", "conventions_doc.py")
+    spec = importlib.util.spec_from_file_location("patuh_conventions_doc", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_conventions_doc(rep, repositories, rule, get=None, fetch=None, conv=None):
+    """Every repository carries the generated conventions section, and it is current.
+
+    Irvan, app chat 2026-12-26 16:46: an agent working in one of his
+    repositories has no in-repo statement of how a commit or an issue is
+    written. The section is generated from conventions.json by
+    tools/conventions_doc.py and carried into each repository, so there is one
+    source and no hand-written copy. This fails a repository whose copy has
+    drifted, and one that has none.
+
+    The blind spot: it compares the block, not whether anyone read it.
+    """
+    owner = rule.get("owner") or "irvan-putra"
+    get = get or api_get
+    fetch = fetch or fetch_bytes
+    doc = _conventions_doc_module()
+    expected = doc.render(conv or load_json(os.path.join(REPO_DIR, "conventions.json")))
+    present = stale = missing = 0
+    exempt = rule.get("exempt") or {}
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        if name in exempt:
+            rep.add(name, INFO, "conventions-doc", "exempt: %s" % exempt[name])
+            continue
+        try:
+            text = _repo_file(get, fetch, owner, name, "CONTRIBUTING.md")
+        except Exception as e:
+            rep.add(name, FAIL, "conventions-doc",
+                    "CONTRIBUTING.md could not be read, so its copy is not proven either way: %s" % e)
+            continue
+        if not text:
+            missing += 1
+            rep.add(name, FAIL, "conventions-doc",
+                    "no CONTRIBUTING.md, so the conventions have nowhere to live here")
+            continue
+        found = doc.BLOCK_RE.search(text)
+        if not found:
+            missing += 1
+            rep.add(name, FAIL, "conventions-doc",
+                    "CONTRIBUTING.md carries no generated conventions section (marked %r)" % doc.BEGIN)
+            continue
+        if found.group(0).strip() != expected.strip():
+            stale += 1
+            theirs = found.group(0).strip().splitlines()
+            ours = expected.strip().splitlines()
+            first = next((i for i, (a, b) in enumerate(zip(theirs, ours)) if a != b),
+                         min(len(theirs), len(ours)))
+            rep.add(name, FAIL, "conventions-doc",
+                    "the conventions section has drifted from conventions.json (first difference at "
+                    "line %d of the block: %r here, %r in the source)"
+                    % (first + 1, theirs[first][:60] if first < len(theirs) else "<end>",
+                       ours[first][:60] if first < len(ours) else "<end>"))
+            continue
+        present += 1
+    if missing or stale:
+        rep.add("(registry)", FAIL, "conventions-doc",
+                "%d repositories carry the current section, %d carry none, %d carry a stale copy"
+                % (present, missing, stale))
+    else:
+        rep.add("(registry)", PASS, "conventions-doc",
+                "all %d repositories carry the current conventions section, generated from "
+                "conventions.json" % present)
+
+
 def check_issue_type(rep, repositories, rule, post=None, owner=None, vocabulary=None):
     """A new issue says what kind of work it is, and how its claims are supported.
 
@@ -3880,6 +3956,10 @@ def main(argv):
             check_fake_line(rep, scoped, conv.get("fake_line", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "fake-line", "test files not checked for their line: %s" % e)
+        try:
+            check_conventions_doc(rep, scoped, conv.get("conventions_doc", {"owner": conv["owner"]}), conv=conv)
+        except Exception as e:
+            rep.add("(registry)", SKIP, "conventions-doc", "the conventions section not verified: %s" % e)
         try:
             check_issue_type(rep, scoped, conv.get("issue_type", {"owner": conv["owner"]}),
                              vocabulary=conv.get("vocabulary"))

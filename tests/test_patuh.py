@@ -3681,3 +3681,59 @@ class BoardTokenTests(unittest.TestCase):
         fails = [m for _, s, c, m in rep.rows if s == "FAIL" and c == "issue-recorded"]
         self.assertTrue(fails)
         self.assertIn("Bad credentials", " ".join(fails))
+
+
+class ConventionsDocTests(unittest.TestCase):
+    """Every repository carries the generated conventions section, and it is
+    current (Irvan, app chat 2026-12-26 16:46)."""
+
+    RULE = {"owner": "irvan-putra"}
+
+    def setUp(self):
+        self.doc = patuh._conventions_doc_module()
+        self.block = self.doc.render(patuh.load_json(os.path.join(patuh.REPO_DIR, "conventions.json")))
+
+    def run_check(self, files):
+        def get(url):
+            for path, body in files.items():
+                if url.endswith("/contents/" + path):
+                    import base64 as b64
+                    return {"encoding": "base64", "content": b64.b64encode(body.encode()).decode()}
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        def fetch(url):
+            raise RuntimeError("no network in this test")
+        rep = patuh.Report()
+        patuh.check_conventions_doc(rep, [{"name": "patuh"}], self.RULE, get=get, fetch=fetch)
+        return rep
+
+    def rows(self, rep):
+        return [m for _, s, c, m in rep.rows if c == "conventions-doc"]
+
+    def test_a_current_copy_passes(self):
+        rep = self.run_check({"CONTRIBUTING.md": "# Adding a contributor\n\nBody.\n\n" + self.block + "\n"})
+        self.assertTrue(any("all 1 repositories carry the current" in m for m in self.rows(rep)))
+
+    def test_a_missing_file_fails(self):
+        rep = self.run_check({})
+        self.assertTrue(any("no CONTRIBUTING.md" in m for m in self.rows(rep)))
+
+    def test_a_file_without_the_section_fails(self):
+        rep = self.run_check({"CONTRIBUTING.md": "# Adding a contributor\n\nBody.\n"})
+        self.assertTrue(any("no generated conventions section" in m for m in self.rows(rep)))
+
+    def test_a_stale_copy_fails_and_names_the_first_difference(self):
+        stale = self.block.replace("`read:project`", "`read:repo`").replace("Types: `bug`", "Types: `defect`")
+        rep = self.run_check({"CONTRIBUTING.md": stale + "\n"})
+        messages = " ".join(self.rows(rep))
+        self.assertIn("drifted", messages)
+        self.assertIn("line", messages)
+
+    def test_the_append_keeps_what_was_there(self):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "CONTRIBUTING.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# Adding a contributor\n\nThe old body.\n")
+        new, action = self.doc.put(self.block, path)
+        self.assertEqual("appended", action)
+        self.assertIn("The old body.", new)
+        self.assertIn(self.doc.BEGIN, new)
