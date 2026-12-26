@@ -4537,7 +4537,7 @@ class CoverageHistoryTests(unittest.TestCase):
                                        {"repo": "a", "run_at": "2026-12-26T10:00:00Z", "lines": 100.0}])
         zero = self.mod._sparkline([{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 0.0}])
         self.assertIn("2.0,2.0", hundred, "100 sits at the top of its row")
-        self.assertIn("28.0", zero, "0 sits at the bottom of a 30 pixel box")
+        self.assertIn("34", zero, "0 sits at the baseline of a 36 pixel box")
         self.assertIn("<circle", zero, "one point still gets a mark")
 
     def test_a_climb_keeps_its_own_range(self):

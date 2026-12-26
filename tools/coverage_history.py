@@ -137,7 +137,7 @@ def parse_artifact(blob):
 
 
 # ------------------------------------------------------------------ render
-def _sparkline(points, width=120, height=30):
+def _sparkline(points, width=120, height=36):
     """A repository's own record, drawn in place: no axes, no ticks, shape only.
 
     Irvan, app chat 2026-12-26 20:56: an inline sparkline per row, the classic kind -
@@ -187,7 +187,10 @@ def _sparkline(points, width=120, height=30):
             continue
         current.append(xy(i, p))
     segments.append(current)
-    drawn = []
+    # A faint track behind every sparkline, the full height of the box, so a short fill reads as
+    # a short fill rather than as nothing (Irvan, app chat 2026-12-27 00:03).
+    drawn = ['<rect x="1" y="1" width="%d" height="%d" fill="currentColor" fill-opacity="0.07"/>'
+             % (width - 2, height - 2)]
     base = height - 2
     for seg in segments:
         if len(seg) > 1:
@@ -200,13 +203,16 @@ def _sparkline(points, width=120, height=30):
             drawn.append('<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="%s"/>'
                          % " ".join("%s,%s" % (x, y) for x, y in seg))
         elif seg:
-            # One point has no run to fill; a narrow block from the point down to the baseline
-            # keeps its height visible.
+            # One recorded point is drawn across the width as if it were two points at the same
+            # value, so its height can be read instead of it being a dot (Irvan, app chat
+            # 2026-12-27 00:04). The value does not move; only the width changes.
             x, y = seg[0]
-            drawn.append('<polygon points="%s,%s %s,%s %s,%s %s,%s" fill="currentColor" '
+            drawn.append('<polygon points="2,{0} {1},{0} {1},{2} 2,{2}" fill="currentColor" '
                          'fill-opacity="0.18" stroke="none"/>'
-                         % (x, y, round(x + 5, 1), y, round(x + 5, 1), base, x, base))
-            drawn.append('<circle cx="%s" cy="%s" r="1.7" fill="currentColor"/>' % seg[0])
+                         .format(y, width - 2, base))
+            drawn.append('<line x1="2" y1="%s" x2="%s" y2="%s" stroke="currentColor" '
+                         'stroke-width="1.6"/>' % (y, width - 2, y))
+            drawn.append('<circle cx="2" cy="%s" r="1.7" fill="currentColor"/>' % y)
     last = [xy(i, p) for i, p in enumerate(points) if p.get("lines") is not None]
     if last:
         drawn.append('<circle cx="%s" cy="%s" r="2.4" fill="currentColor"/>' % last[-1])
