@@ -334,5 +334,13 @@
     ],
     "why": "the board half of issue-recorded needs a read-only project token; every other workflow still uses only the run own token",
     "source": "Irvan, app chat 2026-12-26 16:36"
+  },
+  "conventions_doc": {
+    "owner": "irvan-putra",
+    "path": "CONTRIBUTING.md",
+    "source": "Irvan, app chat 2026-12-26 16:46 and 16:46 'okay please complete': the section is generated from conventions.json by tools/conventions_doc.py and carried into every non-fork repository; a stale or missing copy fails.",
+    "exempt": {
+      "vnproject.id": "the owner's own words; he said don't touch it (2026-11-29), so the rollout's copy was taken back out (commit 8cee154)"
+    }
   }
 }

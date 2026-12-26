@@ -454,6 +454,18 @@
       "repos": "all repositories except forks, for commits written from 2026-12-26 11:00 onward",
       "blind_spot": "It reads the prefix, not whether the commit is that kind of work.",
       "source": "Irvan, app chat 2026-12-26 11:00: the type is the subject prefix. The kinds come from conventions.json vocabulary, so the vocabulary grows without a code change; bots and merge commits are exempt."
+    },
+    {
+      "id": "conventions-in-the-repo",
+      "rule": "Every repository carries the conventions section, generated from patuh's conventions.json, and it is current: the commit subject shape, the issue body lines, the reasoning labels and the identity rule, so an agent working in a repository can read the rules there.",
+      "kind": "check",
+      "check": "patuh:conventions-doc",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks",
+      "blind_spot": "It compares the section against conventions.json. It cannot read whether anyone read it.",
+      "source": "Irvan, app chat 2026-12-26 16:46: the rules live in patuh's checks and the one file an agent looks for is about contributor identity alone, so the section is generated from one source and carried into each repository rather than written by hand."
     }
   ]
 }
