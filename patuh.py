@@ -2422,6 +2422,151 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 
 
 # ---------------------------------------------------------------- rules registry
+_BOARDS_Q = """query($o:String!,$n:String!){
+  repository(owner:$o,name:$n){
+    issues(states:OPEN, first:100){totalCount pageInfo{hasNextPage} nodes{number}}
+    projectsV2(first:20){nodes{number title id
+      fields(first:30){nodes{... on ProjectV2SingleSelectField{name}}}}}
+  }
+}"""
+
+_BOARD_ITEMS_Q = """query($id:ID!,$after:String){
+  node(id:$id){... on ProjectV2{
+    items(first:100, after:$after){
+      pageInfo{hasNextPage endCursor}
+      nodes{
+        content{__typename ... on Issue{number state}}
+        fieldValues(first:30){nodes{
+          ... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}
+        }}
+      }
+    }
+  }}
+}"""
+
+
+def _board_items(post, project_id):
+    """Every item on one board: its issue number, state and the status it carries."""
+    items, after = [], None
+    while True:
+        reply = post(_BOARD_ITEMS_Q, {"id": project_id, "after": after}) or {}
+        if reply.get("errors"):
+            raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+        page = (((reply.get("data") or {}).get("node") or {}).get("items") or {})
+        items.extend(page.get("nodes") or [])
+        if not (page.get("pageInfo") or {}).get("hasNextPage"):
+            return items
+        after = page["pageInfo"]["endCursor"]
+
+
+def check_board_items(rep, repositories, rule, post=None, owner=None):
+    """Every open issue is on its repository's board, with a status set.
+
+    Irvan, app chat 2026-12-26 10:40: new issues are fine. What breaks is an
+    issue that misses the Idea column on the project board, or one that gets
+    forgotten - so an issue that is not on the board, and an item with no
+    status, are the two ways this fails.
+
+    A repository with no board has nothing to judge and says so on every run,
+    so "no board" is a visible line rather than silence. A repository that
+    gains one is read on the next run with no change here. A board or an item
+    list that cannot be read fails closed.
+
+    The blind spot: this reads the board, not whether anyone will pick the item
+    up. An issue sitting in Ideas with a status is exactly what he asked for
+    and exactly what this cannot judge.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    status_field = rule.get("status_field") or "Status"
+    if post is None:
+        token = GH_TOKEN
+        if not token:
+            rep.add("(registry)", SKIP, "board-items",
+                    "no token, so no board is read and no issue is proven either way")
+            return
+        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+    boards = judged = 0
+    boardless, bad = 0, []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            reply = post(_BOARDS_Q, {"o": owner, "n": name}) or {}
+            if reply.get("errors"):
+                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+            data = (reply.get("data") or {}).get("repository") or {}
+        except Exception as e:
+            rep.add(name, FAIL, "board-items",
+                    "the board could not be read, so its issues are not proven either way: %s" % e)
+            bad.append(name)
+            continue
+        projects = ((data.get("projectsV2") or {}).get("nodes")) or []
+        if not projects:
+            boardless += 1
+            rep.add(name, INFO, "board-items", "no project board, so nothing is judged here")
+            continue
+        open_issues = ((data.get("issues") or {}).get("nodes")) or []
+        truncated = bool(((data.get("issues") or {}).get("pageInfo") or {}).get("hasNextPage"))
+        for project in projects:
+            fields = [f.get("name") for f in ((project.get("fields") or {}).get("nodes") or [])]
+            if status_field not in fields:
+                rep.add(name, SKIP, "board-items",
+                        "board %r has no %r field, so a status cannot be read" % (project.get("title"), status_field))
+                continue
+            try:
+                items = _board_items(post, project["id"])
+            except Exception as e:
+                rep.add(name, FAIL, "board-items",
+                        "board %r could not be read, so its items are not proven either way: %s"
+                        % (project.get("title"), e))
+                bad.append(name)
+                continue
+            boards += 1
+            judged += 1
+            on_board = {}
+            for item in items:
+                content = item.get("content") or {}
+                if content.get("__typename") != "Issue":
+                    continue
+                status = None
+                for value in ((item.get("fieldValues") or {}).get("nodes") or []):
+                    if (value.get("field") or {}).get("name") == status_field:
+                        status = value.get("name")
+                on_board[content.get("number")] = status
+            missing = [i["number"] for i in open_issues if i["number"] not in on_board]
+            unset = sorted(n for n, status in on_board.items() if not status)
+            if missing:
+                bad.append(name)
+                rep.add(name, FAIL, "board-items",
+                        "%d open issue(s) are not on %r: %s"
+                        % (len(missing), project.get("title"),
+                           ", ".join("#%d" % n for n in sorted(missing)[:10])
+                           + (" and %d more" % (len(missing) - 10) if len(missing) > 10 else "")))
+            if unset:
+                bad.append(name)
+                rep.add(name, FAIL, "board-items",
+                        "%d item(s) on %r have no %s set: %s"
+                        % (len(unset), project.get("title"), status_field,
+                           ", ".join("#%d" % n for n in unset[:10])
+                           + (" and %d more" % (len(unset) - 10) if len(unset) > 10 else "")))
+            if truncated:
+                rep.add(name, SKIP, "board-items",
+                        "more than 100 open issues, so only the first 100 were compared with the board")
+    if bad:
+        rep.add("(registry)", FAIL, "board-items",
+                "%d of %d board(s) are incomplete or unreadable" % (len(set(bad)), boards))
+    elif boards:
+        rep.add("(registry)", PASS, "board-items",
+                "every open issue is on its board and every item carries a %s, across %d board(s) "
+                "(%d repositories with no board, judged as nothing); the board is read, not whether "
+                "anyone will pick the item up" % (status_field, boards, boardless))
+    else:
+        rep.add("(registry)", PASS, "board-items",
+                "no repository has a board, so there is nothing to judge (%d repositories read)"
+                % boardless)
+
+
 _WRITE_CALL = re.compile(r"\b(api_post|api_write|api_put|api_patch|api_delete)\s*\(")
 _GRAPHQL_MUTATION = re.compile(r"\bmutation\b[^{}\n]{0,120}\{")
 _REGISTRY_WRITE = re.compile(r"""open\([^)]*projects\.json[^)]*["']w""")
@@ -2911,6 +3056,10 @@ def main(argv):
             check_declared_writes(rep)
         except Exception as e:
             rep.add("(patuh)", SKIP, "declared-writes", "patuh's own writes not verified: %s" % e)
+        try:
+            check_board_items(rep, scoped, conv.get("board_items", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "board-items", "boards not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it

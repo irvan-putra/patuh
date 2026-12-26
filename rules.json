@@ -318,6 +318,18 @@
       "source": "Irvan, app chat 2026-12-26 10:39: land the narrow check under its own name rather than under the wider rule it only partly covers."
     },
     {
+      "id": "issue-on-its-board",
+      "rule": "Every open issue is on its repository's project board with a status set, so an issue cannot be opened and forgotten. A repository with no board has nothing to judge and says so on every run.",
+      "kind": "check",
+      "check": "patuh:board-items",
+      "where": [
+        "weekly"
+      ],
+      "repos": "repositories that have a project board (bendang and bingkai today); the rest are read and reported as having none",
+      "blind_spot": "It reads the board, not whether anyone will pick the item up. An issue sitting in Ideas with a status is what he asked for, and it passes.",
+      "source": "Irvan, app chat 2026-12-26 10:40: new issues are fine; what he objects to is an issue that misses the Idea column or gets forgotten (conventions.json board_items)."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",
@@ -342,11 +354,11 @@
     },
     {
       "id": "follow-on-in-its-issue",
-      "rule": "Follow-on work stays inside the issue it came from, and a new issue is never a way to narrow the scope.",
+      "rule": "A new issue is fine. What is not: splitting one piece of work into several issues to avoid doing it, or leaving a piece of work with no issue at all.",
       "kind": "judgement",
       "repos": "every repository where work lands",
-      "reason": "Which issue a request came from is a fact about the conversation. Two issues can both be honest and still split one decision, and only a reader can tell which one the work belongs to.",
-      "source": "His standing rule, restated by the main agent on 2026-12-26 09:36 when the Android trial started."
+      "reason": "Which issues are one piece of work is read from the conversation. Two issues can both be honest and still be one job split up, and only a reader can tell.",
+      "source": "Irvan, app chat 2026-12-26 10:40: new issues are fine; the objection is splitting one piece of work into several to avoid doing it."
     },
     {
       "id": "unit-tests-first",

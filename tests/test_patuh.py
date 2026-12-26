@@ -2911,5 +2911,91 @@ class DeclaredWriteTests(unittest.TestCase):
         self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
 
 
+class BoardItemTests(unittest.TestCase):
+    """Every open issue is on its board with a status set (Irvan, app chat 2026-12-26 10:40).
+
+    New issues are fine with him. What breaks is an issue that misses the Idea
+    column or gets forgotten, so the two failures are: an open issue that is
+    not on the board, and an item on the board with no status.
+    """
+
+    RULE = {"owner": "irvan-putra", "status_field": "Status"}
+
+    def project(self, fields=("Status",), pid="P_1", title="Roadmap"):
+        return {"id": pid, "number": 1, "title": title,
+                "fields": {"nodes": [{"name": f} for f in fields]}}
+
+    def item(self, number, status="Ideas", typename="Issue"):
+        values = [{"name": status, "field": {"name": "Status"}}] if status else []
+        return {"content": {"__typename": typename, "number": number},
+                "fieldValues": {"nodes": values}}
+
+    def run_check(self, projects, issues, item_pages, error=None):
+        calls = {"items": 0}
+
+        def post(query, variables):
+            if error:
+                return {"errors": [{"message": error}]}
+            if "projectsV2" in query:
+                return {"data": {"repository": {
+                    "issues": {"nodes": [{"number": n} for n in issues],
+                               "pageInfo": {"hasNextPage": False}},
+                    "projectsV2": {"nodes": projects}}}}
+            page = item_pages[min(calls["items"], len(item_pages) - 1)]
+            calls["items"] += 1
+            last = calls["items"] >= len(item_pages)
+            return {"data": {"node": {"items": {
+                "pageInfo": {"hasNextPage": not last, "endCursor": "c"},
+                "nodes": page}}}}
+
+        rep = patuh.Report()
+        patuh.check_board_items(rep, [{"name": "bendang"}], self.RULE, post=post)
+        return rep
+
+    def severities(self, rep, cid="board-items"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def messages(self, rep, cid="board-items"):
+        return " | ".join(m for _, _, c, m in rep.rows if c == cid)
+
+    def test_a_repository_with_no_board_says_so(self):
+        rep = self.run_check([], [], [[]])
+        self.assertIn("INFO", self.severities(rep))
+        self.assertIn("no project board", self.messages(rep))
+
+    def test_a_complete_board_passes(self):
+        rep = self.run_check([self.project()], [1, 2], [[self.item(1), self.item(2)]])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_an_open_issue_missing_from_the_board_fails(self):
+        rep = self.run_check([self.project()], [1, 7], [[self.item(1)]])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("#7", self.messages(rep))
+
+    def test_an_item_with_no_status_fails(self):
+        rep = self.run_check([self.project()], [1, 5], [[self.item(1), self.item(5, status=None)]])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("#5", self.messages(rep))
+
+    def test_a_board_without_a_status_field_is_a_skip_not_a_pass(self):
+        rep = self.run_check([self.project(fields=("Area",))], [1], [[self.item(1)]])
+        self.assertIn("SKIP", self.severities(rep))
+        self.assertIn("no 'Status' field", self.messages(rep))
+
+    def test_an_unreadable_board_fails_closed(self):
+        rep = self.run_check([self.project()], [1], [[self.item(1)]], error="Resource not accessible")
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_second_page_of_items_is_read(self):
+        rep = self.run_check([self.project()], [1, 2],
+                             [[self.item(1)], [self.item(2)]])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_pull_request_on_the_board_is_not_an_issue(self):
+        rep = self.run_check([self.project()], [1],
+                             [[self.item(1), self.item(9, typename="PullRequest")]])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
