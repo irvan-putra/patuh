@@ -2535,6 +2535,68 @@ _PROVENANCE_Q = """query($o:String!,$n:String!){
 }"""
 
 
+_FROM_LINE = re.compile(r"(?mi)^\s*From:\s*(.+?)\s*$")
+
+
+def check_issue_sources(rep, repositories, rule, post=None, owner=None):
+    """Two open issues that came from the same ask are shown together.
+
+    Irvan, app chat 2026-12-26 10:55: now that an issue states where it came
+    from, one ask that became two tickets is visible instead of invisible. Open
+    issues are grouped by their From: line and any group with more than one is
+    reported. Reported, never failed: one ask can honestly have two parts he
+    approved separately, and only he can say which.
+
+    The blind spot: it groups by what the line says. Two tickets that describe
+    the same ask in different words do not group, and two genuinely separate
+    asks written the same way do.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    if post is None:
+        token = GH_TOKEN
+        if not token:
+            rep.add("(registry)", SKIP, "issue-sources", "no token, so no issue body is read")
+            return
+        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+    groups = {}
+    read = 0
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            reply = post(_PROVENANCE_Q, {"o": owner, "n": name}) or {}
+            if reply.get("errors"):
+                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+            issues = (((reply.get("data") or {}).get("repository") or {}).get("issues") or {}).get("nodes") or []
+        except Exception as e:
+            rep.add(name, SKIP, "issue-sources",
+                    "the issue list could not be read, so its sources are not grouped: %s" % e)
+            continue
+        read += 1
+        for issue in issues:
+            found = _FROM_LINE.search(issue.get("bodyText") or "")
+            if not found:
+                continue
+            source = re.sub(r"\s+", " ", found.group(1)).strip().lower()
+            if not source:
+                continue
+            groups.setdefault(source, []).append((name, issue.get("number")))
+    shared = {k: v for k, v in groups.items() if len(v) > 1}
+    for source, items in sorted(shared.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        rep.add("(registry)", INFO, "issue-sources",
+                "%d open issues came from the same ask (%r): %s - one ask split into tickets, or "
+                "parts he approved separately; only he can say"
+                % (len(items), source[:80],
+                   ", ".join("%s#%d" % (repo, num) for repo, num in items[:8])))
+    rep.add("(registry)", PASS, "issue-sources",
+            "%d open issue(s) state where they came from across %d repositories; %d ask(s) produced "
+            "more than one (%s). Reported, never failed: the grouping reads the line, not whether "
+            "the tickets are one job"
+            % (sum(len(v) for v in groups.values()), read, len(shared),
+               "none" if not shared else "listed above"))
+
+
 def check_roadmap_budget(rep, repositories, rule, post=None, owner=None):
     """A roadmap stays an overview: 20 open items, growing from 21, failing at 41.
 
@@ -3326,6 +3388,10 @@ def main(argv):
             check_roadmap_budget(rep, scoped, conv.get("roadmap_budget", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "roadmap-budget", "roadmap sizes not verified: %s" % e)
+        try:
+            check_issue_sources(rep, scoped, conv.get("issue_provenance", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "issue-sources", "issue sources not grouped: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
