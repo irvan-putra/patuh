@@ -3461,6 +3461,49 @@ class SmellTests(unittest.TestCase):
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
 
 
+class CoverageBubbleTests(unittest.TestCase):
+    """The bubble chart: coverage against activity, sized by code, pie by language,
+    ring by gate (Irvan, app chat 2026-12-26 19:50 to 19:55)."""
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "coverage_bubbles.py")
+        spec = importlib.util.spec_from_file_location("patuh_bubbles", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+
+    def test_the_pie_is_sliced_by_language_bytes_in_githubs_colours(self):
+        parts = self.mod.slices({"Kotlin": 750, "Python": 250})
+        self.assertEqual(2, len(parts))
+        self.assertEqual("#A97BFF", parts[0][0])
+        self.assertAlmostEqual(0.75, parts[0][1])
+
+    def test_a_single_language_repository_is_one_slice(self):
+        self.assertEqual([("#3572A5", 1.0)], self.mod.slices({"Python": 10}))
+
+    def test_an_unknown_language_takes_the_other_colour(self):
+        self.assertEqual(self.mod.OTHER, self.mod.slices({"Whitespace": 5})[0][0])
+
+    def test_a_bigger_repository_gets_a_bigger_bubble(self):
+        small = self.mod.radius(100, 10000)
+        large = self.mod.radius(10000, 10000)
+        self.assertLess(small, large)
+        self.assertGreaterEqual(small, 3.5, "a bubble stays visible")
+
+    def test_each_frame_shows_the_coverage_of_that_sample(self):
+        points = [{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 90.0},
+                  {"repo": "a", "run_at": "2026-12-26T12:00:00Z", "lines": 100.0}]
+        self.assertEqual(90.0, self.mod.state_at(points, "2026-12-26T10:00:00Z")["a"]["lines"])
+        self.assertEqual(100.0, self.mod.state_at(points, "2026-12-26T13:00:00Z")["a"]["lines"])
+
+    def test_a_refused_commit_read_is_none_and_never_zero(self):
+        def get(url):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+        cache = {}
+        self.assertEqual((None, False), self.mod.activity_of(get, "irvan-putra", "kemas", cache))
+        self.assertEqual({}, cache, "a refused read is not cached as a zero")
+
+
 class OwnerChecksIsolationTests(unittest.TestCase):
     """One failed read must not silence the checks beside it (found in CI, 2026-12-26 11:12)."""
 

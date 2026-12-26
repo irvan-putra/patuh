@@ -19,6 +19,7 @@ on:
       - "tools/render_report.py"
       - "tools/coverage_history.py"
       - "tools/coverage_point.py"
+      - "tools/coverage_bubbles.py"
       - "coverage-history.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -58,6 +59,10 @@ jobs:
         # repository with a gate writes its own point in its own run, and this only reads
         # those public files. The run's own token is rate-limit headroom, not access.
         run: python3 tools/coverage_history.py --collect
+      - name: draw the bubble chart, still and animated
+        # Coverage against activity, sized by lines of code, pie by language, ring by gate
+        # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
+        run: python3 tools/coverage_bubbles.py
       - name: render the coverage page
         # The points are recorded, not derived: a run that measured a repository's coverage
         # appends one point to that repository's file, and this step only draws what the
