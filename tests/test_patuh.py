@@ -4031,9 +4031,10 @@ class CoverageHistoryTests(unittest.TestCase):
     # Each repository writes its own file in its own run; the collector only
     # reads them (Irvan, app chat 2026-12-26 18:52).
     def fake_get(self, files):
+        self.raw_files({})  # no config file carries a threshold here
         def get(url):
-            if url.endswith("/contents/.github/workflows"):
-                return json.dumps([])  # no workflow, so no gate
+            if "git/trees/main" in url:
+                return json.dumps({"tree": []})  # no workflow, so no gate
             for name, value in files.items():
                 if url.endswith("/%s/contents/coverage-history.json" % name):
                     if isinstance(value, Exception):
@@ -4089,21 +4090,86 @@ class CoverageHistoryTests(unittest.TestCase):
     def test_an_empty_scan_does_not_clear_the_no_gate_list(self):
         self.history["no_gate"] = ["tumpuk"]
         self.mod.collect(self.history, get=self.fake_get({}), repos=[])
-        self.assertEqual(["tumpuk"], self.history["no_gate"])
-        self.assertTrue(self.history["unread"])
+        self.assertEqual(["tumpuk"], self.history["no_gate"],
+                         "a scan that read no repository must not empty the list")
+
+    def test_a_refused_repository_list_still_checks_what_the_file_already_knows(self):
+        # The listing is one read; a 403 on it stopped a whole deploy on
+        # 2026-12-26 19:50, so it now falls back to the repositories on file.
+        def get(url):
+            if "git/trees/main" in url:
+                return json.dumps({"tree": []})
+            if "users/irvan-putra/repos" in url:
+                raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        self.raw_files({})
+        self.history["no_gate"] = ["tumpuk"]
+        added, unread, no_gate = self.mod.collect(self.history, get=get)
+        self.assertEqual(["tumpuk"], no_gate, "the known repository is still checked and kept")
+        self.assertTrue(self.history["unread"], "the refused listing is named, not hidden")
+
+    def raw_files(self, files):
+        """Install a fake raw reader: path -> text, None for absent."""
+        real = self.mod._read_raw
+        self.mod._read_raw = lambda owner, name, path: files.get(path)
+        self.addCleanup(setattr, self.mod, "_read_raw", real)
 
     def gate_get(self, workflows):
-        """A read that answers a workflows listing and the files named in it."""
+        """A read that answers the file tree, with the files themselves from raw."""
+        self.raw_files({".github/workflows/" + n: body for n, body in workflows.items()})
+        return self.tree_get([".github/workflows/" + n for n in workflows])
+
+    def tree_get(self, paths):
         def get(url):
-            if url.endswith("/contents/.github/workflows"):
-                return json.dumps([{"name": n} for n in workflows])
-            for name, body in workflows.items():
-                if url.endswith("/.github/workflows/" + name):
-                    return body
-            if url.endswith("/contents/coverage-history.json"):
-                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            if "git/trees/main" in url:
+                return json.dumps({"tree": [{"path": p, "type": "blob"} for p in paths]})
             raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
         return get
+
+    def test_a_threshold_in_a_config_file_is_a_gate(self):
+        # dinding, kenong, fantasi, cetakan, singkap and sahut keep it in .c8rc.json
+        # (found 2026-12-26 19:51: the workflow-only probe missed fourteen repositories).
+        self.raw_files({".github/workflows/deploy.yml": "steps:\n  - run: echo hi\n",
+                        ".c8rc.json": json.dumps({"check-coverage": True, "lines": 100})})
+        get = self.tree_get([".github/workflows/deploy.yml", ".c8rc.json"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "dinding"))
+
+    def test_a_package_json_script_is_a_gate(self):
+        self.raw_files({"package.json": json.dumps(
+            {"scripts": {"test": "c8 --check-coverage --lines 100 node --test"}})})
+        get = self.tree_get(["package.json"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "daya"))
+
+    def test_every_workflow_file_is_read_not_just_the_first_few(self):
+        files = {"a%d.yml" % i: "steps:\n  - run: echo hi\n" for i in range(10)}
+        files["z-gate.yml"] = "steps:\n  - name: coverage gate\n    run: check\n"
+        self.raw_files({".github/workflows/" + n: body for n, body in files.items()})
+        get = self.tree_get([".github/workflows/" + n for n in files])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "late"),
+                        "a gate in the eleventh file still counts")
+
+    def test_a_repository_with_nothing_enforcing_a_threshold_is_gateless(self):
+        self.raw_files({".github/workflows/deploy.yml": "steps:\n  - run: echo hi\n",
+                        "package.json": json.dumps({"scripts": {"test": "node --test"}})})
+        get = self.tree_get([".github/workflows/deploy.yml", "package.json"])
+        self.assertFalse(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
+
+    def test_a_gate_answer_is_cached_and_re_probed_after_a_week(self):
+        cache = {}
+        calls = []
+        self.raw_files({})
+        def get(url):
+            calls.append(url)
+            if "git/trees/main" in url:
+                return json.dumps({"tree": []})
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        self.assertFalse(self.mod.gate_of(get, "irvan-putra", "tumpuk", cache))
+        first = len(calls)
+        self.mod.gate_of(get, "irvan-putra", "tumpuk", cache)
+        self.assertEqual(first, len(calls), "a fresh answer is not probed again")
+        cache["tumpuk"]["on"] = "2020-01-01"
+        self.mod.gate_of(get, "irvan-putra", "tumpuk", cache)
+        self.assertGreater(len(calls), first, "a week-old answer is probed again")
 
     def test_a_repository_with_a_gate_and_no_point_is_named_as_waiting_not_gateless(self):
         # bidik's gate lives in its unit-check workflow, not in a coverage.yml
@@ -4127,11 +4193,12 @@ class CoverageHistoryTests(unittest.TestCase):
 
     def test_a_repository_whose_workflows_cannot_be_read_is_named_rather_than_guessed(self):
         def get(url):
-            code = 403 if url.endswith("/contents/.github/workflows") else 404
+            code = 403 if "git/trees/main" in url else 404
             raise urllib.error.HTTPError(url, code, "no", {}, None)
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
         self.assertEqual([], no_gate, "a gate cannot be ruled out, so it is not called gateless")
         self.assertEqual([], self.history["pending"])
+        self.assertEqual([], self.history["no_gate"], "an unread repository takes no other label")
         self.assertIn("a gate cannot be ruled out", self.mod.render(self.history))
 
     def test_a_repository_with_a_hand_point_and_no_file_yet_is_named_as_pending(self):
