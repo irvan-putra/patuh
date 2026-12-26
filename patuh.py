@@ -110,6 +110,21 @@ def api_post(url, payload, token):
         return json.load(r)
 
 
+def api_get_public(url):
+    """Read a public file with no credential at all.
+
+    The workflow's own token is scoped to this repository, so a public file in
+    another owner repository answers 403 to it while an anonymous request reads
+    it fine. Irvan, app chat 2026-12-26 11:14: try the public route before a
+    token exists; patuh holds no secret and a cross-repository token is not on
+    the table.
+    """
+    req = urllib.request.Request(url, headers={"User-Agent": "patuh",
+                                               "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def fetch_bytes(url):
     req = urllib.request.Request(url, headers={"User-Agent": "patuh"})
     if GH_TOKEN and "api.github.com" in url:
@@ -2094,7 +2109,14 @@ def check_hook_pins(rep, repositories, rule, get=None):
         url = "%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path)
         if ref:
             url += "?ref=" + ref
-        got = get(url)
+        try:
+            got = get(url)
+        except Exception as e:
+            # 403 is the token's scope, not the file: a public repository reads
+            # anonymously. Anything else is a real failure and stays one.
+            if getattr(e, "code", None) != 403:
+                raise
+            got = api_get_public(url)
         if got.get("encoding") != "base64" or not got.get("content"):
             raise KeyError("no base64 content in the response")
         return base64.b64decode(got["content"])
