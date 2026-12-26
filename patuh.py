@@ -1735,7 +1735,7 @@ def repo_commit_messages(owner, repo, workdir, url=None):
                         url or "https://github.com/%s/%s" % (owner, repo), dest],
                        check=True, capture_output=True, text=True, timeout=900)
     out = subprocess.run(["git", "-C", dest, "log", "--all",
-                          "--format=%H%x1f%an%x1f%ae%x1f%cI%x1f%s%x1f%b%x1e"],
+                          "--format=%H%x1f%an%x1f%ae%x1f%aI%x1f%cI%x1f%s%x1f%b%x1e"],
                          capture_output=True, text=True, timeout=900)
     if out.returncode != 0:
         if "does not have any commits" in (out.stderr or ""):
@@ -1746,9 +1746,10 @@ def repo_commit_messages(owner, repo, workdir, url=None):
     for record in out.stdout.split("\x1e"):
         if not record.strip():
             continue
-        parts = (record.lstrip("\n").split("\x1f") + [""] * 6)[:6]
-        commits.append({"sha": parts[0], "author": (parts[1], parts[2]), "date": parts[3],
-                        "subject": parts[4].strip(), "body": parts[5].strip()})
+        parts = (record.lstrip("\n").split("\x1f") + [""] * 7)[:7]
+        commits.append({"sha": parts[0], "author": (parts[1], parts[2]),
+                        "author_date": parts[3], "date": parts[4],
+                        "subject": parts[5].strip(), "body": parts[6].strip()})
     return commits
 
 
@@ -1838,6 +1839,118 @@ def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rul
                 "every one of %d commits since %s names its issue, across %d repositories "
                 "(bots and merge commits exempt; pull request titles are not read)"
                 % (judged, rule.get("since"), scanned))
+
+
+_ISSUE_TITLE = re.compile(r"\(#([0-9]+)\)")
+_ISSUE_LINK = re.compile(r"github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)")
+
+
+def named_issue(commit, repo):
+    """(repository, number) the commit names, title first, then a body link."""
+    found = _ISSUE_TITLE.search(commit.get("subject") or "")
+    if found:
+        return repo, int(found.group(1))
+    found = _ISSUE_LINK.search(commit.get("body") or "")
+    if found:
+        return "%s/%s" % (found.group(1), found.group(2)), int(found.group(3))
+    return None
+
+
+def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owner=None):
+    """The issue existed before the commit that does the work.
+
+    Irvan, app chat 2026-12-26 10:38: GitHub records each issue's creation
+    time, so issue-first is not a matter of judgement after all. Every commit
+    written since the rule started that names an issue is checked against that
+    issue's created_at, and the failure says which one is later.
+
+    The blind spot is stated rather than implied: this reads the commit, not
+    the work before it. An issue opened halfway through a piece of work still
+    passes, because the commit came after it. What it does catch is the case
+    the rule was written for - work pushed first and an issue opened after it.
+
+    A commit that names no issue is left to the commit-title rule rather than
+    reported twice. A lookup that fails is a FAIL, never a pass: an issue that
+    cannot be read proves nothing either way.
+    """
+    log = log or repo_commit_messages
+    get = get or api_get
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "issue-first",
+                "the rule names no start, so which commits it applies to is unproven")
+        return
+    issues = {}
+    scanned = judged = unnamed = 0
+    bad = []
+
+    def created_at(repo, number):
+        key = (repo, number)
+        if key in issues:
+            return issues[key]
+        try:
+            issue = get("%s/repos/%s/issues/%d" % (GH_API, repo, number))
+            when = _parse_iso(issue.get("created_at"))
+            if when is None:
+                raise RuntimeError("no created_at in the reply")
+            issues[key] = when
+        except Exception as e:
+            issues[key] = e
+        return issues[key]
+
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            commits = log(owner, name, workdir)
+        except Exception as e:
+            rep.add(name, FAIL, "issue-first",
+                    "history not read, so its issues are not proven either way: %s" % e)
+            continue
+        scanned += 1
+        late = [c for c in commits
+                if (_parse_iso(c.get("author_date") or c.get("date")) or since) >= since]
+        late = [c for c in late if not (c.get("subject") or "").startswith("Merge ")]
+        missed = []
+        for c in late:
+            named = named_issue(c, name)
+            if named is None:
+                unnamed += 1
+                continue
+            judged += 1
+            repo, number = named
+            opened = created_at(repo, number)
+            authored = _parse_iso(c.get("author_date") or c.get("date"))
+            if authored is None:
+                missed.append("%s has no readable author date, so its order against %s#%d is "
+                              "unproven" % (c["sha"][:7], repo, number))
+            elif isinstance(opened, Exception):
+                missed.append("%s names %s#%d, which could not be read: %s"
+                              % (c["sha"][:7], repo, number, opened))
+            elif opened > authored:
+                missed.append("%s %r was authored %s, and %s#%d was opened later at %s"
+                              % (c["sha"][:7], (c.get("subject") or "")[:50],
+                                 c.get("author_date"), repo, number, opened.isoformat()))
+        if not missed:
+            continue
+        bad.append(name)
+        rep.add(name, FAIL, "issue-first",
+                "%d commit(s) whose issue was opened after them: %s%s"
+                % (len(missed), "; ".join(missed[:3]),
+                   " and %d more" % (len(missed) - 3) if len(missed) > 3 else ""))
+    if bad:
+        rep.add("(registry)", FAIL, "issue-first",
+                "%d of %d repositories have a commit older than the issue it names (%d commits "
+                "judged since %s, %d with no issue named and left to commit-title)"
+                % (len(bad), scanned, judged, rule.get("since"), unnamed))
+    else:
+        rep.add("(registry)", PASS, "issue-first",
+                "every one of %d commits since %s names an issue opened before it (%d with no "
+                "issue named and left to commit-title); the check sees the commit, not the work "
+                "before it, so an issue opened halfway through still passes"
+                % (judged, rule.get("since"), unnamed))
 
 
 def offline_repo_entry(name, projects):
@@ -2744,6 +2857,11 @@ def main(argv):
                                 args.workdir, identity_rule=rule)
         except Exception as e:
             rep.add("(registry)", SKIP, "commit-title", "commit titles not verified: %s" % e)
+        try:
+            check_issue_first(rep, scoped, conv.get("issue_first", {"owner": conv["owner"]}),
+                              args.workdir, owner=conv["owner"])
+        except Exception as e:
+            rep.add("(registry)", SKIP, "issue-first", "issue timing not verified: %s" % e)
         try:
             check_push_guard(rep, scoped, rule, os.path.dirname(os.path.abspath(__file__)))
         except Exception as e:

@@ -168,5 +168,10 @@
     "pattern": "\\(#[0-9]+\\)",
     "issue_link": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+",
     "source": "Irvan, app chat 2026-12-26 10:32: every commit title and pull request title carries the issue number it belongs to, like 'Fix the empty navigation stack (#6)'; when the issue is not in the title, the body links to the issue comment. From the moment he said it, so commits written before 10:32 are not judged - a rule cannot be met by history already written. Bots and merge commits are exempt, as bots are for identity. Pull request titles are outside this check: patuh does not read pull requests."
+  },
+  "issue_first": {
+    "owner": "irvan-putra",
+    "since": "2026-12-26T10:32:00+07:00",
+    "source": "Irvan, app chat 2026-12-26 10:38: GitHub records each issue's creation time, so issue-first is checkable: a commit written since the rule started must name an issue that was opened before it, and the failure says which one is later. The start is the same minute as the commit-title rule, because both are one rule about how work is recorded. The blind spot is written into the rule rather than left implied: the check reads the commit, not the work before it, so an issue opened halfway through a piece of work still passes."
   }
 }

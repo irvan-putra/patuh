@@ -318,11 +318,15 @@
     },
     {
       "id": "issue-first",
-      "rule": "The issue exists before the work starts, in the repository where the work lands, and it carries the progress and what is left.",
-      "kind": "judgement",
-      "repos": "every repository where work lands",
-      "reason": "Nothing records when the work started relative to the issue, and which repository a piece of work lands in is read from the conversation. A checker can see that an issue exists, not that it came first.",
-      "source": "Irvan, app chat 2026-12-26: don't forget to create/update the issues, said twice around the harness and the Android trial."
+      "rule": "The issue exists before the work starts: every commit written since 2026-12-26 10:32 that names an issue names one that was opened before the commit. The check sees the commit, not the work before it, so an issue opened halfway through a piece of work still passes.",
+      "kind": "check",
+      "check": "patuh:issue-first",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, for commits written from 2026-12-26 10:32 onward",
+      "blind_spot": "The commit is the earliest thing GitHub records. Work done before the first commit leaves no timestamp, so an issue opened halfway through a piece of work passes.",
+      "source": "Irvan, app chat 2026-12-26 10:38: GitHub records each issue's creation time, so this is checkable rather than judgement. It compares the issue's created_at with the commit's author date and says which is later (conventions.json issue_first)."
     },
     {
       "id": "follow-on-in-its-issue",

@@ -2759,5 +2759,87 @@ class CommitTitleTests(unittest.TestCase):
         self.assertEqual(["FAIL"], self.severities(rep))
 
 
+class IssueFirstTests(unittest.TestCase):
+    """The issue existed before the commit that does the work.
+
+    GitHub records each issue's creation time (Irvan, app chat 2026-12-26
+    10:38), so this is a comparison, not a judgement: the commit's author date
+    against the issue's created_at. The blind spot is part of the rule - the
+    check sees the commit, not the work before it.
+    """
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T10:32:00+07:00"}
+
+    def commit(self, subject, author_date="2026-12-26T11:00:00+07:00", body="",
+               sha="a" * 40):
+        return {"sha": sha, "author": ("irvan-putra", "irvan.putra@gmail.com"),
+                "author_date": author_date, "date": author_date,
+                "subject": subject, "body": body}
+
+    def run_check(self, commits, created="2026-12-26T10:00:00+07:00", fail_lookup=False):
+        self.calls = []
+
+        def get(url):
+            self.calls.append(url)
+            if fail_lookup:
+                raise RuntimeError("404 not found")
+            return {"created_at": created}
+
+        rep = patuh.Report()
+        patuh.check_issue_first(rep, [{"name": "patuh"}], self.RULE, "/tmp",
+                                log=lambda owner, repo, workdir: commits, get=get)
+        return rep
+
+    def severities(self, rep, cid="issue-first"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def messages(self, rep, cid="issue-first"):
+        return [m for _, _, c, m in rep.rows if c == cid]
+
+    def test_an_issue_opened_before_the_commit_passes(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Fix the stack (#6)")])))
+
+    def test_an_issue_opened_after_the_commit_fails_and_names_both(self):
+        rep = self.run_check([self.commit("Fix the stack (#6)")],
+                             created="2026-12-26T12:00:00+07:00")
+        self.assertEqual(["FAIL", "FAIL"], self.severities(rep))
+        message = " ".join(self.messages(rep))
+        self.assertIn("2026-12-26T12:00:00+07:00", message)
+        self.assertIn("2026-12-26T11:00:00+07:00", message)
+
+    def test_a_commit_before_the_rule_is_not_judged(self):
+        rep = self.run_check([self.commit("Old work (#1)",
+                                          author_date="2026-12-26T10:31:00+07:00")],
+                             created="2026-12-26T12:00:00+07:00")
+        self.assertEqual(["PASS"], self.severities(rep))
+        self.assertEqual([], self.calls)
+
+    def test_a_commit_naming_no_issue_is_left_to_the_title_rule(self):
+        rep = self.run_check([self.commit("No issue named")])
+        self.assertEqual(["PASS"], self.severities(rep))
+        self.assertEqual([], self.calls)
+
+    def test_an_issue_that_cannot_be_read_fails_closed(self):
+        rep = self.run_check([self.commit("Fix the stack (#6)")], fail_lookup=True)
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_body_link_resolves_the_issue_in_that_repository(self):
+        self.run_check([self.commit("Fix the stack",
+                                    body="See https://github.com/irvan-putra/kemas/issues/12")])
+        self.assertEqual(["https://api.github.com/repos/irvan-putra/kemas/issues/12"], self.calls)
+
+    def test_one_issue_is_read_once_for_many_commits(self):
+        self.run_check([self.commit("One (#6)", sha="b" * 40),
+                        self.commit("Two (#6)", sha="c" * 40)])
+        self.assertEqual(1, len(self.calls))
+
+    def test_a_rule_with_no_start_fails(self):
+        rep = patuh.Report()
+        patuh.check_issue_first(rep, [{"name": "patuh"}], {"owner": "irvan-putra"}, "/tmp",
+                                log=lambda o, r, w: [], get=lambda url: {"created_at": None})
+        self.assertEqual(["FAIL"], self.severities(rep))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
