@@ -128,12 +128,55 @@ def _note_rate_limit(e):
     return False
 
 
+# Across runs: a repository that has not been pushed since the last run costs
+# nothing. The key carries the repository's last push, so a new push re-reads
+# everything that repository has, and an unchanged one is answered from the
+# cache. Without this, every new per-repository check costs a request per
+# repository per run, and the account only grows.
+REPO_PUSHED = {}          # repo name -> pushed_at, filled from the owner listing
+_FILE_CACHE = {}          # (url, pushed_at) -> parsed body, loaded from the run cache
+_CACHE_DOC = None         # the whole cache file, so the new entries are saved with it
+
+
+def _cross_run_key(url):
+    """The cache key for a per-repository read, or None when it must be read."""
+    m = re.search(r"/repos/[^/]+/([^/]+)/(?:contents|git/trees)/", url or "")
+    if not m:
+        return None
+    pushed = REPO_PUSHED.get(m.group(1))
+    if not pushed:
+        return None
+    return (url, pushed)
+
+
 def _cached(key, read):
     if key in _API_CACHE:
         return _API_CACHE[key]
+    cross = _cross_run_key(key[1]) if key and key[0] == "get" else None
+    if cross is not None and cross in _FILE_CACHE:
+        _API_CACHE[key] = _FILE_CACHE[cross]
+        return _API_CACHE[key]
     value = read()
     _API_CACHE[key] = value
+    if cross is not None:
+        _FILE_CACHE[cross] = value
     return value
+
+
+def load_file_cache(cache):
+    """The per-repository reads remembered from earlier runs."""
+    global _CACHE_DOC
+    _CACHE_DOC = cache if isinstance(cache, dict) else {}
+    for url, pushed, body in (_CACHE_DOC.get("repo_reads") or []):
+        _FILE_CACHE[(url, pushed)] = body
+
+
+def save_file_cache(cache):
+    """Write back the per-repository reads, newest last, capped so it stays small."""
+    if not isinstance(cache, dict):
+        return
+    rows = [[url, pushed, body] for (url, pushed), body in _FILE_CACHE.items()]
+    cache["repo_reads"] = rows[-4000:]
 
 
 def api_get(url):
@@ -3895,6 +3938,7 @@ def main(argv):
 
     conv = load_json(args.conventions)
     cache = None if args.offline else load_cache(args.cache)
+    load_file_cache(cache)
     if args.rules:
         # The registry alone: seconds, no network, no clones. It answers one
         # question - does every rule name a check that exists and runs - so it
@@ -3957,6 +4001,7 @@ def main(argv):
                 if len(batch) < 100:
                     break
                 page += 1
+            REPO_PUSHED.update({r["name"]: (r.get("pushed_at") or "") for r in repositories})
             listing_error = None
         except Exception as e:
             repositories = []
@@ -4195,6 +4240,7 @@ def main(argv):
                 "the run could not read everything: %s, so every row that says a read was refused "
                 "is a SKIP, not drift. Nothing in this run proves those repositories are clean; "
                 "re-run when the limit resets." % RATE_LIMIT["detail"])
+    save_file_cache(cache)
     save_cache(args.cache, cache)
     print(rep.text())
     if args.json:

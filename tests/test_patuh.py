@@ -3825,3 +3825,72 @@ class RateLimitTests(unittest.TestCase):
         rep = patuh.Report()
         rep.add("bendang", patuh.FAIL, "commit-title", "1 commit carries no issue number")
         self.assertEqual(patuh.FAIL, rep.rows[-1][1])
+
+
+class CrossRunCacheTests(unittest.TestCase):
+    """An unchanged repository costs nothing on the next run (Irvan, app chat
+    2026-12-26 17:04)."""
+
+    def setUp(self):
+        patuh._API_CACHE.clear()
+        patuh._FILE_CACHE.clear()
+        patuh.REPO_PUSHED.clear()
+        self.addCleanup(patuh._API_CACHE.clear)
+        self.addCleanup(patuh._FILE_CACHE.clear)
+        self.addCleanup(patuh.REPO_PUSHED.clear)
+        self.calls = []
+        self.real = patuh.urllib.request.urlopen
+        calls = self.calls
+        class Resp:
+            def read(self): return b'{"encoding": "base64", "content": "eA=="}'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def fake(req, timeout=None):
+            calls.append(req.full_url)
+            return Resp()
+        patuh.urllib.request.urlopen = fake
+        self.addCleanup(setattr, patuh.urllib.request, "urlopen", self.real)
+
+    def read(self, repo, path="CONTRIBUTING.md"):
+        return patuh.api_get("https://api.github.com/repos/irvan-putra/%s/contents/%s" % (repo, path))
+
+    def test_an_unchanged_repository_is_not_read_again(self):
+        patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
+        self.read("patuh")
+        self.assertEqual(1, len(self.calls))
+        patuh._API_CACHE.clear()          # a new run
+        self.read("patuh")
+        self.assertEqual(1, len(self.calls), "the second run read it again")
+
+    def test_a_new_push_reads_it_again(self):
+        patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
+        self.read("patuh")
+        patuh._API_CACHE.clear()
+        patuh.REPO_PUSHED["patuh"] = "2026-12-26T11:00:00Z"
+        self.read("patuh")
+        self.assertEqual(2, len(self.calls))
+
+    def test_a_repository_with_no_known_push_is_always_read(self):
+        self.read("patuh")
+        patuh._API_CACHE.clear()
+        self.read("patuh")
+        self.assertEqual(2, len(self.calls))
+
+    def test_the_cache_survives_a_save_and_load(self):
+        patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
+        self.read("patuh")
+        doc = {}
+        patuh.save_file_cache(doc)
+        self.assertIn("repo_reads", doc)
+        patuh._FILE_CACHE.clear()
+        patuh._API_CACHE.clear()
+        patuh.load_file_cache(doc)
+        self.read("patuh")
+        self.assertEqual(1, len(self.calls), "the reloaded cache did not answer the read")
+
+    def test_an_issue_read_is_not_cached_across_runs(self):
+        patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
+        patuh.api_get("https://api.github.com/repos/irvan-putra/patuh/issues?state=open")
+        patuh._API_CACHE.clear()
+        patuh.api_get("https://api.github.com/repos/irvan-putra/patuh/issues?state=open")
+        self.assertEqual(2, len(self.calls), "an issue list must not be remembered across runs")
