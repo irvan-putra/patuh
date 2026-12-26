@@ -360,7 +360,7 @@ a run that recorded nothing, not a straight segment through it.</p>
        "onepage": ("The chart is a single picture, not an animation: every point recorded so far "
                    "is from %s, so the frames would be the same picture with a different stamp. "
                    "The animation appears once the points span more than one day." % days[0])
-                  if len(days) < 2 else "",
+                  if days and len(days) < 2 else "",
        "disagree": ("The gate probe disagrees with the list here, so one of the two is wrong: %s." %
                     "; ".join("%s (%s, listed: %s)" % (d["repo"],
                                                       "gate found" if d["probe"] else "no gate found",
