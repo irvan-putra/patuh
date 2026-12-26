@@ -233,5 +233,36 @@
     "owner": "irvan-putra",
     "since": "2026-12-26T10:56:00+07:00",
     "source": "Irvan, app chat 2026-12-26 10:55: unit tests are the primary route, and a real browser runs only where a fake would be dishonest. From the minute he said it: a repository whose only tests drive a browser or a device is reported, not failed, so nothing is turned red for what it already was; it fails once the repository is pushed to again. Today that is denting alone, and its unit tests are ordinary work, filed as denting#4."
+  },
+  "vocabulary": {
+    "confirmed": false,
+    "types": [
+      "bug",
+      "feature",
+      "test",
+      "docs",
+      "chore",
+      "refactor"
+    ],
+    "reasoning": [
+      "MEASURED",
+      "ARGUED",
+      "ASSUMED"
+    ],
+    "issue_type_line": "Type:",
+    "commit_prefix": "<type>: ",
+    "reasoning_source_required": [
+      "MEASURED"
+    ],
+    "reasoning_never_alone": [
+      "ASSUMED"
+    ],
+    "source": "Irvan, app chat 2026-12-26 10:58: a type for the work and a type for the reasoning. The lists here are what we have named, not what he has confirmed: he may have kinds or labels he uses that are not in them, so nothing reads this yet. When he confirms, the checks read these lists and the vocabulary is extended here, never in patuh.py. Format: the issue body carries a line 'Type: bug' beside From:, Why later: and Follows:; the commit subject carries the type as its prefix, 'bug: fix the empty navigation stack (#6)'; a reasoning label is written 'MEASURED: <claim> - <source>', 'ARGUED: <claim>' or 'ASSUMED: <claim>'."
+  },
+  "fake_line": {
+    "owner": "irvan-putra",
+    "since": "2026-12-26T10:55:00+07:00",
+    "label": "Fake would miss:",
+    "source": "Irvan, app chat 2026-12-26 10:55, approved with the unit-tests-first plan: every test file that drives a real browser or a real device carries one line at the top saying what a fake would get wrong. Read from the first twelve lines of the file. A file without it fails, and so does a line with nothing after the label; a repository whose last real push predates the rule is reported, not failed. denting's six files get theirs as part of denting#4."
   }
 }

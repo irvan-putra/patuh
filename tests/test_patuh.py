@@ -3191,5 +3191,55 @@ class UnitTestsFirstTests(unittest.TestCase):
         self.assertEqual(["PASS"], self.severities(rep))
 
 
+class FakeLineTests(unittest.TestCase):
+    """A browser or device test says what a fake would miss (Irvan, 2026-12-26 10:55)."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T10:55:00+07:00"}
+
+    def run_check(self, files, pushed="2026-12-25T10:00:00+07:00"):
+        def get(url):
+            if "/git/trees/" in url:
+                return {"tree": [{"path": p, "type": "blob"} for p in files]}
+            if "/commits?" in url:
+                return [{"sha": "abc"}] if pushed.startswith("2026-12-26T11") else []
+            if url.endswith("/commits/abc"):
+                return {"files": [{"filename": "core/engine.js"}]}
+            for path, body in files.items():
+                if url.endswith("/contents/" + path):
+                    import base64 as b64
+                    return {"content": b64.b64encode(body.encode()).decode()}
+            raise RuntimeError("404")
+        repo = {"name": "denting", "pushed_at": pushed}
+        rep = patuh.Report()
+        patuh.check_fake_line(rep, [repo], self.RULE, get=get)
+        return rep
+
+    def severities(self, rep, cid="fake-line"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_file_with_the_line_passes(self):
+        rep = self.run_check({"tests/browser/a.cjs": "// Fake would miss: the DOM wiring\ncode\n"},
+                             pushed="2026-12-26T11:30:00+07:00")
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_file_without_the_line_fails_once_the_repo_is_pushed(self):
+        rep = self.run_check({"tests/browser/a.cjs": "code\n"}, pushed="2026-12-26T11:30:00+07:00")
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_file_that_predates_the_rule_is_reported(self):
+        rep = self.run_check({"tests/browser/a.cjs": "code\n"})
+        self.assertEqual(["WARN", "PASS"], self.severities(rep))
+
+    def test_an_empty_label_fails(self):
+        rep = self.run_check({"tests/browser/a.cjs": "// Fake would miss:\n"},
+                             pushed="2026-12-26T11:30:00+07:00")
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_file_with_no_browser_or_device_test_is_not_checked(self):
+        rep = self.run_check({"core/engine.test.js": "code\n"},
+                             pushed="2026-12-26T11:30:00+07:00")
+        self.assertEqual(["PASS"], self.severities(rep))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
