@@ -560,16 +560,25 @@ def main(argv=None):
     legend = [(name, LINGUIST.get(name, OTHER))
               for name in sorted(counts, key=lambda n: -counts[n])[:7]]
     unmeasured = sorted(set(history.get("pending", [])))
-    times = sample_times(points)[-args.frames:]
-    # One day of points is not a timeline: every frame would be the same picture with a
-    # different stamp, which reads as broken (Irvan, app chat 2026-12-26 23:59: "why no
-    # animation except time"). The animation starts when the points span more than one day.
-    days = sorted({p.get("run_at", "")[:10] for p in points if p.get("run_at")})
-    if len(days) < 2:
-        times = times[-1:] if times else []
+    # The animation walks the point index, not the calendar: frame one is every repository at
+    # its earliest point, and each later frame moves each repository to its next point, holding
+    # its last value once it runs out (Irvan, app chat 2026-12-27 00:01). Every point is from
+    # one day, and that day still holds a trend: the sparklines carry it.
+    by_repo = {}
+    for p in points:
+        if p.get("lines") is not None and p.get("run_at"):
+            by_repo.setdefault(p["repo"], []).append(p)
+    for rows_ in by_repo.values():
+        rows_.sort(key=lambda p: p["run_at"])
+    longest = max([len(v) for v in by_repo.values()] or [0])
+    if longest < 2:
+        times = []
+    else:
+        times = list(range(longest))
     counts_on = activity_read_date(activity, [r["repo"] for r in rows])
-    images = [frame(rows_for(rows, points, when), when, legend, unmeasured, ring_for, counts_on)
-              for when in times] if times else []
+    images = [frame(rows_at_index(rows, by_repo, k), stamp_at(by_repo, k),
+                    legend, unmeasured, ring_for, counts_on)
+              for k in times] if times else []
     if not images:
         images = [frame(rows, "", legend, unmeasured, ring_for, counts_on)]
     still = os.path.join(args.out, "coverage-bubbles.png")
@@ -597,15 +606,41 @@ def main(argv=None):
         json.dump(history, f, indent=1)
         f.write("\n")
     named = [getattr(i, "named", 0) for i in images]
-    if len(days) < 2:
-        print("bubbles: one frame (all %d point(s) are from %s, so there is no timeline to walk)"
-              % (len(points), days[0] if days else "an unknown day"))
+    if longest < 2:
+        print("bubbles: one frame (no repository has more than one point yet, so there is no "
+              "trend to walk)")
     print("bubbles: %d frame(s) (%d forward, then back), %d repositories, %d unread, "
           "names %d first / %d last; "
           "%s is %d bytes"
           % (len(cycle), len(images), len(rows), len(unread), named[0], named[-1], gif,
              os.path.getsize(gif)))
     return 0
+
+
+def rows_at_index(rows, by_repo, k):
+    """Every repository at its k-th point, holding its last value once it has no more."""
+    out = []
+    for row in rows:
+        series = by_repo.get(row["repo"]) or []
+        if not series:
+            continue
+        p = series[min(k, len(series) - 1)]
+        if p.get("lines_covered") is None or not p.get("lines_total"):
+            continue
+        copy = dict(row)
+        copy["coverage"] = p["lines"]
+        copy["uncovered"] = max(0, p["lines_total"] - p["lines_covered"])
+        out.append(copy)
+    return out
+
+
+def stamp_at(by_repo, k):
+    """The time this frame shows: the latest run it puts on the plot."""
+    stamps = []
+    for series in by_repo.values():
+        if series:
+            stamps.append(series[min(k, len(series) - 1)].get("run_at"))
+    return max([s for s in stamps if s] or [""])
 
 
 def rows_for(rows, points, when):

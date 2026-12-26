@@ -244,7 +244,11 @@ def render(history, generated_at=None):
     ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
     disagreements = history.get("gate_disagreements") or []
     reasons = history.get("pending_reasons") or {}
-    days = sorted({p.get("run_at", "")[:10] for p in points if p.get("run_at")})
+    series = {}
+    for p in points:
+        if p.get("lines") is not None:
+            series[p["repo"]] = series.get(p["repo"], 0) + 1
+    longest_series = max(list(series.values()) or [0])
 
     def why_clause(repo):
         entry = reasons.get(repo) or {}
@@ -357,10 +361,10 @@ a run that recorded nothing, not a straight segment through it.</p>
                  if [r for r in no_gate if r not in NO_GATE_WITH_TESTS] else "",
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
-       "onepage": ("The chart is a single picture, not an animation: every point recorded so far "
-                   "is from %s, so the frames would be the same picture with a different stamp. "
-                   "The animation appears once the points span more than one day." % days[0])
-                  if days and len(days) < 2 else "",
+       "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
+                   "a second point yet, so there is no trend to walk. The animation starts when "
+                   "a repository records its second point.")
+                  if longest_series < 2 else "",
        "disagree": ("The gate probe disagrees with the list here, so one of the two is wrong: %s." %
                     "; ".join("%s (%s, listed: %s)" % (d["repo"],
                                                       "gate found" if d["probe"] else "no gate found",

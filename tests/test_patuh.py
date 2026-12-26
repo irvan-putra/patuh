@@ -4546,16 +4546,15 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("polyline", climb)
         self.assertNotIn("2.0,2.0", climb, "a climb is not flattened to the top")
 
-    def test_one_day_of_points_says_there_is_no_animation(self):
-        # Irvan, app chat 2026-12-26 23:59: a loop that only moves a date reads as broken.
+    def test_a_series_with_one_point_says_there_is_no_animation(self):
+        # The condition is the series, not the calendar: a day full of runs still has a trend
+        # (Irvan, app chat 2026-12-27 00:01).
         self.history["points"] = [self.point(repo="kemas", run_id=1, lines=100.0)]
-        page = self.mod.render(self.history)
-        self.assertIn("single picture, not an animation", page)
-        self.assertIn("2026-12-26", page)
+        self.assertIn("single picture, not an animation", self.mod.render(self.history))
 
-    def test_two_days_of_points_do_not_say_that(self):
+    def test_a_second_point_on_the_same_day_is_a_trend(self):
         a = self.point(repo="kemas", run_id=1, lines=99.0)
-        b = dict(self.point(repo="kemas", run_id=2, lines=100.0), run_at="2026-12-27T09:00:00Z")
+        b = dict(self.point(repo="kemas", run_id=2, lines=100.0), run_at="2026-12-26T10:00:00Z")
         self.history["points"] = [a, b]
         self.assertNotIn("single picture, not an animation", self.mod.render(self.history))
 
