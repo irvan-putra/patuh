@@ -234,7 +234,18 @@ def label_order_ok(first, second):
     return (-first["lines_total"], first["repo"]) <= (-second["lines_total"], second["repo"])
 
 
-def frame(rows, when, legend, unmeasured, ring_for):
+def activity_read_date(cache, repos):
+    """The day the commit counts being drawn were read, or None when none were cached.
+
+    The chart may draw from the cache written earlier the same day, so it says which read
+    it came from rather than letting a cached number pass as a fresh one (2026-12-26 21:17).
+    """
+    days = [(cache.get(r) or {}).get("on") for r in repos]
+    days = [d for d in days if d]
+    return max(days) if days else None
+
+
+def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
@@ -247,6 +258,9 @@ def frame(rows, when, legend, unmeasured, ring_for):
     if when:
         stamp = when.replace("T", " ").replace("Z", " UTC")
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
+    if counts_on:
+        note = "commits read %s" % counts_on
+        d.text((W - 8 - d.textlength(note, font=small), 432), note, font=small, fill="#777")
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
@@ -393,10 +407,11 @@ def main(argv=None):
               for name in sorted(counts, key=lambda n: -counts[n])[:7]]
     unmeasured = sorted(set(history.get("pending", [])))
     times = sample_times(points)[-args.frames:]
-    images = [frame(rows_for(rows, points, when), when, legend, unmeasured, ring_for)
+    counts_on = activity_read_date(activity, [r["repo"] for r in rows])
+    images = [frame(rows_for(rows, points, when), when, legend, unmeasured, ring_for, counts_on)
               for when in times] if times else []
     if not images:
-        images = [frame(rows, "", legend, unmeasured, ring_for)]
+        images = [frame(rows, "", legend, unmeasured, ring_for, counts_on)]
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
     images[0].save(still)
