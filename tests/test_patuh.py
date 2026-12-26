@@ -2911,12 +2911,13 @@ class DeclaredWriteTests(unittest.TestCase):
         self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
 
 
-class BoardItemTests(unittest.TestCase):
-    """Every open issue is on its board with a status set (Irvan, app chat 2026-12-26 10:40).
+class IssueRecordedTests(unittest.TestCase):
+    """Every open issue is recorded: on its board, or in its roadmap.
 
-    New issues are fine with him. What breaks is an issue that misses the Idea
-    column or gets forgotten, so the two failures are: an open issue that is
-    not on the board, and an item on the board with no status.
+    Irvan, app chat 2026-12-26 10:40 and 10:43. New issues are fine; an issue
+    that misses the board's Idea column or gets forgotten is not. Where there is
+    no board the roadmap carries it, and where there is neither the repository
+    fails while an issue is open.
     """
 
     RULE = {"owner": "irvan-putra", "status_field": "Status"}
@@ -2930,7 +2931,7 @@ class BoardItemTests(unittest.TestCase):
         return {"content": {"__typename": typename, "number": number},
                 "fieldValues": {"nodes": values}}
 
-    def run_check(self, projects, issues, item_pages, error=None):
+    def run_check(self, projects, issues, item_pages, error=None, files=None):
         calls = {"items": 0}
 
         def post(query, variables):
@@ -2938,7 +2939,7 @@ class BoardItemTests(unittest.TestCase):
                 return {"errors": [{"message": error}]}
             if "projectsV2" in query:
                 return {"data": {"repository": {
-                    "issues": {"nodes": [{"number": n} for n in issues],
+                    "issues": {"nodes": [{"number": n, "title": "Issue %d" % n} for n in issues],
                                "pageInfo": {"hasNextPage": False}},
                     "projectsV2": {"nodes": projects}}}}
             page = item_pages[min(calls["items"], len(item_pages) - 1)]
@@ -2948,21 +2949,24 @@ class BoardItemTests(unittest.TestCase):
                 "pageInfo": {"hasNextPage": not last, "endCursor": "c"},
                 "nodes": page}}}}
 
+        def fetch(url):
+            for path, body in (files or {}).items():
+                if url.endswith("/" + path):
+                    return body.encode()
+            raise RuntimeError("404")
+
         rep = patuh.Report()
-        patuh.check_board_items(rep, [{"name": "bendang"}], self.RULE, post=post)
+        patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE,
+                                   post=post, fetch=fetch)
         return rep
 
-    def severities(self, rep, cid="board-items"):
+    def severities(self, rep, cid="issue-recorded"):
         return [s for _, s, c, _ in rep.rows if c == cid]
 
-    def messages(self, rep, cid="board-items"):
+    def messages(self, rep, cid="issue-recorded"):
         return " | ".join(m for _, _, c, m in rep.rows if c == cid)
 
-    def test_a_repository_with_no_board_says_so(self):
-        rep = self.run_check([], [], [[]])
-        self.assertIn("INFO", self.severities(rep))
-        self.assertIn("no project board", self.messages(rep))
-
+    # -- a board -----------------------------------------------------------------
     def test_a_complete_board_passes(self):
         rep = self.run_check([self.project()], [1, 2], [[self.item(1), self.item(2)]])
         self.assertEqual(["PASS"], self.severities(rep))
@@ -2987,14 +2991,46 @@ class BoardItemTests(unittest.TestCase):
         self.assertIn("FAIL", self.severities(rep))
 
     def test_a_second_page_of_items_is_read(self):
-        rep = self.run_check([self.project()], [1, 2],
-                             [[self.item(1)], [self.item(2)]])
+        rep = self.run_check([self.project()], [1, 2], [[self.item(1)], [self.item(2)]])
         self.assertEqual(["PASS"], self.severities(rep))
 
     def test_a_pull_request_on_the_board_is_not_an_issue(self):
         rep = self.run_check([self.project()], [1],
                              [[self.item(1), self.item(9, typename="PullRequest")]])
         self.assertEqual(["PASS"], self.severities(rep))
+
+    # -- a roadmap ---------------------------------------------------------------
+    def test_a_roadmap_that_names_the_issue_number_passes(self):
+        rep = self.run_check([], [3], [[]],
+                             files={"README.md": "## Roadmap\n\n- [#3 Do the thing](https://x/3)\n"})
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_roadmap_that_names_the_title_passes(self):
+        rep = self.run_check([], [3], [[]],
+                             files={"README.md": "## Roadmap\n\n- Issue 3, in prose\n"})
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_roadmap_missing_an_issue_fails_and_names_it(self):
+        rep = self.run_check([], [3, 4], [[]],
+                             files={"README.md": "## Roadmap\n\n- [#3 Do the thing](https://x/3)\n"})
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("#4", self.messages(rep))
+
+    def test_a_roadmap_file_is_read_when_the_readme_has_no_section(self):
+        rep = self.run_check([], [4], [[]],
+                             files={"README.md": "# Project\n\nNothing here.\n",
+                                    "ROADMAP.md": "# Roadmap\n\n- [#4 Do it](https://x/4)\n"})
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_no_board_and_no_roadmap_with_an_issue_fails(self):
+        rep = self.run_check([], [1, 2], [[]], files={"README.md": "# Project\n"})
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("no board and no roadmap", self.messages(rep))
+
+    def test_no_board_and_no_open_issue_has_nothing_to_check(self):
+        rep = self.run_check([], [], [[]])
+        self.assertEqual(["INFO", "PASS"], self.severities(rep))
+        self.assertIn("nothing to record", self.messages(rep))
 
 
 if __name__ == "__main__":

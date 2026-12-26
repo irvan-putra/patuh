@@ -2424,7 +2424,7 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 # ---------------------------------------------------------------- rules registry
 _BOARDS_Q = """query($o:String!,$n:String!){
   repository(owner:$o,name:$n){
-    issues(states:OPEN, first:100){totalCount pageInfo{hasNextPage} nodes{number}}
+    issues(states:OPEN, first:100){totalCount pageInfo{hasNextPage} nodes{number title}}
     projectsV2(first:20){nodes{number title id
       fields(first:30){nodes{... on ProjectV2SingleSelectField{name}}}}}
   }
@@ -2459,34 +2459,80 @@ def _board_items(post, project_id):
         after = page["pageInfo"]["endCursor"]
 
 
-def check_board_items(rep, repositories, rule, post=None, owner=None):
-    """Every open issue is on its repository's board, with a status set.
+_ROADMAP_HEADING = re.compile(r"^#{1,3}\s*roadmap\b", re.I)
 
-    Irvan, app chat 2026-12-26 10:40: new issues are fine. What breaks is an
-    issue that misses the Idea column on the project board, or one that gets
-    forgotten - so an issue that is not on the board, and an item with no
-    status, are the two ways this fails.
 
-    A repository with no board has nothing to judge and says so on every run,
-    so "no board" is a visible line rather than silence. A repository that
-    gains one is read on the next run with no change here. A board or an item
-    list that cannot be read fails closed.
+def roadmap_section(text):
+    """The body of a README's Roadmap section, or None when it has none."""
+    lines = (text or "").splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if _ROADMAP_HEADING.match(line.strip()):
+            start = i
+            break
+    if start is None:
+        return None
+    level = len(lines[start]) - len(lines[start].lstrip("#"))
+    body = []
+    for line in lines[start + 1:]:
+        heading = re.match(r"^(#{1,6})\s", line.strip())
+        if heading and len(heading.group(1)) <= level:
+            break
+        body.append(line)
+    return "\n".join(body).strip()
 
-    The blind spot: this reads the board, not whether anyone will pick the item
-    up. An issue sitting in Ideas with a status is exactly what he asked for
-    and exactly what this cannot judge.
+
+def issue_is_recorded(issue, text):
+    """An open issue is in a roadmap when its number or its title is there."""
+    text = text or ""
+    if "#%d" % issue["number"] in text:
+        return True
+    title = re.sub(r"[^a-z0-9]+", " ", (issue.get("title") or "").lower()).strip()
+    body = re.sub(r"[^a-z0-9]+", " ", text.lower())
+    return bool(title) and title in body
+
+
+def _repo_file(fetch, owner, repo, path):
+    for branch in ("main", "master"):
+        try:
+            return fetch("https://raw.githubusercontent.com/%s/%s/%s/%s"
+                         % (owner, repo, branch, path)).decode("utf-8", "replace")
+        except Exception:
+            continue
+    return None
+
+
+def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=None):
+    """Every open issue is recorded: on its repository's board, or in its roadmap.
+
+    Irvan, app chat 2026-12-26 10:40 and 10:43: new issues are fine. What
+    breaks is an issue that misses the Idea column on the board, or one that
+    gets forgotten. Not every repository has a board, so the roadmap is the
+    fallback: a Roadmap section in the README, or a ROADMAP.md file. A
+    repository with neither, and at least one open issue, fails, because then
+    nothing records it. A repository with no open issues has nothing to check
+    and nothing to create.
+
+    A board is judged by its items and their Status; a roadmap by whether each
+    open issue appears in it, by "#12" or by its title. A board, a README or a
+    ROADMAP.md that cannot be read fails closed.
+
+    The blind spot: this reads where the issue is recorded, not whether anyone
+    will pick it up. An issue in Ideas with a status, or one line in a roadmap,
+    is exactly what he asked for and exactly what this cannot judge.
     """
     owner = owner or rule.get("owner") or "irvan-putra"
     status_field = rule.get("status_field") or "Status"
+    fetch = fetch or fetch_bytes
     if post is None:
         token = GH_TOKEN
         if not token:
-            rep.add("(registry)", SKIP, "board-items",
+            rep.add("(registry)", SKIP, "issue-recorded",
                     "no token, so no board is read and no issue is proven either way")
             return
         post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
-    boards = judged = 0
-    boardless, bad = 0, []
+    boards = roadmaps = quiet = 0
+    bad = []
     for r in sorted(repositories, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
@@ -2497,74 +2543,100 @@ def check_board_items(rep, repositories, rule, post=None, owner=None):
                 raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
             data = (reply.get("data") or {}).get("repository") or {}
         except Exception as e:
-            rep.add(name, FAIL, "board-items",
+            rep.add(name, FAIL, "issue-recorded",
                     "the board could not be read, so its issues are not proven either way: %s" % e)
             bad.append(name)
             continue
         projects = ((data.get("projectsV2") or {}).get("nodes")) or []
-        if not projects:
-            boardless += 1
-            rep.add(name, INFO, "board-items", "no project board, so nothing is judged here")
-            continue
         open_issues = ((data.get("issues") or {}).get("nodes")) or []
         truncated = bool(((data.get("issues") or {}).get("pageInfo") or {}).get("hasNextPage"))
-        for project in projects:
-            fields = [f.get("name") for f in ((project.get("fields") or {}).get("nodes") or [])]
-            if status_field not in fields:
-                rep.add(name, SKIP, "board-items",
-                        "board %r has no %r field, so a status cannot be read" % (project.get("title"), status_field))
-                continue
-            try:
-                items = _board_items(post, project["id"])
-            except Exception as e:
-                rep.add(name, FAIL, "board-items",
-                        "board %r could not be read, so its items are not proven either way: %s"
-                        % (project.get("title"), e))
-                bad.append(name)
-                continue
-            boards += 1
-            judged += 1
-            on_board = {}
-            for item in items:
-                content = item.get("content") or {}
-                if content.get("__typename") != "Issue":
+        if projects:
+            for project in projects:
+                fields = [f.get("name") for f in ((project.get("fields") or {}).get("nodes") or [])]
+                if status_field not in fields:
+                    rep.add(name, SKIP, "issue-recorded",
+                            "board %r has no %r field, so a status cannot be read"
+                            % (project.get("title"), status_field))
                     continue
-                status = None
-                for value in ((item.get("fieldValues") or {}).get("nodes") or []):
-                    if (value.get("field") or {}).get("name") == status_field:
-                        status = value.get("name")
-                on_board[content.get("number")] = status
-            missing = [i["number"] for i in open_issues if i["number"] not in on_board]
-            unset = sorted(n for n, status in on_board.items() if not status)
-            if missing:
-                bad.append(name)
-                rep.add(name, FAIL, "board-items",
-                        "%d open issue(s) are not on %r: %s"
-                        % (len(missing), project.get("title"),
-                           ", ".join("#%d" % n for n in sorted(missing)[:10])
-                           + (" and %d more" % (len(missing) - 10) if len(missing) > 10 else "")))
-            if unset:
-                bad.append(name)
-                rep.add(name, FAIL, "board-items",
-                        "%d item(s) on %r have no %s set: %s"
-                        % (len(unset), project.get("title"), status_field,
-                           ", ".join("#%d" % n for n in unset[:10])
-                           + (" and %d more" % (len(unset) - 10) if len(unset) > 10 else "")))
+                try:
+                    items = _board_items(post, project["id"])
+                except Exception as e:
+                    rep.add(name, FAIL, "issue-recorded",
+                            "board %r could not be read, so its items are not proven either way: %s"
+                            % (project.get("title"), e))
+                    bad.append(name)
+                    continue
+                boards += 1
+                on_board = {}
+                for item in items:
+                    content = item.get("content") or {}
+                    if content.get("__typename") != "Issue":
+                        continue
+                    status = None
+                    for value in ((item.get("fieldValues") or {}).get("nodes") or []):
+                        if (value.get("field") or {}).get("name") == status_field:
+                            status = value.get("name")
+                    on_board[content.get("number")] = status
+                missing = [i["number"] for i in open_issues if i["number"] not in on_board]
+                unset = sorted(n for n, status in on_board.items() if not status)
+                if missing:
+                    bad.append(name)
+                    rep.add(name, FAIL, "issue-recorded",
+                            "%d open issue(s) are not on %r: %s"
+                            % (len(missing), project.get("title"),
+                               ", ".join("#%d" % n for n in sorted(missing)[:10])
+                               + (" and %d more" % (len(missing) - 10) if len(missing) > 10 else "")))
+                if unset:
+                    bad.append(name)
+                    rep.add(name, FAIL, "issue-recorded",
+                            "%d item(s) on %r have no %s set: %s"
+                            % (len(unset), project.get("title"), status_field,
+                               ", ".join("#%d" % n for n in unset[:10])
+                               + (" and %d more" % (len(unset) - 10) if len(unset) > 10 else "")))
             if truncated:
-                rep.add(name, SKIP, "board-items",
+                rep.add(name, SKIP, "issue-recorded",
                         "more than 100 open issues, so only the first 100 were compared with the board")
+            continue
+        if not open_issues:
+            quiet += 1
+            rep.add(name, INFO, "issue-recorded",
+                    "no board and no open issue, so there is nothing to record and nothing to create")
+            continue
+        readme = _repo_file(fetch, owner, name, "README.md") or _repo_file(fetch, owner, name, "README")
+        text = roadmap_section(readme)
+        file_text = _repo_file(fetch, owner, name, "ROADMAP.md")
+        combined = "\n".join(t for t in (text, file_text) if t)
+        if not combined.strip():
+            bad.append(name)
+            rep.add(name, FAIL, "issue-recorded",
+                    "no board and no roadmap, and %d open issue(s): %s"
+                    % (len(open_issues),
+                       ", ".join("#%d" % i["number"] for i in sorted(open_issues, key=lambda x: x["number"])[:10])))
+            continue
+        roadmaps += 1
+        missing = [i["number"] for i in open_issues if not issue_is_recorded(i, combined)]
+        if missing:
+            bad.append(name)
+            rep.add(name, FAIL, "issue-recorded",
+                    "%d open issue(s) have no line in the roadmap: %s"
+                    % (len(missing), ", ".join("#%d" % n for n in sorted(missing)[:10])
+                       + (" and %d more" % (len(missing) - 10) if len(missing) > 10 else "")))
+        if truncated:
+            rep.add(name, SKIP, "issue-recorded",
+                    "more than 100 open issues, so only the first 100 were compared with the roadmap")
     if bad:
-        rep.add("(registry)", FAIL, "board-items",
-                "%d of %d board(s) are incomplete or unreadable" % (len(set(bad)), boards))
-    elif boards:
-        rep.add("(registry)", PASS, "board-items",
-                "every open issue is on its board and every item carries a %s, across %d board(s) "
-                "(%d repositories with no board, judged as nothing); the board is read, not whether "
-                "anyone will pick the item up" % (status_field, boards, boardless))
+        rep.add("(registry)", FAIL, "issue-recorded",
+                "%d of %d repositories have an open issue that is not recorded"
+                % (len(set(bad)), boards + roadmaps + len(set(bad))))
+    elif boards or roadmaps:
+        rep.add("(registry)", PASS, "issue-recorded",
+                "every open issue is recorded: %d board(s) and %d roadmap(s), %d repositories with "
+                "neither a board nor an open issue; the record is read, not whether anyone will pick "
+                "the item up" % (boards, roadmaps, quiet))
     else:
-        rep.add("(registry)", PASS, "board-items",
-                "no repository has a board, so there is nothing to judge (%d repositories read)"
-                % boardless)
+        rep.add("(registry)", PASS, "issue-recorded",
+                "no repository has a board or an open issue, so there is nothing to record (%d read)"
+                % quiet)
 
 
 _WRITE_CALL = re.compile(r"\b(api_post|api_write|api_put|api_patch|api_delete)\s*\(")
@@ -3057,9 +3129,9 @@ def main(argv):
         except Exception as e:
             rep.add("(patuh)", SKIP, "declared-writes", "patuh's own writes not verified: %s" % e)
         try:
-            check_board_items(rep, scoped, conv.get("board_items", {"owner": conv["owner"]}))
+            check_issue_recorded(rep, scoped, conv.get("issue_recorded", conv.get("board_items", {"owner": conv["owner"]})))
         except Exception as e:
-            rep.add("(registry)", SKIP, "board-items", "boards not verified: %s" % e)
+            rep.add("(registry)", SKIP, "issue-recorded", "issues and boards not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
