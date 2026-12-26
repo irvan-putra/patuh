@@ -237,26 +237,38 @@ def frame(rows, when, legend, unmeasured, ring_for):
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
     left, top, right, bottom = PLOT
-    d.text((8, 6), "Coverage against activity", font=font(14, bold=True), fill="#111")
-    d.text((8, 26), "commits in the last %d days across, coverage up, bubble size = lines of code"
+    d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
+    d.text((8, 26), "commits in the last %d days across, bubble size = lines of code"
            % ACTIVITY_DAYS, font=small, fill="#555")
+    d.text((left, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
     if when:
         stamp = when.replace("T", " ").replace("Z", " UTC")
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
-    for value in (0, 25, 50, 75, 100):
-        y = bottom - (bottom - top) * value / 100.0
+    # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
+    # one squashes every repository but the largest into the baseline, and the scale is
+    # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
+    top_uncovered = max([r["uncovered"] for r in rows] + [1])
+    def y_uncovered(value):
+        return bottom - (bottom - top) * math.sqrt(max(0.0, value) / float(top_uncovered))
+    ticks = [t for t in (0, 1, 10, 100, 1000, 10000) if t <= top_uncovered]
+    if top_uncovered not in ticks:
+        ticks.append(top_uncovered)
+    for value in sorted(set(ticks)):
+        y = y_uncovered(value)
         d.line([left, y, right, y], fill="#e6e6e6")
-        d.text((left - 26, y - 6), "%d%%" % value, font=small, fill="#666")
+        d.text((left - 30, y - 6), str(value), font=small, fill="#666")
     busiest = max([r["commits"] for r in rows] + [1])
     biggest = max([r["lines_total"] for r in rows] + [1])
     for value in (0, busiest // 2, busiest):
         x = left + (right - left) * (value / float(busiest))
-        d.text((x - 6, bottom + 4), str(value), font=small, fill="#666")
-    d.text((right - 60, bottom + 4), "commits", font=small, fill="#666")
+        d.text((x - 6, bottom + 6), str(value), font=small, fill="#666")
+    d.text((right - 44, bottom + 6), "commits", font=small, fill="#666")
     for row in sorted(rows, key=lambda r: -r["lines_total"]):
         x = left + (right - left) * (row["commits"] / float(busiest))
-        y = bottom - (bottom - top) * row["coverage"] / 100.0
         r = radius(row["lines_total"], biggest)
+        # A bubble stays inside the plot: one sitting on zero must not cover the axis
+        # labels under it, and zero uncovered is a real position, not an absence.
+        y = min(y_uncovered(row["uncovered"]), bottom - r - 1)
         draw_pie(d, x, y, r, row["parts"], ring_for(row["repo"]))
         row["xy"] = (x, y, r)
     # Labels by the Bendang rule (Irvan, app chat 2026-12-26 20:21): several candidate spots
@@ -336,9 +348,13 @@ def main(argv=None):
         if langs is None:
             unread.append("%s (languages unread)" % repo)
             continue
+        covered, total = p.get("lines_covered"), p.get("lines_total")
+        if covered is None or not total:
+            unread.append("%s (no line counts recorded, so nothing to place)" % repo)
+            continue
         rows.append({"repo": repo, "commits": commits, "capped": capped,
-                     "coverage": p["lines"], "lines_total": p.get("lines_total") or 0,
-                     "parts": slices(langs)})
+                     "coverage": p["lines"], "lines_total": total,
+                     "uncovered": max(0, total - covered), "parts": slices(langs)})
     badges = history.setdefault("badges", {})
     for repo in latest:
         if repo not in badges:
@@ -394,10 +410,11 @@ def rows_for(rows, points, when):
     out = []
     for row in rows:
         p = at.get(row["repo"])
-        if not p:
+        if not p or p.get("lines_covered") is None or not p.get("lines_total"):
             continue
         copy = dict(row)
         copy["coverage"] = p["lines"]
+        copy["uncovered"] = max(0, p["lines_total"] - p["lines_covered"])
         out.append(copy)
     return out
 

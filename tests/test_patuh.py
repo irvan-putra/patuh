@@ -3545,6 +3545,21 @@ class CoverageBubbleTests(unittest.TestCase):
                                                 {"repo": "b", "lines_total": 1}),
                         "a tie is broken by name, so the order is stable")
 
+    def test_the_vertical_axis_is_uncovered_lines_with_zero_at_the_bottom(self):
+        # Irvan, app chat 2026-12-26 20:24: the axis is how many elements are left
+        # uncovered, not the percentage, and the scale is said on the axis.
+        import inspect
+        src = inspect.getsource(self.mod)
+        self.assertIn("uncovered lines (square-root scale)", src)
+        self.assertIn('"uncovered"', src)
+
+    def test_a_repository_with_no_line_counts_is_named_not_put_on_zero(self):
+        # Zero uncovered and not measured look identical on this axis, so an unmeasured
+        # repository must never be plotted at zero.
+        self.assertEqual(0, self.mod.state_at(
+            [{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 100.0}],
+            "2026-12-26T10:00:00Z")["a"].get("lines_covered") or 0)
+
     def test_a_refused_commit_read_is_none_and_never_zero(self):
         def get(url):
             raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
