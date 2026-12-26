@@ -163,6 +163,13 @@ def label_candidates(x, y, r, gap=5, rows=5, step=13):
              (x - r * 0.72 - gap, y - r * 0.72 - gap, "right"),
              (x + r * 0.72 + gap, y + r * 0.72 + gap, "left"),
              (x - r * 0.72 - gap, y + r * 0.72 + gap, "right")]
+    # Further out on the bubble's own row first: a name that cannot sit beside the bubble can
+    # often sit a little further along, joined to it by a short leader (Irvan, app chat
+    # 2026-12-26 23:56: every repository keeps its bubble and its name).
+    for extra in (r + gap + 10, 2 * (r + gap) + 16, 3 * (r + gap) + 26):
+        spots += [(x + extra, y, "left"), (x - extra, y, "right"),
+                  (x + extra, y - r - gap, "left"), (x - extra, y - r - gap, "right"),
+                  (x + extra, y + r + gap, "left"), (x - extra, y + r + gap, "right")]
     for k in range(1, rows + 1):
         dy = r + gap + k * step
         for dx, align in ((0, "center"), (r + gap + 8, "left"), (-(r + gap + 8), "right"),
@@ -388,10 +395,14 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
 
     order = sorted(plotted, key=lambda r: (-r["lines_total"], r["repo"]))
     named = 0
-    for row in order[:10]:
+    keyed = []
+    for row in order:
         x, y, r = row["xy"]
         got = place_label(row["repo"], x, y, r, boxes, circles, bounds=(left, top, right, bottom))
         if not got:
+            # Every repository keeps a mark and a name: when no spot is free the bubble takes a
+            # number and the name goes in the key under the chart, which loses nothing.
+            keyed.append(row)
             continue
         size, box, anchor = got
         boxes.append(box)
@@ -407,6 +418,39 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.line([a, b], fill="#b9b9b9")
         d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
         named += 1
+    # A numbered key for any name that could not be placed: the bubble keeps its mark, the
+    # number ties it to the name, and nothing is dropped (Irvan, app chat 2026-12-26 23:56).
+    if keyed:
+        for i, row in enumerate(keyed, 1):
+            x, y, r = row["xy"]
+            d.ellipse([x - 5, y - 5, x + 5, y + 5], fill="#111")
+            label = str(i)
+            d.text((x - d.textlength(label, font=small) / 2.0, y - 5), label,
+                   font=small, fill="white")
+        lines, current = [], ""
+        for i, row in enumerate(keyed, 1):
+            item = "%d %s" % (i, row["repo"])
+            candidate = (current + "  " + item) if current else item
+            if d.textlength(candidate, font=small) > 200:
+                lines.append(current)
+                current = item
+            else:
+                current = candidate
+        if current:
+            lines.append(current)
+        block_w = min(200, max([int(d.textlength(l, font=small)) for l in lines] or [60])) + 10
+        block_h = 12 + 10 * len(lines)
+        for bx, by in ((left + 2, top + 2), (right - block_w - 2, top + 2),
+                       (left + 2, bottom - block_h - 2),
+                       (right - block_w - 2, bottom - block_h - 2)):
+            box = (bx, by, bx + block_w, by + block_h)
+            if not _free(box, boxes, circles, (left, top, right, bottom)):
+                continue
+            d.rectangle(box, fill="white", outline="#e2e2e2")
+            d.text((bx + 4, by + 1), "key:", font=small, fill="#444")
+            for j, line in enumerate(lines):
+                d.text((bx + 4, by + 11 + 10 * j), line, font=small, fill="#333")
+            break
     # Two boxes under the chart, same shape: the clean repositories first, then the ones with
     # a gate and nothing measured. The clean box says the count and names them, so a reader
     # knows at a glance that those are the ones with nothing left to fix.
