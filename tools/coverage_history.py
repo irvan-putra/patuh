@@ -137,7 +137,7 @@ def parse_artifact(blob):
 
 
 # ------------------------------------------------------------------ render
-def _sparkline(points, width=120, height=26):
+def _sparkline(points, width=120, height=30):
     """A repository's own record, drawn in place: no axes, no ticks, shape only.
 
     Irvan, app chat 2026-12-26 20:56: an inline sparkline per row, the classic kind -
@@ -188,11 +188,24 @@ def _sparkline(points, width=120, height=26):
         current.append(xy(i, p))
     segments.append(current)
     drawn = []
+    base = height - 2
     for seg in segments:
         if len(seg) > 1:
+            # The area under the line is filled so the height reads at a glance, not only the
+            # shape: a flat 100% is then a tall block with a line on top rather than a mark
+            # floating in an empty box (Irvan, app chat 2026-12-26 23:01).
+            area = list(seg) + [(seg[-1][0], base), (seg[0][0], base)]
+            drawn.append('<polygon points="%s" fill="currentColor" fill-opacity="0.18" stroke="none"/>'
+                         % " ".join("%s,%s" % (x, y) for x, y in area))
             drawn.append('<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="%s"/>'
                          % " ".join("%s,%s" % (x, y) for x, y in seg))
         elif seg:
+            # One point has no run to fill; a narrow block from the point down to the baseline
+            # keeps its height visible.
+            x, y = seg[0]
+            drawn.append('<polygon points="%s,%s %s,%s %s,%s %s,%s" fill="currentColor" '
+                         'fill-opacity="0.18" stroke="none"/>'
+                         % (x, y, round(x + 5, 1), y, round(x + 5, 1), base, x, base))
             drawn.append('<circle cx="%s" cy="%s" r="1.7" fill="currentColor"/>' % seg[0])
     last = [xy(i, p) for i, p in enumerate(points) if p.get("lines") is not None]
     if last:
