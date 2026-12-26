@@ -209,13 +209,17 @@ def render(history, generated_at=None):
         rows.sort(key=lambda p: p["run_at"])
     latest = {repo: [p for p in rows if p.get("lines") is not None][-1]
               for repo, rows in by_repo.items() if any(p.get("lines") is not None for p in rows)}
-    at_hundred = sorted(r for r, p in latest.items() if p["lines"] >= 100)
-    gated = sorted(latest)
+    # The count comes from the gate list, not from the repositories that happen to write a
+    # point: a gated repository with no point yet is still gated (Irvan, 2026-12-26 21:26).
+    gated = sorted(GATES)
+    at_hundred = sorted(r for r in gated if r in latest and latest[r]["lines"] >= 100)
     no_gate = sorted(history.get("no_gate", []))
     # A repository whose file could not be read is named, never dropped: a
     # silent skip on this page reads as a clean line (Irvan, 2026-12-26).
     unread = sorted(history.get("unread", []))
-    pending = sorted(history.get("pending", []))
+    pending = sorted(r for r in gated if r not in latest)
+    ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
+    disagreements = history.get("gate_disagreements") or []
     by_hand = [p for p in points if p.get("source") != "repo"]
     # The commit count and the rank come from the same read: the bubble chart writes both
     # into this file, and the table shows what it wrote rather than deciding again.
@@ -227,18 +231,19 @@ def render(history, generated_at=None):
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
     for repo in gated:
-        p = latest[repo]
+        p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")
         rows.append(
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
-            '<td class="spark-cell">%s</td><td class="num">%s%%</td><td class="num">%s</td>'
+            '<td class="spark-cell">%s</td><td class="num">%s</td><td class="num">%s</td>'
             '<td class="num">%d</td></tr>'
-            % (repo, repo, _sparkline(by_repo[repo]) or
-               '<span class="muted">no point recorded</span>', p["lines"],
+            % (repo, repo, _sparkline(by_repo.get(repo, [])) or
+               '<span class="muted">no point recorded</span>',
+               ("%s%%" % p["lines"]) if p else '<span class="muted">-</span>',
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
                if isinstance(commits, int) else "unread",
-               len(by_repo[repo])))
+               len(by_repo.get(repo, []))))
     html = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -290,6 +295,8 @@ a run that recorded nothing, not a straight segment through it.</p>
 <p class="note">%(unread)s</p>
 <p class="note">%(activity)s</p>
 <p class="note">%(nogate)s</p>
+<p class="note">%(tests_nogate)s</p>
+<p class="note">%(disagree)s</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
@@ -309,12 +316,21 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'frame.</figcaption>'
                    '</figure>'
                    % {"q": "'"}),
-       "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
+       "nogate": ("No coverage gate, so no line: %s." %
+                  ", ".join(r for r in no_gate if r not in NO_GATE_WITH_TESTS))
+                 if [r for r in no_gate if r not in NO_GATE_WITH_TESTS] else "",
+       "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
+                        ", ".join(ungated_with_tests)) if ungated_with_tests else "",
+       "disagree": ("The gate probe disagrees with the list here, so one of the two is wrong: %s." %
+                    "; ".join("%s (%s, listed: %s)" % (d["repo"],
+                                                      "gate found" if d["probe"] else "no gate found",
+                                                      "yes" if d["listed"] else "no")
+                              for d in disagreements)) if disagreements else "",
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "
                 "records its own." % (len(by_hand), started)) if by_hand else "",
-       "pending": ("Has a coverage gate and has not written a point yet, so there is nothing to "
-                   "draw for it: %s." % ", ".join(pending)) if pending else "",
+       "pending": ("Gated and no point recorded yet, so there is nothing to draw for it: %s." %
+                   ", ".join("%s (%s)" % (r, GATES.get(r, "")) for r in pending)) if pending else "",
        "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
@@ -334,39 +350,76 @@ def _read_public(url, token=None):
         return r.read().decode("utf-8", "replace")
 
 
-GATE_MARKERS = ("gate", "jacoco", "lcov", "--coverage", "coverage-threshold",
-                "coveragethreshold", "nyc check-coverage", "c8 check-coverage",
-                "check-coverage", "fail_under", "fail-under", "--min-coverage",
-                "coverage minimum", "show-missing", "missed-line")
-# A workflow step that calls a script counts as a gate when the script enforces the
-# threshold, so the script is followed one level in (Irvan's inventory, 2026-12-26 19:59).
-CALLED_SCRIPT = re.compile(r"(?:bash|sh|python3?|node|npm run)\s+([\w./-]+\.(?:sh|py|js))")
-# A threshold does not have to live in a workflow: c8, nyc, jest and coverage.py all
-# keep it in a config file beside the code (found 2026-12-26 19:51: the workflow-only
-# probe found 21 repositories with a gate where the inventory found 35).
+# A gate is something in the repository that exits non-zero when coverage is below its
+# threshold. The threshold is not always a word in a workflow: it lives in .c8rc.json,
+# package.json, a hand-written script, a gradle verification task, or a ratchet that fails
+# when a file falls below its recorded count (Irvan's inventory, 2026-12-26 21:31: 45
+# repositories, and a workflow-text detector misses eleven of them).
 GATE_FILES = (".c8rc.json", ".c8rc", ".c8rc.yml", "package.json", "tools/check.sh",
               ".coveragerc", "pyproject.toml", "setup.cfg", ".nycrc", ".nycrc.json",
               "codecov.yml", ".codecov.yml", ".coveralls.yml")
+# The gated repositories, with the mechanism that fails the build on short coverage. This is
+# Irvan's inventory, read from each repository at head (2026-12-26 21:31): 45 repositories,
+# each with the file and line that carries the exit. The probe below re-checks every entry on
+# every build, and a disagreement is named on the page rather than silently changing the
+# count: the list is the count, the probe is the check that the list stays true.
+GATES = {
+    # A ratchet: a file that falls below its recorded count fails the run.
+    "bidik": "ratchet", "cabang": "ratchet", "jin": "ratchet (dispatch only)",
+    "jumpa": "ratchet", "kokok": "ratchet", "menit": "ratchet", "onda": "ratchet",
+    "saku": "ratchet", "sapa": "ratchet", "simak": "ratchet", "tengok": "ratchet",
+    "kapan": "ratchet", "sapi": "ratchet", "unggah": "ratchet", "nada": "ratchet",
+    "sambung": "ratchet", "sanggup": "ratchet", "semestanya": "ratchet", "tagih": "ratchet",
+    "tampung": "ratchet",
+    # A threshold script that fails below 100.
+    "bayang": "ci/check-coverage.py", "cacah": "ci/check-coverage.py",
+    "mini-pycon-jkt-site": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
+    "pantau": "ci/check-coverage.py", "senyap": "scripts/check-coverage.py",
+    "tembung": "ci/check-coverage.py", "unggun": "ci/check-coverage.py",
+    # tools/check.sh with the threshold inside it.
+    "daya": "tools/check.sh", "denyut": "tools/check.sh", "masak": "tools/check.sh",
+    "tuju": "tools/check.sh", "tanah": "tools/check.sh (no unexecuted line)",
+    "bendang": "tools/coverage_gate.py",
+    # c8, every counter at 100 in .c8rc.json.
+    "dinding": ".c8rc.json", "fantasi": ".c8rc.json", "kenong": ".c8rc.json",
+    "singkap": ".c8rc.json", "sahut": ".c8rc.json",
+    # coverage.py --fail-under=100 in package.json.
+    "himpun": "package.json", "kaji": "package.json",
+    # Gradle JaCoCo verification, minimum 1.0 on line and branch.
+    "tindak": "gradle jacoco verification", "tumbuh": "gradle jacoco verification",
+    "cetakan": "gradle jacoco verification", "kemas": "tools/coverage-gate.py",
+}
+# Tests but no coverage gate at all: a different finding from "gated but not measured", and it
+# keeps its own line (Irvan, 2026-12-26 21:31). The other ungated repositories have nothing to
+# measure.
+NO_GATE_WITH_TESTS = ("denting", "gitsafescan", "munyuk", "naung", "pangkas", "patuh",
+                      "sumo", "tangkai", "wanda")
 GATE_CACHE_DAYS = 7
 _UNREAD = object()
-
-
-def _looks_like_gate(text):
-    low = (text or "").lower()
-    if "fail_under" in low or "check-coverage" in low or "coveragethreshold" in low:
-        return True
-    if "coverage" in low and any(m in low for m in GATE_MARKERS):
-        return True
-    return False
+# A command that runs one of these is a gate when the file it names is itself one.
+_RUNS = re.compile(r"(?:bash|sh|python3?|node|npx|npm run|mise run|\$\{?\w+\}?)\s+([\w./-]+\.(?:sh|py|js|mjs|cjs|ts))")
+_NPM = re.compile(r"npm run ([\w:.-]+)")
+_MISE = re.compile(r"mise run ([\w:.-]+)")
+_GROUP = re.compile(r"run_group\.js ([\w:.-]+)")
+_GRADLE = re.compile(r"gradlew?\b[^\n]*")
+_EXITS = re.compile(r"--fail-under|fail_under|fail-under-lines|\breturn 1\b|\bexit 1\b|sys\.exit|raise SystemExit|exit\(1\)")
+_RATCHET = "coverage-ratchet"
+# Kotlin DSL: register<JacocoCoverageVerification>("name"); Groovy: register('name', JacocoCoverageVerification)
+_VERIFY_TASK = re.compile(r"register<JacocoCoverageVerification>\(\"([^\"]+)\"\)|"
+                          r"register\(\s*['\"]([\w.-]+)['\"]\s*,\s*JacocoCoverageVerification")
+_COVER_NAME = re.compile(r"coverage|jacoco|lcov|(^|[-_.])cover|(^|[-_.])gate([-_.]|$)", re.I)
+# A script that records a point is not a gate, however it names itself: it writes the number,
+# it does not fail on it (tindak's coverage_point.py and this page's own collector both read
+# as gates to a name-and-exit detector, found 2026-12-26 21:34).
+_RECORDER = re.compile(r"point|record|history|appender|publish", re.I)
 
 
 def _read_raw(owner, name, path):
     """A file's text from raw.githubusercontent.com.
 
-    The contents API counts against the token budget the audit beside this page
-    also spends, and a gate probe reads up to ten files per repository; the raw
-    host serves public files without that budget (found 2026-12-26 19:52, when
-    the probe pushed a page build past its limit).
+    The contents API counts against the token budget the audit beside this page also
+    spends, and a gate probe reads up to forty files per repository; the raw host serves
+    public files without that budget.
     """
     url = "https://raw.githubusercontent.com/%s/%s/main/%s" % (owner, name, path)
     try:
@@ -377,70 +430,186 @@ def _read_raw(owner, name, path):
         raise
 
 
-def has_gate(get, owner, name, raw=None):
-    """Does this repository enforce a coverage threshold anywhere?
-
-    True, False, or None when something could not be read - and a repository is
-    only called gateless when nothing in it enforces a threshold. Every workflow
-    file is read, not the first few, and the config files that hold a threshold
-    outside a workflow are read too.
-    """
-    unknown = False
-    paths = []
-    try:
-        tree = json.loads(get("%s/repos/%s/%s/git/trees/main?recursive=1" % (GH_API, owner, name)))
-        entries = [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
-        # Every workflow file, and every file whose name says it holds a threshold.
-        # A threshold hides in c8, nyc, jest, vitest, karma, codecov, gradle, maven and
-        # hand-written gate scripts; guessing the names one at a time missed eleven
-        # repositories (found 2026-12-26 19:57 against the inventory's 35).
-        for path in entries:
-            base = path.rsplit("/", 1)[-1]
-            if path.startswith(".github/workflows/") and base.endswith((".yml", ".yaml")):
-                paths.append(path)
-            elif base in GATE_FILES or "coverage" in base.lower() or "cover" in base.lower():
-                paths.append(path)
-            elif base.startswith(("jest.config", "vitest.config", "karma.conf", "codecov",
-                                  "build.gradle", "pom.xml", "Makefile")):
-                paths.append(path)
-    except urllib.error.HTTPError as e:
-        # 404 is a repository with no files, 409 an empty Git repository: neither is
-        # a read that failed, so neither leaves a gate unknown (gotong, kunjung).
-        if e.code not in (404, 409):
-            unknown = True
-    except Exception:
-        unknown = True
-    if not paths:
-        paths = list(GATE_FILES)
-    paths = paths[:24]
-    raw = raw or (lambda path: _read_raw(owner, name, path))
-    # Read them together: a probe is up to a dozen files and doing them one at a
-    # time made a page build take minutes (2026-12-26 19:56).
-    def read(path):
-        try:
-            return raw(path)
-        except Exception:
-            return _UNREAD
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        texts = list(pool.map(read, paths))
-    called = set()
-    for text in texts:
-        if isinstance(text, str):
-            for match in CALLED_SCRIPT.findall(text):
-                called.add(match.lstrip("./"))
-    called = sorted(called)[:4]
-    if called:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-            texts += list(pool.map(read, called))
-    for text in texts:
-        if text is _UNREAD:
-            unknown = True
+def _reads_like_a_gate(text):
+    """Does this script fail the build when coverage is short?"""
+    if not isinstance(text, str):
+        return False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("#", "//", "*")):
             continue
-        if text is None:
-            continue
-        if _looks_like_gate(text):
+        if _EXITS.search(stripped):
             return True
-    return None if unknown else False
+    return False
+
+
+def _config_says_gate(text, base):
+    """A threshold kept in a config file rather than in a workflow."""
+    if not isinstance(text, str):
+        return False
+    low = text.lower()
+    if base in (".c8rc.json", ".c8rc", ".c8rc.yml", ".nycrc", ".nycrc.json"):
+        return '"check-coverage"' in low and "true" in low
+    if base == "package.json":
+        return "--fail-under" in low or "fail_under" in low or "check-coverage" in low
+    if base in (".coveragerc", "pyproject.toml", "setup.cfg"):
+        return "fail_under" in low or "fail-under" in low
+    return False
+
+
+def _on_is_dispatch_only(text):
+    """Does this workflow run only when someone dispatches it by hand?"""
+    if not isinstance(text, str):
+        return False
+    m = re.search(r"^on:\s*(.*)$", text, re.M)
+    if not m:
+        return False
+    inline = m.group(1).strip()
+    if inline and not inline.startswith("#"):
+        return "workflow_dispatch" in inline and "push" not in inline
+    keys = []
+    for line in text[m.end():].splitlines():
+        if not line.strip():
+            continue
+        if not line.startswith((" ", "\t")):
+            break
+        mm = re.match(r"^\s+([\w-]+):", line)
+        if mm:
+            keys.append(mm.group(1))
+    return "workflow_dispatch" in keys and "push" not in keys
+
+
+def _tree_paths(get, owner, name):
+    """Every file path in the repository, from one tree read."""
+    tree = json.loads(get("%s/repos/%s/%s/git/trees/main?recursive=1" % (GH_API, owner, name)))
+    return [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+
+
+def probe_gate(owner, name, raw=None, get=None):
+    """(gated, manual, evidence) for one repository.
+
+    gated: something in the repository exits non-zero when coverage is below its threshold.
+    manual: the gate runs only on a manual dispatch, so nothing runs it on a push.
+    evidence: the workflow line and the file that carries the exit.
+    """
+    read = raw or (lambda path: _read_raw(owner, name, path))
+    try:
+        tree = _tree_paths(get, owner, name) if get else []
+    except urllib.error.HTTPError as e:
+        # 404 is a repository with no files, 409 an empty Git repository: neither is a read
+        # that failed, so neither leaves a gate unknown (gotong, kunjung).
+        if e.code in (404, 409):
+            return False, False, "no files"
+        return None, False, "the tree could not be read"
+    except Exception:
+        return None, False, "the tree could not be read"
+    workflows = [p for p in tree if p.startswith(".github/workflows/") and p.endswith((".yml", ".yaml"))]
+    scripts = [p for p in tree if _COVER_NAME.search(p.rsplit("/", 1)[-1]) and
+               not _RECORDER.search(p.rsplit("/", 1)[-1]) and
+               p.rsplit("/", 1)[-1].endswith((".sh", ".py", ".js", ".mjs", ".cjs"))]
+    configs = [p for p in tree if p.rsplit("/", 1)[-1] in GATE_FILES]
+    gradles = [p for p in tree if p.rsplit("/", 1)[-1] in ("build.gradle", "build.gradle.kts")]
+    groups = [p for p in tree if p.rsplit("/", 1)[-1] in ("mise.toml", "check_groups.json")]
+    wanted = list(dict.fromkeys(workflows + scripts + configs + gradles + groups))[:40]
+
+    def fetch(path):
+        try:
+            return path, read(path)
+        except Exception:
+            return path, _UNREAD
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = dict(pool.map(fetch, wanted))
+    if any(t is _UNREAD for t in texts.values()):
+        unknown = True
+    else:
+        unknown = False
+    # What a workflow actually runs.
+    commands = []
+    for path in workflows:
+        text = texts.get(path)
+        if not isinstance(text, str):
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if re.search(r"(^|[-\s])(run|script|command):\s*\S", stripped) or re.search(
+                    r"^(?:- )?(?:bash|sh|python3?|node|npx|npm|mise|\$\(|\{|cd |chmod |test |\./)", stripped):
+                commands.append((path, stripped))
+    manual_only = {p: _on_is_dispatch_only(texts.get(p)) for p in workflows}
+    manual = False
+    def check_command(path, line):
+        for script in _RUNS.findall(line):
+            script = script.lstrip("./")
+            base = script.rsplit("/", 1)[-1]
+            if _RATCHET in script:
+                return (path, line, script + " fails a file below its recorded count")
+            body = texts.get(script)
+            if body is None and script in tree:
+                try:
+                    body = read(script)
+                except Exception:
+                    body = _UNREAD
+            if body is _UNREAD:
+                continue
+            if _RECORDER.search(base):
+                continue
+            if isinstance(body, str) and _COVER_NAME.search(base) and _reads_like_a_gate(body):
+                return (path, line, script)
+            if isinstance(body, str) and base == "check.sh" and _reads_like_a_gate(body):
+                return (path, line, script)
+        for group in _GROUP.findall(line) + _MISE.findall(line) + _NPM.findall(line):
+            # A group is a gate when the scripts it runs include one that fails on coverage.
+            for cfg_path in groups + configs:
+                body = texts.get(cfg_path)
+                if not isinstance(body, str):
+                    continue
+                for m in re.finditer(r'"%s"\s*:\s*(\[[^\]]*\]|"[^"]*")' % re.escape(group), body):
+                    if re.search(r"coverage|c8|nyc|--fail-under|check-coverage", m.group(1)):
+                        return (path, line, "%s in %s" % (group, cfg_path))
+                if cfg_path.endswith("package.json") and re.search(
+                        r'"coverage"\s*:\s*"[^"]*(c8|nyc|--fail-under)[^"]*"', body):
+                    if re.search(r"(check|test)", group):
+                        return (path, line, "%s runs the coverage script in %s" % (group, cfg_path))
+        if "gradlew" in line or "gradle " in line:
+            tasks = re.findall(r"(?::[\w.-]+)*:?([\w]+)(?=\s|$)", line)
+            for gpath in gradles:
+                body = texts.get(gpath)
+                if not isinstance(body, str):
+                    continue
+                verify = [a or b for a, b in _VERIFY_TASK.findall(body)]
+                if not verify:
+                    continue
+                if any(t in line for t in verify) or re.search(r"\b(check|build)\b", line):
+                    return (path, line, "%s (%s)" % (verify[0], gpath))
+        return None
+
+    gate_workflows = []
+    for path, line in commands:
+        found = check_command(path, line)
+        if found:
+            gate_workflows.append(path)
+            if not all(manual_only.get(p, False) for p in gate_workflows):
+                return True, False, "%s: %s -> %s" % (found[0], found[1][:110], found[2])
+            manual = True
+            first = "%s: %s -> %s" % (found[0], found[1][:110], found[2])
+    if gate_workflows:
+        # Every workflow that carries this gate runs only on a dispatch: it fails when run,
+        # but nothing runs it on a push (jin, Irvan's ruling 2026-12-26 21:31).
+        return True, True, first
+    # A threshold kept in a config file is a gate: c8, nyc and coverage.py read it themselves
+    # when the suite runs, so the exit lives in the tool rather than in the workflow.
+    for path in configs:
+        body = texts.get(path)
+        if _config_says_gate(body, path.rsplit("/", 1)[-1]):
+            return True, manual, "a threshold in %s" % path
+    return (None if unknown else False), manual, "nothing enforces a threshold"
+
+
+def has_gate(get, owner, name, raw=None):
+    """Backwards-compatible wrapper: True, False, or None when it could not be read."""
+    gated, _manual, _why = probe_gate(owner, name, raw=raw, get=get)
+    return gated
 
 
 def gate_of(get, owner, name, cache, raw=None):
@@ -453,12 +622,15 @@ def gate_of(get, owner, name, cache, raw=None):
     entry = cache.get(name) or {}
     fresh = entry.get("on") and entry["on"] >= (
         datetime.date.today() - datetime.timedelta(days=GATE_CACHE_DAYS)).isoformat()
-    if fresh and isinstance(entry.get("gate"), bool):
+    # An entry with no "why" is from a probe that could not say what it found, so it is
+    # re-probed rather than trusted (found 2026-12-26 21:36: a stale entry named munyuk gated).
+    if fresh and isinstance(entry.get("gate"), bool) and entry.get("why"):
         return entry["gate"]
-    answer = has_gate(get, owner, name, raw=raw)
-    if answer is not None:
-        cache[name] = {"gate": answer, "on": datetime.date.today().isoformat()}
-    return answer
+    gated, manual, why = probe_gate(owner, name, raw=raw, get=get)
+    if gated is not None:
+        cache[name] = {"gate": gated, "on": datetime.date.today().isoformat(),
+                       "manual": manual, "why": why}
+    return gated
 
 
 def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
@@ -498,8 +670,9 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             return added, unread, sorted(history.get("no_gate", []))
         repos = [{"name": n} for n in sorted(known)]
     for r in sorted(repos, key=lambda x: x["name"]):
-        if r.get("fork"):
-            continue
+        # A fork with its own gate and its own point file is part of the set: cacah, unggun and
+        # five others are forks that carry their own threshold (found 2026-12-26 21:36, when
+        # seven gated repositories were missing from the page because they are forks).
         name = r["name"]
         if name == AGGREGATOR:
             continue
@@ -507,18 +680,11 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                # A repository with a gate and no point is waiting for its first
-                # point; only one with no gate at all is called gateless. Ask the
-                # workflows rather than inferring it from the missing file.
-                gate = gate_of(get, owner, name, history.setdefault("gates", {}))
-                recorded = any(p.get("repo") == name for p in history.get("points", []))
-                if gate is None:
-                    # Unknown is not gateless and not waiting: it is named as unread and
-                    # takes no other label (found overlapping on 2026-12-26 19:57).
-                    no_gate.discard(name)
-                    pending.discard(name)
-                    unread.append((name, "workflows could not be read, so a gate cannot be ruled out"))
-                elif gate or recorded:
+                # A gated repository with no file is waiting for its first point; one
+                # without a gate is gateless. The gate list decides, not the missing file
+                # (found 2026-12-26 21:31: the probe was only asked here, so the 30
+                # repositories that write a point were never asked at all).
+                if name in GATES:
                     pending.add(name)
                     no_gate.discard(name)
                 else:
@@ -547,6 +713,19 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
     history["no_gate"] = sorted(no_gate)
     history["unread"] = ["%s (%s)" % (name, why) for name, why in unread]
     history["pending"] = sorted(pending)
+    # The check on the gate list: probe every repository (an answer is cached for a week) and
+    # name any repository where the probe and the list disagree. The count stays the list's;
+    # a disagreement is a finding, not a silent edit (Irvan, 2026-12-26 21:26).
+    cache = history.setdefault("gates", {})
+    disagreements = []
+    for name in sorted({r["name"] for r in repos} - {AGGREGATOR}):
+        answer = gate_of(get, owner, name, cache)
+        if answer is None:
+            continue
+        if answer != (name in GATES):
+            disagreements.append({"repo": name, "probe": answer, "listed": name in GATES,
+                                  "why": (cache.get(name) or {}).get("why", "")})
+    history["gate_disagreements"] = disagreements
     return added, unread, sorted(no_gate)
 
 

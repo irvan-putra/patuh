@@ -4161,11 +4161,13 @@ class CoverageHistoryTests(unittest.TestCase):
         svg = self.mod._sparkline(pts)
         self.assertEqual(2, svg.count("<polyline"), "a four-day gap must break the line")
 
-    def test_the_count_at_the_top_counts_repositories_at_one_hundred(self):
-        self.history["points"] = [self.point(repo="a", run_id=1, lines=100.0),
-                                  self.point(repo="b", run_id=1, lines=99.5)]
+    def test_the_count_at_the_top_counts_gated_repositories_at_one_hundred(self):
+        # The denominator is the gate list, not the repositories that write a point
+        # (Irvan, 2026-12-26 21:26: three different counts for one set).
+        self.history["points"] = [self.point(repo="kemas", run_id=1, lines=100.0),
+                                  self.point(repo="tuju", run_id=1, lines=99.5)]
         page = self.mod.render(self.history)
-        self.assertIn("<strong>1 of 2</strong>", page)
+        self.assertIn("<strong>1 of %d</strong>" % len(self.mod.GATES), page)
 
     def test_the_page_says_when_the_history_starts(self):
         page = self.mod.render(self.history)
@@ -4285,7 +4287,7 @@ class CoverageHistoryTests(unittest.TestCase):
 
     def test_every_workflow_file_is_read_not_just_the_first_few(self):
         files = {"a%d.yml" % i: "steps:\n  - run: echo hi\n" for i in range(10)}
-        files["z-gate.yml"] = "steps:\n  - name: coverage gate\n    run: check\n"
+        files["z-gate.yml"] = "steps:\n  - name: coverage gate\n    run: python3 tools/coverage-ratchet.py\n"
         self.raw_files({".github/workflows/" + n: body for n, body in files.items()})
         get = self.tree_get([".github/workflows/" + n for n in files])
         self.assertTrue(self.mod.has_gate(get, "irvan-putra", "late"),
@@ -4321,7 +4323,7 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
         self.assertEqual([], no_gate, "it has a gate, so it must not be called gateless")
         self.assertEqual(["bidik"], self.history["pending"])
-        self.assertIn("has not written a point yet", self.mod.render(self.history))
+        self.assertIn("Gated and no point recorded yet", self.mod.render(self.history))
 
     def test_a_repository_with_no_coverage_workflow_at_all_is_named_as_having_no_gate(self):
         get = self.gate_get({"deploy.yml": "steps:\n  - run: echo hi\n"})
@@ -4334,23 +4336,24 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])
         self.assertEqual(["tumpuk"], no_gate)
 
-    def test_a_repository_whose_workflows_cannot_be_read_is_named_rather_than_guessed(self):
+    def test_a_repository_whose_gate_cannot_be_read_is_not_guessed_at(self):
+        # The gate list decides the count; the probe is the check. When the probe cannot read
+        # a repository it says so instead of guessing, and the page records no disagreement.
         def get(url):
-            code = 403 if "git/trees/main" in url else 404
-            raise urllib.error.HTTPError(url, code, "no", {}, None)
-        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
-        self.assertEqual([], no_gate, "a gate cannot be ruled out, so it is not called gateless")
-        self.assertEqual([], self.history["pending"])
-        self.assertEqual([], self.history["no_gate"], "an unread repository takes no other label")
-        self.assertIn("a gate cannot be ruled out", self.mod.render(self.history))
+            raise urllib.error.HTTPError(url, 403, "no", {}, None)
+        self.assertIsNone(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])
+        self.assertEqual([], self.history["gate_disagreements"],
+                         "an unread repository is not a disagreement")
 
-    def test_a_repository_with_a_hand_point_and_no_file_yet_is_named_as_pending(self):
+    def test_a_gated_repository_with_no_file_yet_is_named_as_pending(self):
+        # tuju is gated (tools/check.sh) and has written no point.
         self.history["points"] = [dict(self.point(repo="kemas"), artifact="coverage-report")]
         added, unread, no_gate = self.mod.collect(
-            self.history, get=self.fake_get({}), repos=[{"name": "kemas"}])
+            self.history, get=self.fake_get({}), repos=[{"name": "tuju"}])
         self.assertEqual([], no_gate, "it has a gate, so it is not named as having none")
-        self.assertEqual(["kemas"], self.history["pending"])
-        self.assertIn("has not written a point yet", self.mod.render(self.history))
+        self.assertIn("tuju", self.mod.render(self.history))
+        self.assertIn("Gated and no point recorded yet", self.mod.render(self.history))
 
     # One line per repository (Irvan, app chat 2026-12-26 19:40: the aggregate is not
     # useful, he expects multiple lines in one chart).
@@ -4387,14 +4390,38 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("<polyline", svg)
         self.assertIn("<circle", svg)
 
-    def test_no_point_draws_nothing_and_the_repository_is_named_in_words(self):
+    # The gate list is the count and the probe is the check (Irvan, 2026-12-26 21:26: the
+    # probe counted 25, the inventory 45, the page drew 30 points for one set).
+    def test_the_gate_list_holds_the_inventory_of_forty_five(self):
+        self.assertEqual(45, len(self.mod.GATES))
+        self.assertTrue(all(self.mod.GATES.values()), "every entry names its mechanism")
+        self.assertEqual(45, len(set(self.mod.GATES)))
+
+    def test_the_dispatch_only_gate_is_marked_as_such(self):
+        self.assertIn("dispatch only", self.mod.GATES["jin"])
+
+    def test_a_probe_that_disagrees_with_the_list_is_named_on_the_page(self):
+        self.history["gate_disagreements"] = [{"repo": "tindak", "probe": False,
+                                               "listed": True, "why": "nothing enforces"}]
+        page = self.mod.render(self.history)
+        self.assertIn("The gate probe disagrees with the list", page)
+        self.assertIn("tindak", page)
+
+    def test_tests_without_a_gate_are_named_apart_from_nothing_to_measure(self):
+        self.history["no_gate"] = ["denting", "tumpuk"]
+        page = self.mod.render(self.history)
+        self.assertIn("Tests but no coverage gate", page)
+        self.assertIn("No coverage gate, so no line", page)
+        tail = page.split("No coverage gate, so no line")[1].split("</p>")[0]
+        self.assertNotIn("denting", tail, "a repository with tests is not in the plain list")
+
+    def test_a_gated_repository_with_no_point_is_named_and_gets_no_line(self):
         self.assertEqual("", self.mod._sparkline([]))
         self.history["points"] = [self.point()]
-        self.history["pending"] = ["bidik"]
         page = self.mod.render(self.history)
-        self.assertIn("has not written a point yet", page)
-        self.assertIn("bidik", page)
-        self.assertNotIn('>bidik<', page, "a repository with no point gets no table row")
+        self.assertIn("Gated and no point recorded yet", page)
+        self.assertIn("tuju", page, "the gated repository with no point is named")
+        self.assertIn("no point recorded", page, "its row says so rather than drawing a line")
 
     def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
         hand = dict(self.point(), artifact="coverage-report")
