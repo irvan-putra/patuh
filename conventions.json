@@ -173,5 +173,10 @@
     "owner": "irvan-putra",
     "since": "2026-12-26T10:32:00+07:00",
     "source": "Irvan, app chat 2026-12-26 10:38: GitHub records each issue's creation time, so issue-first is checkable: a commit written since the rule started must name an issue that was opened before it, and the failure says which one is later. The start is the same minute as the commit-title rule, because both are one rule about how work is recorded. The blind spot is written into the rule rather than left implied: the check reads the commit, not the work before it, so an issue opened halfway through a piece of work still passes."
+  },
+  "board_items": {
+    "owner": "irvan-putra",
+    "status_field": "Status",
+    "source": "Irvan, app chat 2026-12-26 10:40: new issues are fine with him; what he objects to is an issue that misses the Idea column on the project board, or one that gets forgotten. So an open issue missing from its repository's board fails, and an item on the board with no status fails. A repository with no board has nothing to judge and says so on every run, so silence never reads as a pass. The blind spot: it reads the board, not whether anyone will pick the item up."
   }
 }
