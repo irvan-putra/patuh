@@ -8,15 +8,17 @@ coverage gate, and a line at the top counting how many are at 100.
 The data is recorded, not derived: each run that measures a repository's
 coverage appends one point - repository, run time, statements, branches,
 functions, lines - to coverage-history.json here, and the page is generated
-from that file. The history starts on the day this was written, and the page
-says so: nothing before it can be recovered from artifacts that no longer exist.
+from that file. The history starts on the day this was written; nothing before
+it can be recovered from artifacts that no longer exist.
 
-Two things the page keeps honest:
+The file keeps two facts the page does not print, because Irvan asked for the
+sentences to go (app chat 2026-12-27 00:06 and 00:07): when the history starts,
+and which repositories have no coverage gate at all. They stay in the file so
+they can come back if he asks; the page names neither.
 
-  - a repository with no coverage gate is named as having none, never drawn at
-    zero: no measurement is not a measurement of zero
-  - a gap in the record is a gap: a run that recorded nothing leaves a break in
-    the line rather than a straight segment through it
+The page still keeps one thing honest: a gap in the record is a gap, because a
+run that recorded nothing leaves a break in the line rather than a straight
+segment through it.
 
     python3 tools/coverage_history.py --collect        # append this run's points
     python3 tools/coverage_history.py --render site/coverage.html
@@ -242,7 +244,6 @@ def render(history, generated_at=None):
     # point: a gated repository with no point yet is still gated (Irvan, 2026-12-26 21:26).
     gated = sorted(GATES)
     at_hundred = sorted(r for r in gated if r in latest and latest[r]["lines"] >= 100)
-    no_gate = sorted(history.get("no_gate", []))
     # A repository whose file could not be read is named, never dropped: a
     # silent skip on this page reads as a clean line (Irvan, 2026-12-26).
     unread = sorted(history.get("unread", []))
@@ -266,29 +267,36 @@ def render(history, generated_at=None):
             return "never run" + (" (dispatch only)" if "dispatch" in (entry.get("detail") or "") else "")
         if kind == "no writer":
             return "no writer"
-        return "unknown"
+        # No reason worth a cell: the row's lines column already says it has no point, so this
+        # stays empty instead of repeating it in different words.
+        return ""
     # The commit count and the rank come from the same read: the bubble chart writes both
     # into this file, and the table shows what it wrote rather than deciding again.
     activity_cache = history.get("activity") or {}
     ranks = history.get("ranks") or {}
     no_activity = sorted(r for r in gated if not isinstance(
         (activity_cache.get(r) or {}).get("commits"), int))
-    started = history.get("started", "unknown")
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
     for repo in gated:
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")
+        # Six cells for six columns: the rank and the point count used to share one cell, so
+        # the header promised a column the rows did not have (found 2026-12-27 00:10, on the
+        # served page). The rank is the one the chart drew; a repository with no rank says so.
         rows.append(
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
             '<td class="spark-cell">%s</td><td class="num">%s</td><td class="num">%s</td>'
-            '<td class="num">%d</td></tr>'
+            '<td class="num">%s</td><td class="num">%d</td></tr>'
             % (repo, repo, _sparkline(by_repo.get(repo, [])) or
                '<span class="muted">no point recorded</span>',
-               ("%s%%" % p["lines"]) if p else '<span class="muted">-</span>',
+               ("%s%%" % p["lines"]) if p else
+               ('<span class="muted">%s</span>' % why_clause(repo)
+                if repo in pending and why_clause(repo) else '<span class="muted">-</span>'),
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
                if isinstance(commits, int) else "unread",
+               ("%d" % ranks[repo]) if repo in ranks else '<span class="muted">-</span>',
                len(by_repo.get(repo, []))))
     html = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -316,14 +324,20 @@ def render(history, generated_at=None):
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 128px; }
  .muted { color: #777; font-size: .85rem; }
- .bubbles { margin: 6px 0 14px; }
+ .bubbles { margin: 6px 0 10px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
+ /* What the chart's shapes are, one short item each, no sentence around them
+    (Irvan, app chat 2026-12-27 00:08). */
+ ul.key { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 14px; padding: 0;
+          list-style: none; font-size: .85rem; color: #555; }
+ ul.key li { white-space: nowrap; }
 
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
 %(bubbles)s
+<ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
 <div class="table-scroll">
 <table>
@@ -332,14 +346,7 @@ def render(history, generated_at=None):
 %(rows)s
 </tbody></table>
 </div>
-<p class="note">The history starts on <strong>%(started)s</strong>. Each repository with a coverage
-gate writes one point per run into its own <code>coverage-history.json</code>, and this page reads
-those files; nothing before that date can be drawn, because no run recorded it. A gap in a line is
-a run that recorded nothing, not a straight segment through it.</p>
-<p class="note">%(pending)s</p>
-
 <p class="note">%(activity)s</p>
-<p class="note">%(nogate)s</p>
 <p class="note">%(tests_nogate)s</p>
 <p class="note">%(onepage)s</p>
 <p class="note">%(disagree)s</p>
@@ -347,15 +354,12 @@ a run that recorded nothing, not a straight segment through it.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="6">no measurement recorded yet</td></tr>',
-       "started": started, "stamp": stamp,
+       "stamp": stamp,
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" width="400" height="452" '
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
                    '</figure>' % {"q": "'"}),
-       "nogate": ("No coverage gate, so no line: %s." %
-                  ", ".join(r for r in no_gate if r not in NO_GATE_WITH_TESTS))
-                 if [r for r in no_gate if r not in NO_GATE_WITH_TESTS] else "",
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
        "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
@@ -367,9 +371,6 @@ a run that recorded nothing, not a straight segment through it.</p>
                                                       "gate found" if d["probe"] else "no gate found",
                                                       "yes" if d["listed"] else "no")
                               for d in disagreements)) if disagreements else "",
-       "pending": ("Gated and no point recorded yet, so there is nothing to draw for it: %s." %
-                   ", ".join("%s (%s) - %s" % (r, GATES.get(r, ""), why_clause(r))
-                             for r in pending)) if pending else "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.

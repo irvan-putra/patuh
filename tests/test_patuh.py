@@ -4147,11 +4147,13 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(50.0, got["branches"])
         self.assertEqual(100.0, got["functions"])
 
-    def test_a_repository_with_no_gate_is_named_not_drawn_at_zero(self):
+    def test_a_repository_with_no_gate_is_not_drawn_at_zero(self):
+        # Irvan, app chat 2026-12-27 00:07: the sentence naming them goes. The fact stays in
+        # the file; the page neither draws them nor names them.
         self.history["no_gate"] = ["tumpuk"]
         page = self.mod.render(self.history)
-        self.assertIn("No coverage gate, so no line: tumpuk.", page)
         self.assertNotIn(">tumpuk<", page, "a repository with no gate must not be a row")
+        self.assertNotIn("tumpuk", page, "and it is not named in a note either")
 
     def test_a_gap_breaks_the_line(self):
         pts = [self.point(run_id=1, when="2026-12-26T00:00:00Z"),
@@ -4169,9 +4171,13 @@ class CoverageHistoryTests(unittest.TestCase):
         page = self.mod.render(self.history)
         self.assertIn("<strong>1 of %d</strong>" % len(self.mod.GATES), page)
 
-    def test_the_page_says_when_the_history_starts(self):
+    def test_the_page_carries_no_history_paragraph(self):
+        # Irvan, app chat 2026-12-27 00:07: the paragraph goes in full, and so does the code
+        # that built it. The date stays in the file, not on the page.
         page = self.mod.render(self.history)
-        self.assertIn("The history starts on <strong>2026-12-26</strong>", page)
+        self.assertNotIn("The history starts on <strong>", page)
+        self.assertNotIn("The history starts on <strong>",
+                         open("tools/coverage_history.py").read())
 
     # Each repository writes its own file in its own run; the collector only
     # reads them (Irvan, app chat 2026-12-26 18:52).
@@ -4193,9 +4199,10 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(
             self.history, get=get, repos=[{"name": "kemas"}, {"name": "tumpuk"}])
         self.assertEqual(1, added)
-        self.assertEqual(["tumpuk"], no_gate, "a missing file is named as having no gate")
-        page = self.mod.render(self.history)
-        self.assertIn("No coverage gate, so no line: tumpuk.", page)
+        self.assertEqual(["tumpuk"], no_gate, "a missing file is recorded as having no gate")
+        self.assertIn("tumpuk", self.history["no_gate"],
+                      "the fact stays in the file even though the page no longer says it")
+        self.assertNotIn("No coverage gate", self.mod.render(self.history))
 
     def test_the_collector_does_not_read_its_own_merged_file(self):
         # patuh's own coverage-history.json holds every repository's points; reading it as
@@ -4373,7 +4380,11 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
         self.assertEqual([], no_gate, "it has a gate, so it must not be called gateless")
         self.assertEqual(["bidik"], self.history["pending"])
-        self.assertIn("Gated and no point recorded yet", self.mod.render(self.history))
+        page = self.mod.render(self.history)
+        self.assertNotIn("Gated and no point recorded yet", page)
+        self.assertIn('href="https://github.com/irvan-putra/bidik"', page,
+                      "it keeps its row")
+        self.assertIn("no point recorded", page, "and the row says why it has no line")
 
     def test_a_private_repository_is_never_collected_into_the_page(self):
         # The page is public, so naming a private repository would disclose its existence
@@ -4420,8 +4431,10 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(
             self.history, get=self.fake_get({}), repos=[{"name": "tuju"}])
         self.assertEqual([], no_gate, "it has a gate, so it is not named as having none")
-        self.assertIn("tuju", self.mod.render(self.history))
-        self.assertIn("Gated and no point recorded yet", self.mod.render(self.history))
+        page = self.mod.render(self.history)
+        self.assertIn('href="https://github.com/irvan-putra/tuju"', page,
+                      "the gated repository with no point keeps its row")
+        self.assertNotIn("Gated and no point recorded yet", page)
 
     # One line per repository (Irvan, app chat 2026-12-26 19:40: the aggregate is not
     # useful, he expects multiple lines in one chart).
@@ -4475,10 +4488,16 @@ class CoverageHistoryTests(unittest.TestCase):
             "sahut": {"reason": "unknown", "detail": "its last gate run was success"},
         }
         page = self.mod.render(self.history)
-        self.assertIn("bendang (tools/coverage_gate.py) - gate red at 87.4%", page)
-        self.assertIn("jin (ratchet) - never run (dispatch only)", page)
-        self.assertIn("cetakan (gradle jacoco verification) - no writer", page)
-        self.assertIn("sahut (.c8rc.json) - unknown", page)
+        # The clause sits in the row's own cell now that the sentence is gone (Irvan, app chat
+        # 2026-12-27 00:07). The row is found by its link and read to its end.
+        def row(repo):
+            start = page.index('href="https://github.com/irvan-putra/%s"' % repo)
+            return page[start:page.index("</tr>", start)]
+        self.assertIn("gate red at 87.4%", row("bendang"))
+        self.assertIn("never run (dispatch only)", row("jin"))
+        self.assertIn("no writer", row("cetakan"))
+        self.assertIn('<span class="muted">-</span>', row("sahut"),
+                      "a reason it cannot name is left out, not invented")
 
     def test_a_gate_red_at_one_hundred_prints_no_figure(self):
         # A gate red at 100% is red for another reason, so that number is not what it is red at.
@@ -4492,19 +4511,18 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("The gate probe disagrees with the list", page)
         self.assertIn("tindak", page)
 
-    def test_tests_without_a_gate_are_named_apart_from_nothing_to_measure(self):
+    def test_tests_without_a_gate_are_named_and_the_plain_list_is_gone(self):
+        # Irvan, app chat 2026-12-27 00:07: the "no coverage gate, so no line" block goes. The
+        # tests-without-a-gate finding stays, because it answers a different question.
         self.history["no_gate"] = ["denting", "tumpuk"]
         page = self.mod.render(self.history)
         self.assertIn("Tests but no coverage gate", page)
-        self.assertIn("No coverage gate, so no line", page)
-        tail = page.split("No coverage gate, so no line")[1].split("</p>")[0]
-        self.assertNotIn("denting", tail, "a repository with tests is not in the plain list")
+        self.assertNotIn("No coverage gate, so no line", page)
 
     def test_a_gated_repository_with_no_point_is_named_and_gets_no_line(self):
         self.assertEqual("", self.mod._sparkline([]))
         self.history["points"] = [self.point()]
         page = self.mod.render(self.history)
-        self.assertIn("Gated and no point recorded yet", page)
         self.assertIn("tuju", page, "the gated repository with no point is named")
         self.assertIn("no point recorded", page, "its row says so rather than drawing a line")
 
@@ -4565,6 +4583,59 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("Uncovered lines up the side", page)
         self.assertNotIn("<figcaption", page)
         self.assertNotIn("figcaption", open("tools/coverage_history.py").read())
+
+    def test_the_page_carries_no_pending_sentence(self):
+        # Irvan, app chat 2026-12-27 00:07: the block goes in full, and the code that built it.
+        # The condition he set is that cetakan must not disappear with it: its row stays, and
+        # its state sits in the row's own cell.
+        self.history["pending_reasons"] = {
+            "cetakan": {"reason": "no writer", "detail": "nothing writes a point"}}
+        page = self.mod.render(self.history)
+        self.assertNotIn("Gated and no point recorded yet", page)
+        self.assertNotIn("Gated and no point recorded yet",
+                         open("tools/coverage_history.py").read())
+        start = page.index('href="https://github.com/irvan-putra/cetakan"')
+        row = page[start:page.index("</tr>", start)]
+        self.assertIn("no point recorded", row, "its row says it has no line")
+        self.assertIn("no writer", row, "and the row says why")
+
+    def test_the_page_carries_no_gateless_sentence(self):
+        # Irvan, app chat 2026-12-27 00:07: the block goes in full, and the code that built it.
+        # The list stays in the file.
+        self.history["no_gate"] = ["tumpuk", "denting"]
+        page = self.mod.render(self.history)
+        self.assertNotIn("No coverage gate, so no line", page)
+        self.assertNotIn("No coverage gate, so no line",
+                         open("tools/coverage_history.py").read())
+        self.assertEqual(["tumpuk", "denting"], self.history["no_gate"],
+                         "the fact stays in the file")
+
+    def test_the_key_under_the_chart_is_three_short_items(self):
+        # Irvan, app chat 2026-12-27 00:08: what the shapes mean comes back as short items,
+        # not as a sentence and with no framing words around them.
+        page = self.mod.render(self.history)
+        start = page.index('<ul class="key">')
+        key = page[start:page.index("</ul>", start)]
+        self.assertIn("<li>bubble size = lines of code</li>", key)
+        self.assertIn("<li>ring = its gate</li>", key)
+        self.assertIn("<li>pie = its languages</li>", key)
+        self.assertEqual(3, key.count("<li>"))
+        self.assertLess(len(key), 200, "a key block, not a paragraph")
+
+    def test_every_row_has_a_cell_for_every_column(self):
+        # Found 2026-12-27 00:10 on the served page: the rank and the point count shared one
+        # cell, so the table promised six columns and drew five.
+        self.history["points"] = [self.point(repo="kemas")]
+        self.history["ranks"] = {"kemas": 3}
+        page = self.mod.render(self.history)
+        headers = len(__import__("re").findall(r'<th scope="col">', page))
+        rows = __import__("re").findall(r"<tr><th scope=\"row\">.*?</tr>", page, __import__("re").S)
+        self.assertEqual(headers, 6)
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertEqual(headers, len(__import__("re").findall(r"<t[dh][ >]", row)), row[:80])
+        kemas = [r for r in rows if ">kemas<" in r][0]
+        self.assertIn(">3<", kemas, "the rank is the one the chart drew")
 
     def test_the_page_does_not_explain_where_the_early_points_came_from(self):
         # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
