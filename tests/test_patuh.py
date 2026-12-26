@@ -4168,6 +4168,16 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["points"] = [self.point()]  # a hand point, no counts
         self.assertIn("no aggregate line to draw", self.mod.render(self.history))
 
+    def test_a_flat_line_is_said_to_be_the_whole_set_passing(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 100.0, 1000, 1000)]
+        page = self.mod.render(self.history, badge_ok={"kemas": True})
+        self.assertIn("a flat line here is the whole set passing", page)
+
+    def test_a_page_with_one_repository_below_one_hundred_does_not_say_that(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.0, 990, 1000)]
+        page = self.mod.render(self.history, badge_ok={"kemas": True})
+        self.assertNotIn("nowhere to move", page)
+
     def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
         hand = dict(self.point(), artifact="coverage-report")
         self.history["points"] = [hand]
