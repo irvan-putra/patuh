@@ -3243,3 +3243,112 @@ class FakeLineTests(unittest.TestCase):
 
 if __name__ == "__main__":
         unittest.main(verbosity=2)
+
+
+class IssueTypeTests(unittest.TestCase):
+    """A new issue says its kind and how its claims are supported (Irvan, 2026-12-26 11:00)."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T11:00:00+07:00"}
+    VOCAB = {"types": ["bug", "feature", "test", "docs", "chore", "refactor"],
+             "reasoning": ["MEASURED", "ARGUED", "ASSUMED"],
+             "reasoning_source_required": ["MEASURED"],
+             "reasoning_never_alone": ["ASSUMED"]}
+
+    def run_check(self, issues):
+        def post(query, variables):
+            return {"data": {"repository": {"issues": {"nodes": issues}}}}
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE, post=post, vocabulary=self.VOCAB)
+        return rep
+
+    def issue(self, number=1, created="2026-12-26T11:05:00+07:00", body=""):
+        return {"number": number, "createdAt": created, "bodyText": body}
+
+    def severities(self, rep, cid="issue-type"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def messages(self, rep, cid="issue-type"):
+        return " ".join(m for _, _, c, m in rep.rows if c == cid)
+
+    def test_a_kind_and_a_measured_claim_passes(self):
+        rep = self.run_check([self.issue(body="Type: bug\nMEASURED: the stack empties on reload - the 10:40 trace\n")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_no_kind_fails(self):
+        rep = self.run_check([self.issue(body="MEASURED: the stack empties - the trace\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("no Type: line", self.messages(rep))
+
+    def test_a_kind_outside_the_vocabulary_fails(self):
+        rep = self.run_check([self.issue(body="Type: improvement\nARGUED: it would read better\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("not one of", self.messages(rep))
+
+    def test_a_measured_claim_with_no_source_fails(self):
+        rep = self.run_check([self.issue(body="Type: bug\nMEASURED:\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("no source", self.messages(rep))
+
+    def test_an_assumption_alone_fails(self):
+        rep = self.run_check([self.issue(body="Type: feature\nASSUMED: people want this\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("only by ASSUMED", self.messages(rep))
+
+    def test_an_assumption_beside_a_measurement_passes(self):
+        rep = self.run_check([self.issue(body="Type: feature\nMEASURED: 3 of 4 callers pass null - the grep\nASSUMED: the fourth will too\n")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_an_issue_opened_before_the_rule_is_not_judged(self):
+        rep = self.run_check([self.issue(created="2026-12-26T10:30:00+07:00", body="no kind here\n")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_an_empty_vocabulary_fails_rather_than_passing(self):
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE,
+                               post=lambda q, v: {"data": {}}, vocabulary={})
+        self.assertIn("FAIL", self.severities(rep))
+
+
+class CommitTypeTests(unittest.TestCase):
+    """A commit subject starts with its kind (Irvan, 2026-12-26 11:00)."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T11:00:00+07:00"}
+    VOCAB = {"types": ["bug", "feature", "test", "docs", "chore", "refactor"]}
+
+    def run_check(self, commits):
+        def log(owner, name, workdir):
+            return commits
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "patuh"}], self.RULE, "/tmp", log=log, vocabulary=self.VOCAB)
+        return rep
+
+    def commit(self, subject, sha="abc1234", when="2026-12-26T11:10:00+07:00", author=("Irvan Putra", "i@x")):
+        return {"sha": sha, "subject": subject, "author_date": when, "author": author}
+
+    def severities(self, rep, cid="commit-type"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_subject_with_a_kind_passes(self):
+        rep = self.run_check([self.commit("bug: fix the empty navigation stack (#6)")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_subject_with_no_kind_fails(self):
+        rep = self.run_check([self.commit("Fix the empty navigation stack (#6)")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("do not start with a kind", " ".join(m for _, _, c, m in rep.rows if c == "commit-type"))
+
+    def test_a_commit_before_the_rule_is_not_judged(self):
+        rep = self.run_check([self.commit("Fix the stack (#6)", when="2026-12-26T10:40:00+07:00")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_bot_commit_is_exempt(self):
+        rep = self.run_check([self.commit("chore(deps): bump", author=("dependabot[bot]", "bot@github"))])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_merge_commit_is_exempt(self):
+        rep = self.run_check([self.commit("Merge pull request #9 from x/y")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_kind_outside_the_vocabulary_fails(self):
+        rep = self.run_check([self.commit("improvement: tidy (#6)")])
+        self.assertIn("FAIL", self.severities(rep))

@@ -430,6 +430,30 @@
       "reason": "A GraphQL read and a mutation are the same POST, so telling them apart means reading each query. The part that can be read is checked by patuh-writes-declared: every API write call and every GraphQL document in patuh.py and tools/, with the registry write to projects.json named as the one file write. What that check does not cover, and this entry keeps: a write made by hand, a write made by another program, and a write no source file shows.",
       "source": "README, and Irvan, WhatsApp 2026-11-23 13:13: patuh reports and proposes only; a new project gets his word first.",
       "narrowed_by": "patuh-writes-declared"
+    },
+    {
+      "id": "issue-states-its-kind",
+      "rule": "A new issue says what kind of work it is, Type: bug, feature, test, docs, chore or refactor, and how its claims are supported: a MEASURED claim names its source, an ARGUED claim is argued, and an ASSUMED claim may sit beside the others but never carry the issue alone.",
+      "kind": "check",
+      "check": "patuh:issue-type",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, for issues opened from 2026-12-26 11:00 onward",
+      "blind_spot": "It reads the label and that MEASURED has a source after it, not whether the measurement is real or the argument holds.",
+      "source": "Irvan, app chat 2026-12-26 11:00, approving the six kinds and the three labels. Both lists live in conventions.json vocabulary, so a new kind or label is one edit there and no code change; the start is the minute he approved, so no issue already written is judged."
+    },
+    {
+      "id": "commit-states-its-kind",
+      "rule": "A commit subject starts with the kind of work it is, like \"bug: fix the empty navigation stack (#6)\", using the same six kinds as an issue.",
+      "kind": "check",
+      "check": "patuh:commit-type",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, for commits written from 2026-12-26 11:00 onward",
+      "blind_spot": "It reads the prefix, not whether the commit is that kind of work.",
+      "source": "Irvan, app chat 2026-12-26 11:00: the type is the subject prefix. The kinds come from conventions.json vocabulary, so the vocabulary grows without a code change; bots and merge commits are exempt."
     }
   ]
 }
