@@ -3615,6 +3615,39 @@ def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
             % (enforced + judged, enforced, judged))
 
 
+def run_owner_checks(rep, conv, all_projects, repositories, listing_error=None):
+    """The checks that read the owner's repositories, each in its own try.
+
+    Fetched together, run apart: one check failing must not silence the others.
+    On 2026-12-26 a 403 on the listing inside one shared try left five checks
+    with nothing emitted, and the registry read that silence as five rules
+    whose check never ran - five FAILs for one failed read.
+    """
+    owner_checks = [
+        ("registry-coverage", "live owner inventory not verified",
+         lambda: check_registry_coverage(rep, all_projects, repositories,
+                                         lambda name: live_repo_state(conv["owner"], name))),
+        ("default-branch", "default branches not verified",
+         lambda: check_default_branch(rep, repositories, conv.get("default_branch", {}))),
+        ("fork-name", "fork names not verified",
+         lambda: check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))),
+        ("ai-declaration", "AI declarations not verified",
+         lambda: check_ai_declaration(rep, all_projects, repositories, conv.get("ai_declaration", {"owner": conv["owner"]}))),
+        ("upstream-contact", "upstream contacts not verified",
+         lambda: check_upstream_contact(rep, all_projects, conv.get("upstream_contact", {"owner": conv["owner"]}))),
+        ("idle-workflows", "idle workflows not verified",
+         lambda: check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))),
+    ]
+    for cid, why, run in owner_checks:
+        if listing_error is not None:
+            rep.add("(registry)", SKIP, cid, "%s: the owner listing could not be read: %s" % (why, listing_error))
+            continue
+        try:
+            run()
+        except Exception as e:
+            rep.add("(registry)", SKIP, cid, "%s: %s" % (why, e))
+
+
 # ---------------------------------------------------------------- main
 def load_json(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -3702,6 +3735,11 @@ def main(argv):
     cards = []
     apps_with_release = set()
     if not args.offline:
+        # The repository listing is fetched once, but each check gets its own
+        # try: one check failing must not silence the others. On 2026-12-26 a
+        # 403 on the listing inside one shared try left five checks with
+        # nothing emitted, and the registry read that silence as five rules
+        # whose check never ran - five FAILs for one failed read.
         try:
             repositories = []
             page = 1
@@ -3711,15 +3749,11 @@ def main(argv):
                 if len(batch) < 100:
                     break
                 page += 1
-            check_registry_coverage(rep, all_projects, repositories,
-                                    lambda name: live_repo_state(conv["owner"], name))
-            check_default_branch(rep, repositories, conv.get("default_branch", {}))
-            check_fork_names(rep, all_projects, repositories, conv.get("fork_names", {"owner": conv["owner"]}))
-            check_ai_declaration(rep, all_projects, repositories, conv.get("ai_declaration", {"owner": conv["owner"]}))
-            check_upstream_contact(rep, all_projects, conv.get("upstream_contact", {"owner": conv["owner"]}))
-            check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
+            listing_error = None
         except Exception as e:
-            rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
+            repositories = []
+            listing_error = e
+        run_owner_checks(rep, conv, all_projects, repositories, listing_error)
         # Its own try: a listing that fails must not hide the token check, and
         # the registry would read a hidden check as a rule nothing enforces.
         try:

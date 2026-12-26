@@ -3417,3 +3417,29 @@ class SmellTests(unittest.TestCase):
             out = _json.load(f)
         self.assertEqual(1, len(out["flagged"]))
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
+
+
+class OwnerChecksIsolationTests(unittest.TestCase):
+    """One failed read must not silence the checks beside it (found in CI, 2026-12-26 11:12)."""
+
+    CONV = {"owner": "irvan-putra"}
+
+    def test_a_failed_listing_skips_every_check_it_would_have_fed(self):
+        rep = patuh.Report()
+        patuh.run_owner_checks(rep, self.CONV, [], [], listing_error=RuntimeError("403 Forbidden"))
+        skipped = {c for _, s, c, _ in rep.rows if s == "SKIP"}
+        self.assertEqual({"registry-coverage", "default-branch", "fork-name", "ai-declaration",
+                          "upstream-contact", "idle-workflows"}, skipped)
+        self.assertIn("403", " ".join(m for _, _, c, m in rep.rows if c == "default-branch"))
+
+    def test_one_check_raising_does_not_stop_the_next(self):
+        rep = patuh.Report()
+        real = patuh.check_default_branch
+        patuh.check_default_branch = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+        try:
+            patuh.run_owner_checks(rep, self.CONV, [], [{"name": "patuh", "default_branch": "main"}])
+        finally:
+            patuh.check_default_branch = real
+        rows = {(c, s) for _, s, c, _ in rep.rows}
+        self.assertIn(("default-branch", "SKIP"), rows)
+        self.assertIn(("ai-declaration", "PASS"), rows)
