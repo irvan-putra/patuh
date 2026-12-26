@@ -671,7 +671,7 @@
       "kind": "android-app",
       "module": "app",
       "package_expected": "com.vanipy.sapi",
-      "package_note": "applicationId moved com.irvanputra.sapi -> com.vanipy.sapi by owner decision 2026-11-20; the app had not been installed, so no data migration was needed. Local-only tester: talks to a backend on 127.0.0.1 over adb reverse, credentials stay on the computer.",
+      "package_note": "Local-only tester: talks to a backend on 127.0.0.1 over adb reverse, credentials stay on the computer.",
       "label_expected": "sapi bca sandbox",
       "permissions_baseline": [
         "android.permission.INTERNET"
