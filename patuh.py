@@ -1915,7 +1915,7 @@ def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owne
         late = [c for c in late if not (c.get("subject") or "").startswith("Merge ")]
         missed = []
         for c in late:
-            named = named_issue(c, name)
+            named = named_issue(c, "%s/%s" % (owner, name))
             if named is None:
                 unnamed += 1
                 continue
