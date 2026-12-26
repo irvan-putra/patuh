@@ -376,15 +376,25 @@ def render(history, generated_at=None):
         # Six cells for six columns: the rank and the point count used to share one cell, so
         # the header promised a column the rows did not have (found 2026-12-27 00:10, on the
         # served page). The rank is the one the chart drew; a repository with no rank says so.
+        def latest_cell(repo, p):
+            """The Latest cell: a figure, or what stands where the figure would be."""
+            if p is None:
+                if repo in pending and why_clause(repo):
+                    return '<span class="muted">%s</span>' % why_clause(repo)
+                return '<span class="muted">-</span>'
+            if not p.get("lines_total"):
+                # A percentage of nothing is not a measurement: a point with no measurable lines
+                # must not read as zero (Irvan, app chat 2026-12-27 00:42).
+                return '<span class="muted">no lines measured</span>'
+            return "%s%%" % p["lines"]
+
         rows.append(
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
             '<td class="spark-cell">%s</td><td class="num">%s</td><td class="num">%s</td>'
             '<td class="num">%s</td><td class="num">%d</td></tr>'
             % (repo, repo, _sparkline(by_repo.get(repo, [])) or
                '<span class="muted">no point recorded</span>',
-               ("%s%%" % p["lines"]) if p else
-               ('<span class="muted">%s</span>' % why_clause(repo)
-                if repo in pending and why_clause(repo) else '<span class="muted">-</span>'),
+               latest_cell(repo, p),
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
                if isinstance(commits, int) else "unread",
                ("%d" % ranks[repo]) if repo in ranks else '<span class="muted">-</span>',

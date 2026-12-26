@@ -3507,6 +3507,34 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual({palette["Pkl"], palette["Nim"], palette["HTML"]},
                          {colour for colour, _ in parts})
 
+    def test_a_frame_that_shows_nothing_new_is_dropped(self):
+        # Irvan, app chat 2026-12-27 00:42: thirteen identical frames held one picture for
+        # 1.95 s of a 4.5 s loop. A repeated picture is not a frame.
+        from PIL import Image as _Image
+        a = _Image.new("RGB", (4, 4), "white")
+        b = _Image.new("RGB", (4, 4), "black")
+        self.assertEqual(3, len(self.mod.distinct_frames([a, a, b, b, a])),
+                         "the first of each run is kept, the repeats are not")
+        self.assertEqual(1, len(self.mod.distinct_frames([a, a, a])),
+                         "a loop with one picture is one frame, not a still that repeats")
+        self.assertEqual([], self.mod.distinct_frames([]), "no frames in, no frames out")
+
+    def test_a_box_with_no_names_is_not_drawn(self):
+        # Irvan, app chat 2026-12-27 00:42: cetakan wrote its first point, so the unmeasured
+        # list went empty under its own heading and the heading stayed.
+        rows = [{"repo": "kemas", "uncovered": 40, "lines_total": 400, "commits": 9,
+                 "lines": 90.0, "parts": [("#3572A5", 1.0)]}]
+        clean = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertEqual([], clean.boxes, "nothing to say, so no box")
+        rows.append({"repo": "bidik", "uncovered": 0, "lines_total": 300, "commits": 3,
+                     "lines": 100.0, "parts": [("#3572A5", 1.0)]})
+        got = self.mod.frame(rows, "", [], ["cetakan"], lambda repo: None)
+        self.assertEqual(2, len(got.boxes), "both lists have names, so both boxes are drawn")
+        self.assertTrue(any("Not measured yet" in b for b in got.boxes),
+                        "the unmeasured list has a name, so its box is drawn")
+        only_clean = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertEqual(1, len(only_clean.boxes), "the empty one is still skipped")
+
     def test_a_language_is_the_same_colour_in_every_pie(self):
         palette = self.mod.palette_for({"Pkl": 1, "Kotlin": 2})
         first = self.mod.slices({"Pkl": 3, "Kotlin": 1}, palette)
@@ -4595,6 +4623,16 @@ class CoverageHistoryTests(unittest.TestCase):
         page = self.mod.render(self.history)
         self.assertIn("Tests but no coverage gate", page)
         self.assertNotIn("No coverage gate, so no line", page)
+
+    def test_a_point_with_no_measurable_lines_is_not_drawn_as_zero(self):
+        # Irvan, app chat 2026-12-27 00:42: a percentage of nothing is not a measurement. bayang
+        # is a real zero (0 of 1714 lines); a point carrying no lines at all must not look the
+        # same as it.
+        self.history["points"] = [dict(self.point(repo="kemas"), lines=0.0,
+                                       lines_total=0, lines_covered=0)]
+        page = self.mod.render(self.history)
+        self.assertIn("no lines measured", page)
+        self.assertNotIn(">0.0%<", page)
 
     def test_a_gated_repository_with_no_point_is_named_and_gets_no_line(self):
         self.assertEqual("", self.mod._sparkline([]))
