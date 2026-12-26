@@ -244,6 +244,10 @@ def render(history, generated_at=None):
     ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
     disagreements = history.get("gate_disagreements") or []
     reasons = history.get("pending_reasons") or {}
+    bubbles_meta = history.get("bubbles") or {}
+    loop_note = ("The loop plays %s frames in %s seconds." % (bubbles_meta.get("frames"),
+                                                             bubbles_meta.get("seconds"))
+                 if bubbles_meta.get("frames") else "")
     series = {}
     for p in points:
         if p.get("lines") is not None:
@@ -352,10 +356,10 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'repository\'s languages and the ring is its gate. Repositories with nothing '
                    'uncovered are not plotted at all: they are named in the box under the chart, '
                    'with the count, so one large debt cannot flatten the rest. '
-                   'The frames are every recorded sample in time order and then play back in '
-                   'reverse, so the loop has no jump.</figcaption>'
+                   'The frames walk the points in order and then play back in reverse, so the '
+                   'loop has no jump. %(loopnote)s</figcaption>'
                    '</figure>'
-                   % {"q": "'"}),
+                   % {"q": "'", "loopnote": loop_note}),
        "nogate": ("No coverage gate, so no line: %s." %
                   ", ".join(r for r in no_gate if r not in NO_GATE_WITH_TESTS))
                  if [r for r in no_gate if r not in NO_GATE_WITH_TESTS] else "",

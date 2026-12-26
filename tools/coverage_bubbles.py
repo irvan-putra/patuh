@@ -600,7 +600,8 @@ def main(argv=None):
     plotted_now, _zero = split_zero(rows)
     ranked = sorted(plotted_now, key=lambda r: (-r["commits"], r["repo"]))
     history["ranks"] = {row["repo"]: i + 1 for i, row in enumerate(ranked)}
-    history["bubbles"] = {"frames": len(images), "unread": unread,
+    history["bubbles"] = {"frames": len(cycle), "unread": unread,
+                          "seconds": round(len(cycle) * per_frame / 1000.0, 1),
                           "on": datetime.date.today().isoformat()}
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=1)
