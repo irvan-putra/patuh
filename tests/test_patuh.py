@@ -2748,6 +2748,18 @@ class CommitTitleTests(unittest.TestCase):
         rep = self.run_check([self.commit("Fine (#6)")], rule={"owner": "irvan-putra"})
         self.assertEqual(["FAIL"], self.severities(rep))
 
+    def test_a_commit_named_as_not_amendable_is_skipped(self):
+        rule = dict(self.RULE, cannot_be_amended=[
+            {"repo": "patuh", "sha": "a" * 40,
+             "why": "pushed before this half of the rule; main is a protected branch"}])
+        rep = self.run_check([self.commit("No issue here")], rule=rule)
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_not_amendable_entry_with_no_reason_fails(self):
+        rule = dict(self.RULE, cannot_be_amended=[{"repo": "patuh", "sha": "a" * 40}])
+        rep = self.run_check([self.commit("Fine (#6)")], rule=rule)
+        self.assertIn("FAIL", self.severities(rep))
+
     def test_a_history_that_cannot_be_read_fails(self):
         rep = patuh.Report()
 

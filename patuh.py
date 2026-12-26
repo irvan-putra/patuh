@@ -1783,6 +1783,19 @@ def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rul
                       r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+")
     bot_patterns = (identity_rule or {}).get("bot_patterns") or ["[bot]", "noreply@github.com",
                                                                 "actions@github.com"]
+    # A commit that cannot be amended is named, with its reason, rather than
+    # taught to pass: main is a protected branch on every repository, so a
+    # message already pushed cannot be rewritten.
+    skip = set()
+    for entry in rule.get("cannot_be_amended") or []:
+        repo = str((entry or {}).get("repo") or "").strip()
+        sha = str((entry or {}).get("sha") or "").strip()
+        why = str((entry or {}).get("why") or "").strip()
+        if not repo or not sha or not why:
+            rep.add("(registry)", FAIL, "commit-title",
+                    "an entry in commit_titles.cannot_be_amended names no repository, no sha or no reason")
+            continue
+        skip.add((repo, sha))
 
     def is_bot(who, email):
         for p in bot_patterns:
@@ -1806,6 +1819,8 @@ def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rul
         scanned += 1
         late = []
         for c in commits:
+            if (name, c.get("sha")) in skip:
+                continue
             when = _parse_iso(c.get("date"))
             if when is None or when < since:
                 continue
@@ -1837,8 +1852,9 @@ def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rul
     else:
         rep.add("(registry)", PASS, "commit-title",
                 "every one of %d commits since %s names its issue, across %d repositories "
-                "(bots and merge commits exempt; pull request titles are not read)"
-                % (judged, rule.get("since"), scanned))
+                "(bots and merge commits exempt, %d commit(s) named as not amendable; pull request "
+                "titles are not read)"
+                % (judged, rule.get("since"), scanned, len(skip)))
 
 
 _ISSUE_TITLE = re.compile(r"\(#([0-9]+)\)")
