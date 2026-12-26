@@ -1022,7 +1022,6 @@
   "buat",
   "code4nation.id",
   "denting",
-  "gitsafescan",
   "gotong",
   "hackathonmerdeka.id",
   "haskell-intro",
@@ -1068,10 +1067,6 @@
   "tuju"
  ],
  "gates": {
-  "PL101ProjectTemplate": {
-   "gate": false,
-   "on": "2026-12-26"
-  },
   "adaptek": {
    "gate": false,
    "on": "2026-12-26"
@@ -1104,6 +1099,10 @@
    "gate": false,
    "on": "2026-12-26"
   },
+  "buat": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
   "cabang": {
    "gate": true,
    "on": "2026-12-26"
@@ -1132,12 +1131,12 @@
    "gate": true,
    "on": "2026-12-26"
   },
-  "fantasi": {
+  "endus": {
    "gate": true,
    "on": "2026-12-26"
   },
-  "gitsafescan": {
-   "gate": false,
+  "fantasi": {
+   "gate": true,
    "on": "2026-12-26"
   },
   "gotong": {
@@ -1224,6 +1223,10 @@
    "gate": false,
    "on": "2026-12-26"
   },
+  "naung": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
   "pangkas": {
    "gate": false,
    "on": "2026-12-26"
@@ -1233,6 +1236,10 @@
    "on": "2026-12-26"
   },
   "picu": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "PL101ProjectTemplate": {
    "gate": false,
    "on": "2026-12-26"
   },
@@ -1325,14 +1332,6 @@
    "on": "2026-12-26"
   },
   "wanda": {
-   "gate": false,
-   "on": "2026-12-26"
-  },
-  "buat": {
-   "gate": false,
-   "on": "2026-12-26"
-  },
-  "naung": {
    "gate": false,
    "on": "2026-12-26"
   }

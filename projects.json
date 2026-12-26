@@ -186,8 +186,8 @@
       "archived": false
     },
     {
-      "app": "gitsafescan",
-      "repo": "gitsafescan",
+      "app": "endus",
+      "repo": "endus",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",

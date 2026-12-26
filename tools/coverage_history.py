@@ -534,7 +534,7 @@ GATES = {
 # Tests but no coverage gate at all: a different finding from "gated but not measured", and it
 # keeps its own line (Irvan, 2026-12-26 21:31). The other ungated repositories have nothing to
 # measure.
-NO_GATE_WITH_TESTS = ("denting", "gitsafescan", "munyuk", "naung", "pangkas", "patuh",
+NO_GATE_WITH_TESTS = ("denting", "munyuk", "naung", "pangkas", "patuh",
                       "sumo", "tangkai", "wanda")
 GATE_CACHE_DAYS = 7
 _UNREAD = object()
