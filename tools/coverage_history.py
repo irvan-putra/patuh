@@ -302,8 +302,11 @@ a run that recorded nothing, not a straight segment through it.</p>
                    '<figcaption>Uncovered lines up the side on a square-root scale, activity rank '
                    'across with the busiest at the left (ranked on commits in the last thirty '
                    'days, ties by name), bubble size is lines of code, the bubble is a pie of the '
-                   'repository\'s languages and the ring is its gate. The frames are every '
-                   'recorded sample in time order; the still is the first frame.</figcaption>'
+                   'repository\'s languages and the ring is its gate. Repositories with nothing '
+                   'uncovered are counted in the marked cluster on the baseline rather than '
+                   'plotted, so one large debt cannot flatten the rest; the table names them. '
+                   'The frames are every recorded sample in time order; the still is the first '
+                   'frame.</figcaption>'
                    '</figure>'
                    % {"q": "'"}),
        "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",

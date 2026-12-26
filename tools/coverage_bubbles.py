@@ -275,7 +275,13 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
-    top_uncovered = max([r["uncovered"] for r in rows] + [1])
+    # Repositories with nothing uncovered are counted in one marked cluster on the baseline
+    # instead of being plotted: with most of them at zero, one outlier set the scale and every
+    # other bubble was squashed into the bottom fifth where the names collided (Irvan, app chat
+    # 2026-12-26 21:21). The cluster says how many, and the table names them.
+    plotted = [r for r in rows if r["uncovered"] > 0]
+    at_zero = [r for r in rows if r["uncovered"] == 0]
+    top_uncovered = max([r["uncovered"] for r in plotted] + [1])
     def y_uncovered(value):
         return bottom - (bottom - top) * math.sqrt(max(0.0, value) / float(top_uncovered))
     ticks = [t for t in (0, 1, 10, 100, 1000, 10000) if t <= top_uncovered]
@@ -285,7 +291,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         y = y_uncovered(value)
         d.line([left, y, right, y], fill="#e6e6e6")
         d.text((left - 30, y - 6), str(value), font=small, fill="#666")
-    biggest = max([r["lines_total"] for r in rows] + [1])
+    biggest = max([r["lines_total"] for r in plotted] + [1])
     # The horizontal axis is each repository's rank by activity, evenly spaced, so the
     # hundred-commit cap no longer piles bubbles on the right (Irvan, app chat 2026-12-26 20:28).
     count = max(1, len(rows))
@@ -305,7 +311,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # move between frames for no reason.
     for i, row in enumerate(sorted(rows, key=lambda r: (-r["commits"], r["repo"]))):
         row["rank"] = i + 1
-    for row in sorted(rows, key=lambda r: -r["lines_total"]):
+    for row in sorted(plotted, key=lambda r: -r["lines_total"]):
         rank = row.get("rank", 1)
         r = radius(row["lines_total"], biggest)
         x = left + (right - left) * ((rank - 1) / float(max(1, count - 1)))
@@ -321,8 +327,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # measured at the size the label is drawn at, a label shrinks to a readable floor, and it
     # hides rather than overlap. The ring is the gate and is never covered.
     boxes = []
-    circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in rows]
-    order = sorted(rows, key=lambda r: (-r["lines_total"], r["repo"]))
+    circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in plotted]
+    if at_zero:
+        # The cluster's marker and its caption are reserved first, so a name never lands on
+        # them (found 2026-12-26 21:22: "kemas" was drawn over the cluster caption).
+        boxes.append((left + 14, bottom - 20, left + 14 + 18 + 70, bottom - 2))
+    order = sorted(plotted, key=lambda r: (-r["lines_total"], r["repo"]))
     named = 0
     for row in order[:10]:
         x, y, r = row["xy"]
@@ -343,6 +353,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.line([a, b], fill="#b9b9b9")
         d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
         named += 1
+    # The cluster on the baseline: how many repositories have nothing left uncovered.
+    if at_zero:
+        cx, cy = left + 26, bottom - 8
+        d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill="#7a7a7a")
+        d.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill="white")
+        d.text((cx + 10, cy - 5), "%d at 0 uncovered" % len(at_zero), font=small, fill="#444")
     # The grey band: a gate and nothing measured, so it cannot sit on the axis.
     d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
     d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
