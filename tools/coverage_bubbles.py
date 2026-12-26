@@ -402,6 +402,11 @@ def main(argv=None):
     images[0].save(still)
     images[0].save(gif, save_all=True, append_images=images[1:], duration=900, loop=0,
                    optimize=True, disposal=2)
+    # The rank is written down beside the commit count it came from, so the table and the
+    # chart read one source instead of each deciding for itself (2026-12-26 20:58: the
+    # table said "unread" for repositories the chart had ranked).
+    ranked = sorted(rows, key=lambda r: (-r["commits"], r["repo"]))
+    history["ranks"] = {row["repo"]: i + 1 for i, row in enumerate(ranked)}
     history["bubbles"] = {"frames": len(images), "unread": unread,
                           "on": datetime.date.today().isoformat()}
     with open(args.history, "w", encoding="utf-8") as f:

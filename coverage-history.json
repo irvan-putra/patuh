@@ -1402,6 +1402,91 @@
    "commits": 95,
    "capped": false,
    "on": "2026-12-26"
+  },
+  "bidik": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "cabang": {
+   "commits": 87,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "daya": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "denyut": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "dinding": {
+   "commits": 37,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "fantasi": {
+   "commits": 62,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "himpun": {
+   "commits": 39,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "kaji": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "kokok": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "masak": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "menit": {
+   "commits": 84,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "simak": {
+   "commits": 68,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "singkap": {
+   "commits": 43,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "tanah": {
+   "commits": 25,
+   "capped": false,
+   "on": "2026-12-26"
+  },
+  "tengok": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "tindak": {
+   "commits": 100,
+   "capped": true,
+   "on": "2026-12-26"
+  },
+  "tumbuh": {
+   "commits": 73,
+   "capped": false,
+   "on": "2026-12-26"
   }
  },
  "languages": {
@@ -1546,6 +1631,182 @@
     "Pkl": 1744
    },
    "on": "2026-12-26"
+  },
+  "bidik": {
+   "bytes": {
+    "Kotlin": 1357667,
+    "C": 533104,
+    "Python": 48697,
+    "Shell": 37540,
+    "JavaScript": 34299,
+    "HTML": 3672,
+    "CMake": 929
+   },
+   "on": "2026-12-26"
+  },
+  "cabang": {
+   "bytes": {
+    "Python": 63763,
+    "JavaScript": 63621,
+    "Java": 62752,
+    "HTML": 57896,
+    "Shell": 23765,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "daya": {
+   "bytes": {
+    "Python": 251528,
+    "HTML": 83198,
+    "JavaScript": 76114,
+    "Java": 38986,
+    "Shell": 26864,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "denyut": {
+   "bytes": {
+    "JavaScript": 1287225,
+    "Python": 279778,
+    "Java": 201593,
+    "Shell": 44589,
+    "HTML": 3863,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "dinding": {
+   "bytes": {
+    "JavaScript": 27955,
+    "Python": 22303,
+    "Shell": 22122,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "fantasi": {
+   "bytes": {
+    "JavaScript": 141151,
+    "Python": 57958,
+    "Shell": 18207
+   },
+   "on": "2026-12-26"
+  },
+  "himpun": {
+   "bytes": {
+    "HTML": 7297897,
+    "Python": 48885,
+    "Shell": 20917,
+    "JavaScript": 11501,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "kaji": {
+   "bytes": {
+    "HTML": 8267460,
+    "Python": 139629,
+    "JavaScript": 33833,
+    "Shell": 23166,
+    "CSS": 8027,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "kokok": {
+   "bytes": {
+    "Kotlin": 296489,
+    "Python": 93710,
+    "Java": 65952,
+    "Shell": 33581,
+    "HTML": 9255,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "masak": {
+   "bytes": {
+    "HTML": 875260,
+    "JavaScript": 196291,
+    "Python": 64018,
+    "CSS": 30450,
+    "Shell": 21694,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "menit": {
+   "bytes": {
+    "Java": 144772,
+    "Shell": 88949,
+    "Python": 44906,
+    "HTML": 8415,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "simak": {
+   "bytes": {
+    "Java": 106206,
+    "Python": 66680,
+    "Shell": 25736,
+    "JavaScript": 15543,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "singkap": {
+   "bytes": {
+    "HTML": 177931,
+    "JavaScript": 108376,
+    "Shell": 26814,
+    "Python": 22303,
+    "CSS": 4717
+   },
+   "on": "2026-12-26"
+  },
+  "tanah": {
+   "bytes": {
+    "Python": 53964,
+    "Shell": 21883,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "tengok": {
+   "bytes": {
+    "Java": 1016147,
+    "Python": 133937,
+    "Shell": 36617,
+    "JavaScript": 17504,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "tindak": {
+   "bytes": {
+    "Java": 300077,
+    "Python": 136535,
+    "JavaScript": 86436,
+    "Shell": 32498,
+    "TypeScript": 12314,
+    "HTML": 11755,
+    "CSS": 10912,
+    "Pkl": 709
+   },
+   "on": "2026-12-26"
+  },
+  "tumbuh": {
+   "bytes": {
+    "Java": 77969,
+    "HTML": 70450,
+    "Python": 37735,
+    "Shell": 17885,
+    "JavaScript": 10022
+   },
+   "on": "2026-12-26"
   }
  },
  "badges": {
@@ -1594,11 +1855,60 @@
   "onda": {
    "status": "failing",
    "color": "#D73A49"
-  }
+  },
+  "fantasi": null,
+  "tindak": null,
+  "himpun": null,
+  "tumbuh": null,
+  "kaji": null,
+  "daya": null,
+  "kokok": null,
+  "tengok": null,
+  "simak": null,
+  "cabang": null,
+  "singkap": null,
+  "tanah": null,
+  "denyut": null,
+  "masak": null,
+  "dinding": null,
+  "menit": null,
+  "bidik": null
  },
  "bubbles": {
   "frames": 8,
   "unread": [],
   "on": "2026-12-26"
+ },
+ "ranks": {
+  "bidik": 1,
+  "daya": 2,
+  "denyut": 3,
+  "kaji": 4,
+  "kapan": 5,
+  "kemas": 6,
+  "kenong": 7,
+  "kokok": 8,
+  "masak": 9,
+  "sanggup": 10,
+  "tengok": 11,
+  "tindak": 12,
+  "unggah": 13,
+  "onda": 14,
+  "cabang": 15,
+  "nada": 16,
+  "menit": 17,
+  "sambung": 18,
+  "semestanya": 19,
+  "tumbuh": 20,
+  "jumpa": 21,
+  "tagih": 22,
+  "tampung": 23,
+  "simak": 24,
+  "sapi": 25,
+  "fantasi": 26,
+  "singkap": 27,
+  "himpun": 28,
+  "dinding": 29,
+  "tanah": 30
  }
 }

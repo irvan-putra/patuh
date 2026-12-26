@@ -217,6 +217,12 @@ def render(history, generated_at=None):
     unread = sorted(history.get("unread", []))
     pending = sorted(history.get("pending", []))
     by_hand = [p for p in points if p.get("source") != "repo"]
+    # The commit count and the rank come from the same read: the bubble chart writes both
+    # into this file, and the table shows what it wrote rather than deciding again.
+    activity_cache = history.get("activity") or {}
+    ranks = history.get("ranks") or {}
+    no_activity = sorted(r for r in gated if not isinstance(
+        (activity_cache.get(r) or {}).get("commits"), int))
     started = history.get("started", "unknown")
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
@@ -252,7 +258,8 @@ def render(history, generated_at=None):
    .spark-cell { width: 84px; }
    /* The point count is the one column a phone can do without: the sparkline already
      shows the shape and the notes name anything unread. */
-   thead th:nth-child(5), tbody td:nth-child(5) { display: none; }
+   thead th:nth-child(5), tbody td:nth-child(5),
+   thead th:nth-child(6), tbody td:nth-child(6) { display: none; }
  }
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
@@ -269,7 +276,7 @@ def render(history, generated_at=None):
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
 <div class="table-scroll">
 <table>
-<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Points</th></tr></thead>
+<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Rank</th><th scope="col">Points</th></tr></thead>
 <tbody>
 %(rows)s
 </tbody></table>
@@ -281,11 +288,12 @@ a run that recorded nothing, not a straight segment through it.</p>
 <p class="note">%(hand)s</p>
 <p class="note">%(pending)s</p>
 <p class="note">%(unread)s</p>
+<p class="note">%(activity)s</p>
 <p class="note">%(nogate)s</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
-       '<tr><td colspan="5">no measurement recorded yet</td></tr>',
+       '<tr><td colspan="6">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp,
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
@@ -304,7 +312,9 @@ a run that recorded nothing, not a straight segment through it.</p>
                 "records its own." % (len(by_hand), started)) if by_hand else "",
        "pending": ("Has a coverage gate and has not written a point yet, so there is nothing to "
                    "draw for it: %s." % ", ".join(pending)) if pending else "",
-       "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else ""}
+       "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else "",
+       "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
+                    "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.
     return re.sub(r'\n<p class="note">\s*</p>', "", html)
 
