@@ -172,22 +172,45 @@ def frame(rows, when, legend, unmeasured, ring_for):
         r = radius(row["lines_total"], biggest)
         draw_pie(d, x, y, r, row["parts"], ring_for(row["repo"]))
         row["xy"] = (x, y, r)
-    # Names on the largest bubbles, skipped where a name would collide with one placed.
+    # Names below their own bubble, never over one (Irvan, app chat 2026-12-26 20:20:
+    # "the repo names are blocking the bubbles"). The ring is the gate and is the one
+    # thing the chart exists to show, so a name that would touch a bubble or another
+    # name is dropped, and the table underneath carries the full list.
+    circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in rows]
+
+    def touches_bubble(rect):
+        for cx, cy, cr in circles:
+            nx = max(rect[0], min(cx, rect[2]))
+            ny = max(rect[1], min(cy, rect[3]))
+            if (nx - cx) ** 2 + (ny - cy) ** 2 <= (cr + 3) ** 2:
+                return True
+        return False
+
     for row in sorted(rows, key=lambda r: -r["lines_total"])[:6]:
         x, y, r = row["xy"]
         text = row["repo"]
         box = d.textbbox((0, 0), text, font=f)
         w, h = box[2] - box[0], box[3] - box[1]
-        tx, ty = x + r + 4, y - h / 2.0 - 1
-        if tx + w > right - 2:
-            tx = x - r - 4 - w
-        ty = max(PLOT[1], min(ty, PLOT[3] - h))
-        rect = (tx - 2, ty - 2, tx + w + 2, ty + h + 2)
-        if any(not (rect[2] < o[0] or rect[0] > o[2] or rect[3] < o[1] or rect[1] > o[3]) for o in placed):
+        ty = y + r + 6
+        if ty + h > PLOT[3]:
+            continue                      # no room under the bubble: drop the name
+        # Still below the bubble, nudged sideways to clear a neighbour; a name that
+        # cannot clear one is dropped rather than stacked.
+        chosen = None
+        for shift in (0, -w / 2.0 - 3, w / 2.0 + 3, -w - 6, w + 6):
+            tx = max(left + 1, min(x - w / 2.0 + shift, right - w - 1))
+            rect = (tx - 2, ty - 2, tx + w + 2, ty + h + 2)
+            if touches_bubble(rect):
+                continue
+            if any(not (rect[2] < o[0] or rect[0] > o[2] or rect[3] < o[1] or rect[1] > o[3])
+                   for o in placed):
+                continue
+            chosen = (tx, rect)
+            break
+        if not chosen:
             continue
-        placed.append(rect)
-        d.rectangle(rect, fill="white")
-        d.text((tx, ty), text, font=f, fill="#111")
+        placed.append(chosen[1])
+        d.text((chosen[0], ty), text, font=f, fill="#111")
     # The grey band: a gate and nothing measured, so it cannot sit on the axis.
     d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
     d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
