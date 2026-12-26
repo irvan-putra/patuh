@@ -2857,6 +2857,155 @@ def check_roadmap_budget(rep, repositories, rule, post=None, owner=None):
                 "%d budget)" % (fail_at, judged, warned, buffer, budget))
 
 
+def check_issue_type(rep, repositories, rule, post=None, owner=None, vocabulary=None):
+    """A new issue says what kind of work it is, and how its claims are supported.
+
+    Irvan, app chat 2026-12-26 11:00: the six kinds and the three reasoning
+    labels are approved. An issue opened since carries "Type: <kind>" and at
+    least one reasoning label - MEASURED, ARGUED or ASSUMED - and a MEASURED
+    claim names its source. A change supported only by ASSUMED fails, because
+    an assumption alone is not support.
+
+    The vocabulary is read from conventions.json, never from here: a new kind
+    or label is one edit there and no code change.
+
+    The blind spot: it reads the labels and that MEASURED has a source after
+    it. It cannot read whether the measurement is real or the argument holds.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "issue-type",
+                "the rule names no start, so which issues it applies to is unproven")
+        return
+    vocab = vocabulary or {}
+    types = vocab.get("types") or []
+    labels = vocab.get("reasoning") or []
+    if not types or not labels:
+        rep.add("(registry)", FAIL, "issue-type",
+                "the vocabulary names no kinds or no reasoning labels, so nothing can be read")
+        return
+    type_re = re.compile(r"(?mi)^[ \t]*Type:[ \t]*(\S+)[ \t]*$")
+    label_re = re.compile(r"(?mi)^[ \t]*(" + "|".join(re.escape(l) for l in labels) + r"):[ \t]*(.*)$")
+    if post is None:
+        token = GH_TOKEN
+        if not token:
+            rep.add("(registry)", SKIP, "issue-type", "no token, so no issue body is read")
+            return
+        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+    judged, bad = 0, []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            reply = post(_PROVENANCE_Q, {"o": owner, "n": name}) or {}
+            if reply.get("errors"):
+                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+            issues = (((reply.get("data") or {}).get("repository") or {}).get("issues") or {}).get("nodes") or []
+        except Exception as e:
+            rep.add(name, FAIL, "issue-type",
+                    "the issue list could not be read, so its kinds are not proven: %s" % e)
+            bad.append(name)
+            continue
+        missing = []
+        for issue in issues:
+            opened = _parse_iso(issue.get("createdAt"))
+            if opened is None or opened < since:
+                continue
+            judged += 1
+            body = issue.get("bodyText") or ""
+            kind = type_re.search(body)
+            if not kind:
+                missing.append("#%d has no Type: line" % issue.get("number"))
+            elif kind.group(1).lower() not in [t.lower() for t in types]:
+                missing.append("#%d is Type: %s, which is not one of %s"
+                               % (issue.get("number"), kind.group(1), ", ".join(types)))
+            claims = [(m.group(1).upper(), m.group(2).strip()) for m in label_re.finditer(body)]
+            if not claims:
+                missing.append("#%d carries no reasoning label" % issue.get("number"))
+            else:
+                for label, rest in claims:
+                    if label in [x.upper() for x in (vocab.get("reasoning_source_required") or [])] and not rest:
+                        missing.append("#%d has a %s claim with no source" % (issue.get("number"), label))
+                only = {c[0] for c in claims}
+                alone = {x.upper() for x in (vocab.get("reasoning_never_alone") or [])}
+                if only and only <= alone:
+                    missing.append("#%d is supported only by %s" % (issue.get("number"), ", ".join(sorted(only))))
+        if missing:
+            bad.append(name)
+            rep.add(name, FAIL, "issue-type",
+                    "%d issue(s) opened since %s do not say their kind or their support: %s"
+                    % (len(missing), rule.get("since"), "; ".join(missing[:6])))
+    if bad:
+        rep.add("(registry)", FAIL, "issue-type",
+                "%d of %d repositories have an issue with no kind or no support" % (len(set(bad)), len(set(bad)) + 1))
+    else:
+        rep.add("(registry)", PASS, "issue-type",
+                "every one of %d issue(s) opened since %s names its kind and its support, from the "
+                "vocabulary in conventions.json" % (judged, rule.get("since")))
+
+
+def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=None, owner=None):
+    """A commit subject starts with the kind of work it is.
+
+    Irvan, app chat 2026-12-26 11:00: the type is the commit subject's prefix,
+    "bug: fix the empty navigation stack (#6)". The kinds come from
+    conventions.json, so the vocabulary grows without a code change.
+
+    The blind spot: it reads the prefix, not whether the commit is that kind of
+    work.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "commit-type",
+                "the rule names no start, so which commits it applies to is unproven")
+        return
+    types = (vocabulary or {}).get("types") or []
+    if not types:
+        rep.add("(registry)", FAIL, "commit-type",
+                "the vocabulary names no kinds, so no subject can be read")
+        return
+    prefix = re.compile(r"^(%s):\s+\S" % "|".join(re.escape(t) for t in types), re.I)
+    log = log or repo_commit_messages
+    judged, bad = 0, []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            commits = log(owner, name, workdir)
+        except Exception as e:
+            rep.add(name, FAIL, "commit-type",
+                    "history not read, so its subjects are not proven: %s" % e)
+            bad.append(name)
+            continue
+        missing = []
+        for c in commits:
+            when = _parse_iso(c.get("author_date") or c.get("date"))
+            if when is None or when < since:
+                continue
+            subject = c.get("subject") or ""
+            if subject.startswith("Merge ") or (c.get("author") or ("", ""))[0].endswith("[bot]"):
+                continue
+            judged += 1
+            if not prefix.match(subject):
+                missing.append("%s %r" % (c["sha"][:7], subject[:50]))
+        if missing:
+            bad.append(name)
+            rep.add(name, FAIL, "commit-type",
+                    "%d commit(s) since %s do not start with a kind: %s"
+                    % (len(missing), rule.get("since"), "; ".join(missing[:5])))
+    if bad:
+        rep.add("(registry)", FAIL, "commit-type",
+                "%d of %d repositories have a commit with no kind in its subject" % (len(set(bad)), len(set(bad)) + 1))
+    else:
+        rep.add("(registry)", PASS, "commit-type",
+                "every one of %d commit(s) since %s starts with a kind from conventions.json"
+                % (judged, rule.get("since")))
+
+
 def check_issue_provenance(rep, repositories, rule, post=None, owner=None, get=None):
     """A new issue says where it came from, and why it can be done later.
 
@@ -3609,6 +3758,16 @@ def main(argv):
             check_fake_line(rep, scoped, conv.get("fake_line", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "fake-line", "test files not checked for their line: %s" % e)
+        try:
+            check_issue_type(rep, scoped, conv.get("issue_type", {"owner": conv["owner"]}),
+                             vocabulary=conv.get("vocabulary"))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "issue-type", "issue kinds not verified: %s" % e)
+        try:
+            check_commit_type(rep, scoped, conv.get("commit_type", {"owner": conv["owner"]}),
+                              args.workdir, vocabulary=conv.get("vocabulary"))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "commit-type", "commit kinds not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
