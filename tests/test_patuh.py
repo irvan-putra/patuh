@@ -3068,16 +3068,16 @@ class IssueProvenanceTests(unittest.TestCase):
         return [s for _, s, c, _ in rep.rows if c == cid]
 
     def test_both_lines_passes(self):
-        rep = self.run_check([self.issue(body="From: the app chat, 10:50\nWhy later: it needs the budget number\n")])
+        rep = self.run_check([self.issue(body="From: the app chat, 10:50\nWhy later: it needs the budget number\nStandalone: yes\n")])
         self.assertEqual(["PASS"], self.severities(rep))
 
     def test_a_missing_line_fails(self):
-        rep = self.run_check([self.issue(body="From: the app chat\n")])
+        rep = self.run_check([self.issue(body="From: the app chat\nStandalone: yes\n")])
         self.assertIn("FAIL", self.severities(rep))
         self.assertIn("Why later:", " ".join(m for _, _, c, m in rep.rows if c == "issue-provenance"))
 
     def test_a_label_with_nothing_after_it_fails(self):
-        rep = self.run_check([self.issue(body="From: the app chat\nWhy later:\n")])
+        rep = self.run_check([self.issue(body="From: the app chat\nWhy later:\nStandalone: yes\n")])
         self.assertIn("FAIL", self.severities(rep))
 
     def test_an_issue_before_the_rule_is_not_judged(self):
@@ -3156,6 +3156,39 @@ class IssueSourceTests(unittest.TestCase):
     def test_an_issue_with_no_from_line_is_not_grouped(self):
         rep = self.run_check([self.issue(1, "no lines"), self.issue(2, "no lines either")])
         self.assertIn("PASS", [s for _, s, c, _ in rep.rows if c == "issue-sources"])
+
+
+class UnitTestsFirstTests(unittest.TestCase):
+    """Only browser or device tests, and no unit test (Irvan, 2026-12-26 10:55)."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T10:56:00+07:00"}
+
+    def run_check(self, paths, pushed="2026-12-26T11:30:00+07:00"):
+        def get(url):
+            return {"tree": [{"path": p, "type": "blob"} for p in paths]}
+        rep = patuh.Report()
+        patuh.check_unit_tests_first(rep, [{"name": "denting", "pushed_at": pushed}],
+                                     self.RULE, get=get)
+        return rep
+
+    def severities(self, rep, cid="unit-tests-first"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_repo_pushed_since_the_rule_with_only_browser_tests_fails(self):
+        rep = self.run_check(["tests/browser/a.test.cjs", "tests/browser/b.test.cjs"])
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_repo_untouched_since_the_rule_is_reported_not_failed(self):
+        rep = self.run_check(["tests/browser/a.test.cjs"], pushed="2026-12-25T10:00:00+07:00")
+        self.assertEqual(["WARN", "PASS"], self.severities(rep))
+
+    def test_a_repo_with_unit_tests_passes(self):
+        rep = self.run_check(["tests/browser/a.test.cjs", "core/engine.test.js"])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_repo_with_no_tests_at_all_is_not_this_rule(self):
+        rep = self.run_check(["README.md"])
+        self.assertEqual(["PASS"], self.severities(rep))
 
 
 if __name__ == "__main__":
