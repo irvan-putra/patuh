@@ -3182,6 +3182,14 @@ def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
                         "%s is judgement with no reason written down" % rid)
                 continue
             judged += 1
+            signal = str(entry.get("signal") or "").strip()
+            if signal.startswith("patuh:"):
+                # a signal beside a judgement rule narrows where to look; it has
+                # to be a check that exists, or it points at nothing
+                sid = signal.split(":", 1)[1]
+                if ('"%s"' % sid) not in source:
+                    rep.add("(rules)", FAIL, "rule-unknown-check",
+                            "%s names the signal %s, which patuh.py does not emit" % (rid, sid))
             rep.add("(rules)", INFO, "rule-judgement", "%s: %s" % (rid, reason))
             continue
         if kind != "check":
