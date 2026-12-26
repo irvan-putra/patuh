@@ -2591,6 +2591,7 @@ def check_fake_line(rep, repositories, rule, get=None, owner=None):
         return
     get = get or api_get
     read = missing_total = 0
+    warned = 0
     bad = []
     for r in sorted(repositories, key=lambda x: x["name"]):
         if r.get("fork"):
@@ -2630,6 +2631,7 @@ def check_fake_line(rep, repositories, rule, get=None, owner=None):
                     % (len(missing), ", ".join(missing[:6])
                        + (" and %d more" % (len(missing) - 6) if len(missing) > 6 else "")))
         else:
+            warned += len(missing)
             rep.add(name, WARN, "fake-line",
                     "%d browser or device test file(s) do not say what a fake would miss, which "
                     "predates the rule; they get the line with the next real change" % len(missing))
@@ -2639,9 +2641,9 @@ def check_fake_line(rep, repositories, rule, get=None, owner=None):
                 "repository pushed to since %s" % (missing_total, read, rule.get("since")))
     else:
         rep.add("(registry)", PASS, "fake-line",
-                "every browser or device test file in a repository pushed to since %s says what a "
-                "fake would miss (%d file(s) read; a file that predates the rule is reported, not "
-                "failed)" % (rule.get("since"), read))
+                "no browser or device test file in a repository pushed to since %s is missing its "
+                "line (%d file(s) read, %d reported as predating the rule and not failed)"
+                % (rule.get("since"), read, warned))
 
 
 def check_unit_tests_first(rep, repositories, rule, get=None, owner=None):
