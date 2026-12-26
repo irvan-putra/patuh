@@ -900,6 +900,11 @@ def main(argv=None):
             print("coverage: stopping: %d repository file(s) could not be read, so this build "
                   "cannot count the set" % len(skipped))
             return 1
+        # The points this run read have to be written down: the page is rendered from this file
+        # in a later step, and without the save it drew the previous build's points (found
+        # 2026-12-26 22:52, when the page showed fifteen repositories with no point that had
+        # written one: sahut's and tuju's were in their files and never reached the page).
+        save(history, args.history)
     if args.render:
         os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
         # No badge reads: the strip is gone (Irvan, app chat 2026-12-26 20:56), so a page

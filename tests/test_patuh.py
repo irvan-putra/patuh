@@ -4476,6 +4476,28 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("tuju", page, "the gated repository with no point is named")
         self.assertIn("no point recorded", page, "its row says so rather than drawing a line")
 
+    def test_collecting_writes_the_points_down_for_the_render_step(self):
+        # The page is rendered from the file in a later step, so a collect that does not save
+        # draws the previous build's points (2026-12-26 22:52: fifteen repositories read as
+        # having no point when they had written one).
+        import io, contextlib, tempfile, os as _os, json as _json
+        path = _os.path.join(tempfile.mkdtemp(), "h.json")
+        real_read_public, real_raw = self.mod._read_public, self.mod._read_raw
+        self.mod._read_public = lambda url, token=None: (
+            _json.dumps([{"name": "kemas"}]) if "repos?" in url
+            else _json.dumps({"points": [{"run_id": 1, "run_at": "2026-12-26T09:00:00Z",
+                                          "lines": 100.0}]}))
+        self.mod._read_raw = lambda owner, name, p: _json.dumps(
+            {"points": [{"run_id": 1, "run_at": "2026-12-26T09:00:00Z", "lines": 100.0}]})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = self.mod.main(["--history", path, "--collect"])
+        finally:
+            self.mod._read_public, self.mod._read_raw = real_read_public, real_raw
+        self.assertEqual(0, code)
+        saved = _json.load(open(path))
+        self.assertEqual(["kemas"], [p["repo"] for p in saved["points"]])
+
     def test_the_page_does_not_explain_where_the_early_points_came_from(self):
         # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
         # it. The points stay; the explanation does not.
