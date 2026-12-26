@@ -394,8 +394,9 @@
       "kind": "judgement",
       "repos": "every repository where work lands",
       "reason": "Which issues are one piece of work is read from the conversation. Two issues can both be honest and still be one job split up, and only a reader can tell.",
-      "signal": "patuh:issue-sources groups open issues by their From: line and reports any ask that produced more than one. It narrows where to look; it does not decide the rule, because two tickets for one ask written in different words do not group.",
-      "source": "Irvan, app chat 2026-12-26 10:40, narrowed at 10:55 and kept as judgement at 10:56: the grouping is a signal, not the reason the rule can be checked."
+      "signal": "patuh:issue-sources",
+      "source": "Irvan, app chat 2026-12-26 10:40, narrowed at 10:55 and kept as judgement at 10:56: the grouping is a signal, not the reason the rule can be checked.",
+      "signal_note": "The grouping narrows where to look: open issues are grouped by their From: line and any ask that produced more than one is reported. It does not decide the rule, because two tickets for one ask written in different words do not group."
     },
     {
       "id": "unit-tests-first",

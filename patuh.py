@@ -3182,7 +3182,7 @@ def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
                         "%s is judgement with no reason written down" % rid)
                 continue
             judged += 1
-            signal = str(entry.get("signal") or "").strip()
+            signal = str(entry.get("signal") or "").strip().split()[0] if str(entry.get("signal") or "").strip() else ""
             if signal.startswith("patuh:"):
                 # a signal beside a judgement rule narrows where to look; it has
                 # to be a check that exists, or it points at nothing
