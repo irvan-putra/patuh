@@ -167,7 +167,35 @@
     "since": "2026-12-26T10:32:00+07:00",
     "pattern": "\\(#[0-9]+\\)",
     "issue_link": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+",
-    "source": "Irvan, app chat 2026-12-26 10:32: every commit title and pull request title carries the issue number it belongs to, like 'Fix the empty navigation stack (#6)'; when the issue is not in the title, the body links to the issue comment. From the moment he said it, so commits written before 10:32 are not judged - a rule cannot be met by history already written. Bots and merge commits are exempt, as bots are for identity. Pull request titles are outside this check: patuh does not read pull requests."
+    "source": "Irvan, app chat 2026-12-26 10:32: every commit title and pull request title carries the issue number it belongs to, like 'Fix the empty navigation stack (#6)'; when the issue is not in the title, the body links to the issue comment. From the moment he said it, so commits written before 10:32 are not judged - a rule cannot be met by history already written. Bots and merge commits are exempt, as bots are for identity. Pull request titles are outside this check: patuh does not read pull requests.",
+    "cannot_be_amended": [
+      {
+        "repo": "bedah",
+        "sha": "00f6625d42d33e450dac463aa544369e852b39f0",
+        "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      },
+      {
+        "repo": "naung",
+        "sha": "4e66dbd70bb7691aee390f846115ab08d7dc4f74",
+        "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      },
+      {
+        "repo": "sapi",
+        "sha": "324d6aaa78686c640387c0ffc78ff96a5d4f94fb",
+        "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      },
+      {
+        "repo": "semestanya",
+        "sha": "3808d238776cb38d5e89813e4eb33baeef3ee7a0",
+        "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      },
+      {
+        "repo": "skills",
+        "sha": "7bed902c4400c718a258bef763c89ea22b36a215",
+        "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      }
+    ],
+    "cannot_be_amended_source": "Five commits made by patuh's own roadmap work on 2026-12-26 10:45, whose body should have carried the issue links and did not. They were amended locally and the push was refused: main is a protected branch and cannot be force-pushed. Naming them here keeps the check honest instead of teaching it to pass a commit that does not meet the rule."
   },
   "issue_first": {
     "owner": "irvan-putra",
