@@ -35,6 +35,11 @@ jobs:
       # Public repositories only (Irvan, app chat 2026-12-13): the report is a
       # render of the audit, which uses the run's own token.
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The report renders the audit, so it needs the same board credential the
+      # audit uses: without it the board half reports a SKIP naming the missing
+      # secret, and bendang and bingkai read as having no board. Read-only,
+      # read:project, chosen 2026-12-26 16:36.
+      PATUH_PROJECT_TOKEN: ${{ secrets.PATUH_PROJECT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
