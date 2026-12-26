@@ -367,11 +367,15 @@
     },
     {
       "id": "fake-states-its-limit",
-      "rule": "A test that drives a real browser or a real device carries one line saying what a fake would get wrong about it, so the reason the browser is there is written down.",
-      "kind": "judgement",
-      "repos": "repositories with browser or device tests",
-      "reason": "Proposed to him on 2026-12-26 10:57 and not agreed yet, so nothing is wired. The shape would be one line per test file, checked for presence and content after the label, the same way From: and Why later: are; whether the reason is true stays unreadable.",
-      "source": "Irvan's unit-tests-first rule, app chat 2026-12-26 10:55; the observable was put to him at 10:57."
+      "rule": "Every test file that drives a real browser or a real device carries one line at the top: \"Fake would miss:\" and what a fake would get wrong about it. A file without the line fails, and so does a line with nothing after it.",
+      "kind": "check",
+      "check": "patuh:fake-line",
+      "where": [
+        "weekly"
+      ],
+      "repos": "repositories with browser or device test files, from 2026-12-26 10:55 onward",
+      "blind_spot": "It reads that the line is there and has something after it. It cannot read whether the reason is true, the same blind spot the issue's own lines have.",
+      "source": "Irvan, app chat 2026-12-26 10:55, approved with the unit-tests-first plan; wired at 10:58 (conventions.json fake_line)."
     },
     {
       "id": "rules-registry",

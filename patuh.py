@@ -2545,6 +2545,105 @@ _DEVICE_TEST = re.compile(r"androidTest|instrumented", re.I)
 _BROWSER_TEST = re.compile(r"(^|/)(e2e|browser|playwright|cypress)/|\.browser\.|\.e2e\.|playwright\.config|cypress\.config|puppeteer", re.I)
 
 
+def _pushed_with_work(get, owner, name, since):
+    """True when the repository has a commit since `since` that is not documentation."""
+    try:
+        commits = get("%s/repos/%s/%s/commits?since=%s&per_page=20"
+                      % (GH_API, owner, name, since.isoformat())) or []
+    except Exception:
+        return True
+    for commit in commits:
+        try:
+            detail = get("%s/repos/%s/%s/commits/%s" % (GH_API, owner, name, commit.get("sha"))) or {}
+        except Exception:
+            return True
+        for f in detail.get("files") or []:
+            path = f.get("filename") or ""
+            if not (path.upper().startswith(("README", "ROADMAP")) or path.startswith("docs/")):
+                return True
+    return False
+
+
+_FAKE_LINE = re.compile(r"(?mi)^[^\n]{0,40}?Fake would miss:[ \t]*\S")
+
+
+def check_fake_line(rep, repositories, rule, get=None, owner=None):
+    """A browser or device test says what a fake would get wrong about it.
+
+    Irvan, app chat 2026-12-26 10:55, approved with the unit-tests-first plan:
+    every test file that drives a real browser or a real device carries one line
+    at the top, "Fake would miss: ...", saying what a fake would get wrong. A
+    file without it fails, and so does a line with nothing after the label.
+
+    A repository whose last real push predates the rule is reported, not failed,
+    so nothing is turned red for what it already was; documentation commits do
+    not count as going back to work.
+
+    The blind spot: it reads that the line is there and has something after it.
+    It cannot read whether the reason is true, which is the same blind spot the
+    issue's own lines have.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "fake-line",
+                "the rule names no start, so which files it applies to is unproven")
+        return
+    get = get or api_get
+    read = missing_total = 0
+    bad = []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            tree = get("%s/repos/%s/%s/git/trees/HEAD?recursive=1" % (GH_API, owner, name)) or {}
+            paths = [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+        except Exception as e:
+            rep.add(name, SKIP, "fake-line",
+                    "the file list could not be read, so its test files are not checked: %s" % e)
+            continue
+        files = [p for p in paths
+                 if (_DEVICE_TEST.search(p) and p.endswith((".kt", ".java", ".groovy")))
+                 or (_BROWSER_TEST.search(p) and p.endswith((".js", ".cjs", ".mjs", ".ts")))]
+        if not files:
+            continue
+        read += len(files)
+        missing = []
+        for path in files:
+            try:
+                blob = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path)) or {}
+                text = base64.b64decode(blob["content"]).decode("utf-8", "replace")
+            except Exception:
+                missing.append("%s (unreadable)" % path)
+                continue
+            head = "\n".join(text.splitlines()[:12])
+            if not _FAKE_LINE.search(head):
+                missing.append(path)
+        if not missing:
+            continue
+        missing_total += len(missing)
+        if _pushed_with_work(get, owner, name, since):
+            bad.append(name)
+            rep.add(name, FAIL, "fake-line",
+                    "%d browser or device test file(s) do not say what a fake would miss: %s"
+                    % (len(missing), ", ".join(missing[:6])
+                       + (" and %d more" % (len(missing) - 6) if len(missing) > 6 else "")))
+        else:
+            rep.add(name, WARN, "fake-line",
+                    "%d browser or device test file(s) do not say what a fake would miss, which "
+                    "predates the rule; they get the line with the next real change" % len(missing))
+    if bad:
+        rep.add("(registry)", FAIL, "fake-line",
+                "%d of %d browser or device test file(s) carry no 'Fake would miss:' line in a "
+                "repository pushed to since %s" % (missing_total, read, rule.get("since")))
+    else:
+        rep.add("(registry)", PASS, "fake-line",
+                "every browser or device test file in a repository pushed to since %s says what a "
+                "fake would miss (%d file(s) read; a file that predates the rule is reported, not "
+                "failed)" % (rule.get("since"), read))
+
+
 def check_unit_tests_first(rep, repositories, rule, get=None, owner=None):
     """A repository's only tests may not be the ones that need a browser or a device.
 
@@ -3504,6 +3603,10 @@ def main(argv):
             check_unit_tests_first(rep, scoped, conv.get("unit_tests_first", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "unit-tests-first", "test shapes not classified: %s" % e)
+        try:
+            check_fake_line(rep, scoped, conv.get("fake_line", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "fake-line", "test files not checked for their line: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
