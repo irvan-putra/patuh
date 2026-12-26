@@ -180,32 +180,6 @@ def _sparkline(points, width=160, height=34):
             'aria-label="lines covered over time">%s%s</svg>' % (width, height, width, height, polylines, dots))
 
 
-def _aggregate(points, gated):
-    """One weighted line over every repository, and the count at 100.
-
-    Weighted, not an average of percentages (Irvan, app chat 2026-12-26 19:16):
-    covered lines summed over total lines summed, so a large repository moves the
-    line more than a small one. A repository's latest point is carried forward
-    until it writes a new one; it joins the aggregate at its first recorded point
-    that carries counts.
-    """
-    timed = [p for p in points if p.get("lines_total")]
-    timed.sort(key=lambda p: p["run_at"])
-    samples = sorted({p["run_at"] for p in timed})
-    latest, series = {}, []
-    for stamp in samples:
-        for p in timed:
-            if p["run_at"] <= stamp:
-                latest[p["repo"]] = p
-        covered = sum(p["lines_covered"] for p in latest.values())
-        total = sum(p["lines_total"] for p in latest.values())
-        if not total:
-            continue
-        series.append((stamp, 100.0 * covered / total,
-                       sum(1 for p in latest.values() if (p.get("lines") or 0) >= 100)))
-    return series
-
-
 def _parse_stamp(stamp):
     try:
         return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -214,55 +188,146 @@ def _parse_stamp(stamp):
         return None
 
 
-def _chart(series, gated_count, width=780, height=280):
-    """The one chart: weighted lines covered over time, percentage on the left."""
-    left, right, top, bottom = 46, 14, 34, 34
+PALETTE = ["#0a6", "#3a6ea5", "#c0392b", "#8e44ad", "#d68910", "#16a085",
+           "#7f8c8d", "#2c3e50", "#b03a6b", "#5d6d1f", "#00838f", "#a04000"]
+
+
+def _chart_lines(by_repo, width=780, height=380):
+    """One line per gated repository on the same axes, named at the right edge.
+
+    Irvan, app chat 2026-12-26 19:40: "the coverage combined chart isn't really
+    that useful. i am expecting multiple lines in one chart". The aggregate is
+    gone. Every repository keeps its own line, its own colour, and its name at
+    the end of it; where lines overlap the labels are stacked in a column at the
+    right with a leader to each line's last point, so the overlap is shown
+    rather than hidden.
+    """
+    repos = sorted(by_repo)
+    timed = {r: [p for p in by_repo[r] if p.get("lines") is not None] for r in repos}
+    timed = {r: pts for r, pts in timed.items() if pts}
+    if not timed:
+        return ('<p class="note">No repository has recorded a point with a line count yet, so '
+                'there is no line to draw.</p>')
+    left, right, top, bottom = 46, 138, 34, 34
     plot_w, plot_h = width - left - right, height - top - bottom
-    if not series:
-        return ('<p class="note">No repository has recorded a point with line counts yet, so there '
-                'is no aggregate line to draw.</p>')
-    times = [_parse_stamp(s[0]) for s in series]
-    known = [t for t in times if t]
+    stamps = [_parse_stamp(p["run_at"]) for pts in timed.values() for p in pts]
+    known = sorted(t for t in stamps if t)
     if len(known) > 1:
-        t0, t1 = min(known), max(known)
+        t0, t1 = known[0], known[-1]
         span = (t1 - t0).total_seconds() or 1
     else:
         t0 = t1 = known[0] if known else None
         span = 1
 
-    def x(i):
-        if len(series) == 1:
+    def x(t):
+        if t0 is None or t1 == t0:
             return left + plot_w / 2.0
-        t = times[i] or t0
         return left + plot_w * ((t - t0).total_seconds() / span)
 
     def y(pct):
-        return top + plot_h * (1 - pct / 100.0)
+        return top + plot_h * (1 - max(0.0, min(100.0, pct)) / 100.0)
 
-    def line(values, yf, cls):
-        pts = " ".join("%.1f,%.1f" % (x(i), yf(v)) for i, v in enumerate(values))
-        return '<polyline class="%s" points="%s"/>' % (cls, pts)
-
-    agg = [s[1] for s in series]
-    dots = "".join('<circle class="agg-dot" cx="%.1f" cy="%.1f" r="2"/>' % (x(i), y(v))
-                   for i, v in enumerate(agg))
     grid = "".join('<line class="grid" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>'
                    % (left, y(p), width - right, y(p)) for p in (0, 25, 50, 75, 100))
-    labels = "".join('<text class="tick" x="%d" y="%.1f" text-anchor="end">%d%%</text>'
-                     % (left - 6, y(p) + 4, p) for p in (0, 50, 100))
-    first = times[0].strftime("%Y-%m-%d") if times[0] else ""
-    last = times[-1].strftime("%Y-%m-%d") if times[-1] else ""
+    ticks = "".join('<text class="tick" x="%d" y="%.1f" text-anchor="end">%d%%</text>'
+                    % (left - 6, y(p) + 4, p) for p in (0, 50, 100))
+    first = known[0].strftime("%Y-%m-%d %H:%M") if known else ""
+    last = known[-1].strftime("%Y-%m-%d %H:%M") if known else ""
     axis = ('<text class="tick" x="%d" y="%d">%s</text><text class="tick" x="%d" y="%d" '
             'text-anchor="end">%s</text>' % (left, height - 12, first, width - right,
                                              height - 12, last))
-    legend = ('<line class="agg" x1="%d" y1="12" x2="%d" y2="12"/>'
-              '<text class="axis" x="%d" y="16">lines covered (%%), every gated repository weighted</text>'
-              % (left, left + 20, left + 26))
+    ends = {}
+    lines = []
+    for i, repo in enumerate(repos):
+        colour = PALETTE[i % len(PALETTE)]
+        pts, segment = [], []
+        previous = None
+        for p in timed.get(repo, []):
+            t = _parse_stamp(p["run_at"])
+            if t is None:
+                continue
+            if previous is not None and (t - previous) > GAP:
+                # A gap is a stretch where that repository recorded nothing: the line
+                # stops and starts again rather than running straight through it.
+                pts.append(segment)
+                segment = []
+            segment.append((round(x(t), 1), round(y(p["lines"]), 1)))
+            previous = t
+            ends[repo] = (round(x(t), 1), round(y(p["lines"]), 1))
+        if segment:
+            pts.append(segment)
+        for seg in pts:
+            if len(seg) == 1:
+                lines.append('<circle cx="%.1f" cy="%.1f" r="2.2" fill="%s"/>'
+                             % (seg[0][0], seg[0][1], colour))
+            else:
+                lines.append('<polyline class="repo-line" stroke="%s" points="%s"/>'
+                             % (colour, " ".join("%.1f,%.1f" % xy for xy in seg)))
+    # The end labels: stacked at the right, each as close to its own last point as the
+    # stack allows, so the leader stays short even when every line ends at the same place.
+    order = sorted(ends, key=lambda r: (ends[r][1], r))
+    rows, previous = {}, None
+    for repo in order:
+        want = ends[repo][1]
+        row = want if previous is None else max(want, previous + 15)
+        rows[repo] = row
+        previous = row
+    overflow = (previous or top) - (top + plot_h)
+    if overflow > 0:
+        rows = {r: v - overflow for r, v in rows.items()}
+    labels = []
+    for repo in order:
+        row = rows[repo]
+        lx, ly = ends[repo]
+        colour = PALETTE[repos.index(repo) % len(PALETTE)]
+        labels.append('<polyline class="leader" points="%.1f,%.1f %.1f,%.1f %.1f,%.1f"/>'
+                      % (lx, ly, width - right + 6, row, width - right + 14, row))
+        labels.append('<text class="end-label" x="%d" y="%.1f" fill="%s">%s</text>'
+                      % (width - right + 18, row + 4, colour, repo))
     return ('<svg class="chart" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
-            'aria-label="weighted lines covered over time">'
-            '%s%s%s%s%s%s</svg>'
-            % (width, height, width, height, legend, grid, labels,
-               line(agg, y, "agg"), dots, axis))
+            'aria-label="lines covered over time, one line per repository">'
+            '%s%s%s%s%s</svg>'
+            % (width, height, width, height, grid, ticks, "".join(lines), "".join(labels), axis))
+
+
+def read_badge(body):
+    """The status and its colour, read from the repository's own badge SVG."""
+    status = None
+    found = re.search(r"<title>[^<]*?-\s*([^<]+)</title>", body or "")
+    if found:
+        status = found.group(1).strip()
+    colour = "#8a8a8a"
+    block = re.search(r'id="state-fill".*?</linearGradient>', body or "", re.S)
+    if block:
+        stop = re.search(r'stop-color="(#[0-9A-Fa-f]{3,6})"', block.group(0))
+        if stop:
+            colour = stop.group(1)
+    return {"status": status, "color": colour}
+
+
+def _bricks(latest, badges, owner="irvan-putra"):
+    """One brick per gated repository: the name, then its live status.
+
+    Irvan, app chat 2026-12-26 19:40: the name goes inside the badge so each one
+    reads as a single brick, and the strip is one row of them. The status and its
+    colour come from the repository's own Actions badge, read at build time; a
+    badge that could not be read says so rather than looking green.
+    """
+    def rank(repo):
+        state = (badges or {}).get(repo)
+        status = (state or {}).get("status") if isinstance(state, dict) else None
+        return (status == "passing", repo)
+    items = []
+    for repo in sorted(latest, key=rank):
+        state = (badges or {}).get(repo)
+        if not isinstance(state, dict) or not state.get("status"):
+            right = '<span class="brick-state unread">could not be read</span>'
+        else:
+            right = ('<span class="brick-state" style="background:%s">%s</span>'
+                     % (state.get("color") or "#8a8a8a", state["status"]))
+        items.append('<li><a href="%s"><span class="brick"><span class="brick-name">%s</span>%s</span></a></li>'
+                     % (badge_link(owner, repo), repo, right))
+    return '<ul class="bricks">%s</ul>' % "".join(items)
 
 
 BADGE_WORKFLOW = "coverage.yml"
@@ -277,31 +342,7 @@ def badge_link(owner, repo):
     return "https://github.com/%s/%s/actions/workflows/%s" % (owner, repo, BADGE_WORKFLOW)
 
 
-def _badge_strip(latest, badge_ok, owner="irvan-putra"):
-    """One badge per gated repository, a repository that is not at 100 first.
-
-    Irvan, app chat 2026-12-26 19:21: the count line is out; badges carrying the
-    repository names say more. A badge that could not be read is said in words
-    for that repository instead of drawn, because a badge that fails to load
-    still looks like a badge, and a green one reads as passing.
-    """
-    order = sorted(latest, key=lambda r: ((latest[r].get("lines") or 0) >= 100, r))
-    items = []
-    for repo in order:
-        state = (badge_ok or {}).get(repo)
-        if state is None:
-            body = '<span class="badge-missing">badge not read this build</span>'
-        elif state is False:
-            body = '<span class="badge-missing">badge could not be read</span>'
-        else:
-            body = ('<img class="badge" src="%s" alt="%s coverage gate status" loading="lazy" '
-                    'height="20">' % (badge_url(owner, repo), repo))
-        items.append('<li><a href="%s"><span class="repo-name">%s</span> %s</a></li>'
-                     % (badge_link(owner, repo), repo, body))
-    return '<ul class="badges">%s</ul>' % "".join(items)
-
-
-def render(history, generated_at=None, badge_ok=None):
+def render(history, generated_at=None, badges=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -318,7 +359,6 @@ def render(history, generated_at=None, badge_ok=None):
     unread = sorted(history.get("unread", []))
     pending = sorted(history.get("pending", []))
     by_hand = [p for p in points if p.get("source") != "repo"]
-    series = _aggregate(points, len(by_repo))
     started = history.get("started", "unknown")
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
@@ -342,17 +382,19 @@ def render(history, generated_at=None, badge_ok=None):
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 180px; }
  .chart { display: block; margin: 4px 0 6px; max-width: 100%%; height: auto; }
- .chart .agg { fill: none; stroke: #0a6; stroke-width: 2; }
+ .chart .repo-line { fill: none; stroke-width: 1.8; }
+ .chart .leader { fill: none; stroke: #bbb; stroke-width: 1; }
+ .chart .end-label { font-size: 11px; }
  .chart .hundred { fill: none; stroke: #3a6ea5; stroke-width: 1.6; stroke-dasharray: 5 4; }
- .badges { list-style: none; padding: 0; margin: 6px 0 18px; max-width: 780px; display: flex;
-           flex-wrap: wrap; gap: 8px 16px; }
- .badges li { margin: 0; }
- .badges a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
-             border: 1px solid #e5e5e5; border-radius: 6px; padding: 3px 8px; }
- .repo-name { font-size: .85rem; color: #111; }
- .badge { display: block; }
- .badge-missing { font-size: .8rem; color: #8a4b00; }
- .chart .agg-dot { fill: #0a6; }
+ .bricks { list-style: none; padding: 0; margin: 6px 0 18px; max-width: 780px; display: flex;
+           flex-wrap: wrap; gap: 6px 8px; }
+ .bricks li { margin: 0; }
+ .bricks a { text-decoration: none; }
+ .brick { display: inline-flex; align-items: stretch; border-radius: 4px; overflow: hidden;
+          font-size: .8rem; line-height: 1; border: 1px solid #d7d7d7; }
+ .brick-name { background: #24292e; color: #fff; padding: 4px 7px; font-weight: 500; }
+ .brick-state { color: #fff; padding: 4px 7px; text-transform: lowercase; }
+ .brick-state.unread { background: #8a4b00; }
  .chart .grid { stroke: #e5e5e5; stroke-width: 1; }
  .chart .tick { fill: #666; font-size: 11px; }
  .chart .axis { fill: #444; font-size: 11px; }
@@ -381,16 +423,15 @@ a run that recorded nothing, not a straight segment through it.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
-       "started": started, "stamp": stamp, "chart": _chart(series, len(gated)),
-       "badges": _badge_strip(latest, badge_ok) if gated else "",
-       "flat": ("Every gated repository is at 100 percent, so this line has nowhere to move "
-                "until one of them slips or a new repository joins with a gate: a flat line "
-                "here is the whole set passing, not nothing being measured.")
+       "started": started, "stamp": stamp, "chart": _chart_lines(by_repo),
+       "badges": _bricks(latest, badges) if gated else "",
+       "flat": ("Every gated repository is at 100 percent tonight, so the lines lie on top of one "
+                "another; the names at the right are stacked with a leader to each line's last "
+                "point so the overlap is shown rather than hidden.")
                if gated and len(at_hundred) == len(gated) else "",
-       "how": ("The green line is every gated repository's covered lines summed, over every line "
-               "summed, so a large repository moves it more than a small one; each repository's "
-               "latest point is carried forward until it writes a new one, and a repository joins "
-               "the line at its first point that carries line counts."),
+       "how": ("Each line is one repository's own recorded lines covered, from its own file; a "
+               "break in a line is a gap of more than three days in that repository's record, not "
+               "a straight segment drawn through it."),
        "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "
@@ -510,15 +551,15 @@ def main(argv=None):
         for p in history.get("points", []):
             if p.get("lines") is not None:
                 latest[p["repo"]] = p
-        badge_ok = {}
+        badges = {}
         for repo in latest:
             try:
                 body = _read_public(badge_url(args.owner, repo), args.token)
-                badge_ok[repo] = "<svg" in body[:400].lower()
+                badges[repo] = read_badge(body) if "<svg" in body[:400].lower() else None
             except Exception:
-                badge_ok[repo] = False
+                badges[repo] = None
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history, badge_ok=badge_ok))
+            f.write(render(history, badges=badges))
         print("coverage: wrote %s" % args.render)
     return 0
 
