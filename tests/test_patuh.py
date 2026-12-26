@@ -4325,6 +4325,23 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["bidik"], self.history["pending"])
         self.assertIn("Gated and no point recorded yet", self.mod.render(self.history))
 
+    def test_a_private_repository_is_never_collected_into_the_page(self):
+        # The page is public, so naming a private repository would disclose its existence
+        # (Irvan, app chat 2026-12-26 21:50).
+        real = self.mod._read_public
+        def listing(url, token=None):
+            if "/users/" in url and "repos?" in url:
+                return json.dumps([{"name": "satpam", "private": True, "fork": True},
+                                   {"name": "tumpuk", "private": False, "fork": False}])
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        self.mod._read_public = listing
+        self.addCleanup(setattr, self.mod, "_read_public", real)
+        self.raw_files({})
+        added, unread, no_gate = self.mod.collect(self.history)
+        self.assertIn("tumpuk", no_gate)
+        self.assertNotIn("satpam", no_gate)
+        self.assertNotIn("satpam", self.mod.render(self.history))
+
     def test_a_repository_with_no_coverage_workflow_at_all_is_named_as_having_no_gate(self):
         get = self.gate_get({"deploy.yml": "steps:\n  - run: echo hi\n"})
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])

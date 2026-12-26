@@ -675,7 +675,13 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             for page in (1, 2):
                 batch = json.loads(_read_public(
                     "%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token))
-                repos += [{"name": r["name"], "fork": r.get("fork")} for r in batch]
+                # The page is public, so its set is public repositories only: naming a
+                # private repository here would disclose its existence (Irvan, app chat
+                # 2026-12-26 21:50: "why you still insist for patuh to read private repos?
+                # Please remove that scope"). The listing below is already public-only; the
+                # filter makes the rule explicit rather than incidental.
+                repos += [{"name": r["name"], "fork": r.get("fork"), "private": r.get("private")}
+                          for r in batch if not r.get("private")]
         except Exception as e:
             # The listing is one read; a refused listing must not fail the page build
             # and must not read as "no repository has a gate" (pages run 51949709004,
