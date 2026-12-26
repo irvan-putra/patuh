@@ -223,6 +223,26 @@ def _sparkline(points, width=120, height=36):
             % (width, height, width, height, "".join(drawn)))
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def newest_point(points):
+    """The newest recorded point's time, as it reads on the page.
+
+    "26 Dec 16:38 WIB": a number that moves says since when (Irvan, app chat 2026-12-27 00:11).
+    WIB is UTC+7 with no daylight saving, so the offset is fixed rather than looked up.
+    """
+    stamps = [p["run_at"] for p in points if p.get("run_at")]
+    if not stamps:
+        return ""
+    when = _parse_stamp(max(stamps))
+    if when is None:
+        return ""
+    when = when.astimezone(datetime.timezone(datetime.timedelta(hours=7)))
+    return "%d %s %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.hour, when.minute)
+
+
 def _parse_stamp(stamp):
     try:
         return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -333,12 +353,16 @@ def render(history, generated_at=None):
  ul.key li { white-space: nowrap; }
 
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
+ /* When the newest point was recorded, right under the headline: a count that moves says
+    since when (Irvan, app chat 2026-12-27 00:11). */
+ .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
 %(bubbles)s
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
+<p class="stamp">%(newest)s</p>
 <div class="table-scroll">
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Rank</th><th scope="col">Points</th></tr></thead>
@@ -355,6 +379,7 @@ def render(history, generated_at=None):
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="6">no measurement recorded yet</td></tr>',
        "stamp": stamp,
+       "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" width="400" height="452" '
@@ -374,7 +399,7 @@ def render(history, generated_at=None):
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.
-    return re.sub(r'\n<p class="note">\s*</p>', "", html)
+    return re.sub(r'\n<p class="(?:note|stamp)">\s*</p>', "", html)
 
 
 # ------------------------------------------------------------------ collect
@@ -990,6 +1015,8 @@ def main(argv=None):
     ap.add_argument("--check-gates", action="store_true",
                     help="re-probe every repository's gate and record disagreements (spends API reads)")
     ap.add_argument("--render", default=None, help="write the page here")
+    ap.add_argument("--collected", action="store_true",
+                    help="--collect already ran for this page (the build always passes this)")
     ap.add_argument("--owner", default="irvan-putra")
     ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN"),
                     help="optional: the files are public, this only raises the rate limit")
@@ -1024,6 +1051,17 @@ def main(argv=None):
         with open(args.render, "w", encoding="utf-8") as f:
             f.write(render(history))
         print("coverage: wrote %s" % args.render)
+        # A page rendered from the file alone is a snapshot of whenever that file was last
+        # written, not the build's numbers (found 2026-12-27 00:10: a local render said 23 at
+        # 100 where the served page said 27, because the build collects first). Say which one
+        # this is, every time, so a number never travels without it.
+        when = newest_point(history.get("points", []))
+        if args.collected:
+            print("coverage: newest point %s" % (when or "none recorded"))
+        else:
+            print("coverage: newest point %s - this is %s, not the build's numbers: the page "
+                  "build runs --collect first and this render did not (pass --collected when "
+                  "it has)" % (when or "none recorded", args.history), file=sys.stderr)
     return 0
 
 

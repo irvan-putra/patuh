@@ -4171,6 +4171,38 @@ class CoverageHistoryTests(unittest.TestCase):
         page = self.mod.render(self.history)
         self.assertIn("<strong>1 of %d</strong>" % len(self.mod.GATES), page)
 
+    def test_the_headline_says_when_the_newest_point_was_recorded(self):
+        # Irvan, app chat 2026-12-27 00:11: a count that moves says since when. WIB is UTC+7.
+        self.history["points"] = [self.point(run_id=1, when="2026-12-26T09:38:00Z"),
+                                  self.point(run_id=2, when="2026-12-26T04:00:00Z")]
+        page = self.mod.render(self.history)
+        self.assertIn("newest point recorded 26 Dec 16:38 WIB", page)
+        start = page.index('<p class="stamp">')
+        self.assertLess(start, page.index('class="table-scroll"'),
+                        "the stamp sits with the headline, not at the foot of the page")
+
+    def test_a_page_with_no_points_carries_no_stamp(self):
+        self.assertNotIn('class="stamp"', self.mod.render(self.history))
+
+    def test_a_render_without_a_collect_says_it_is_not_the_builds_numbers(self):
+        # Found 2026-12-27 00:10: a local render said 23 at 100 where the served page said 27,
+        # because the build collects first. A render now says which one it is.
+        import contextlib, io, json as _json, os as _os, tempfile
+        path = _os.path.join(tempfile.mkdtemp(), "h.json")
+        with open(path, "w", encoding="utf-8") as f:
+            _json.dump({"started": "2026-12-26",
+                        "points": [self.point(run_id=1, when="2026-12-26T09:38:00Z")]}, f)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.mod.main(["--history", path, "--render", path + ".html"])
+        self.assertIn("not the build's numbers", err.getvalue())
+        self.assertIn("26 Dec 16:38 WIB", err.getvalue())
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.mod.main(["--history", path, "--render", path + ".html", "--collected"])
+        self.assertNotIn("not the build's numbers", err.getvalue())
+        self.assertIn("newest point 26 Dec 16:38 WIB", out.getvalue())
+
     def test_the_page_carries_no_history_paragraph(self):
         # Irvan, app chat 2026-12-27 00:07: the paragraph goes in full, and so does the code
         # that built it. The date stays in the file, not on the page.

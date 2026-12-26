@@ -78,7 +78,9 @@ jobs:
         # The points are recorded, not derived: a run that measured a repository's coverage
         # appends one point to that repository's file, and this step only draws what the
         # files hold. A gap in a line is a run that recorded nothing. Irvan, 2026-12-26 18:44.
-        run: python3 tools/coverage_history.py --render site/coverage.html
+        # --collected says the collect step above already ran, so the render is the build's
+        # numbers rather than the committed file's snapshot (2026-12-27 00:11).
+        run: python3 tools/coverage_history.py --render site/coverage.html --collected
       - name: The report page runs without throwing
         # Drives the rendered page in a real browser for a minute: a page whose own script throws
         # shows a reader a blank block and passes every other check here. The binary is pinned in
