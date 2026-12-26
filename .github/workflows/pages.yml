@@ -50,6 +50,11 @@ jobs:
         # || true: FAIL findings must still publish - the page is how they are seen.
       - name: render the table page
         run: python3 tools/render_report.py report.json site/index.html projects.json
+      - name: render the coverage page
+        # The points are recorded in coverage-history.json, not derived here: a
+        # run that measured a repository's coverage appends one point, and this
+        # step only draws what the file holds. Irvan, app chat 2026-12-26 18:44.
+        run: python3 tools/coverage_history.py --render site/coverage.html
       - name: The report page runs without throwing
         # Drives the rendered page in a real browser for a minute: a page whose own script throws
         # shows a reader a blank block and passes every other check here. The binary is pinned in

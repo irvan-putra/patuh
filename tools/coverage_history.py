@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Coverage over time: one point per measured run, and a page drawn from the record.
+
+Irvan, app chat 2026-12-26 18:44: a chart of coverage over time, x is time and
+y is the percentage. A page with one small sparkline per repository that has a
+coverage gate, and a line at the top counting how many are at 100.
+
+The data is recorded, not derived: each run that measures a repository's
+coverage appends one point - repository, run time, statements, branches,
+functions, lines - to coverage-history.json here, and the page is generated
+from that file. The history starts on the day this was written, and the page
+says so: nothing before it can be recovered from artifacts that no longer exist.
+
+Two things the page keeps honest:
+
+  - a repository with no coverage gate is named as having none, never drawn at
+    zero: no measurement is not a measurement of zero
+  - a gap in the record is a gap: a run that recorded nothing leaves a break in
+    the line rather than a straight segment through it
+
+    python3 tools/coverage_history.py --collect        # append this run's points
+    python3 tools/coverage_history.py --render site/coverage.html
+"""
+import argparse
+import base64
+import datetime
+import io
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+HISTORY = os.path.join(ROOT, "coverage-history.json")
+GH_API = "https://api.github.com"
+
+# How far apart two points can be before the line breaks. Runs are daily; a
+# week with no measurement is a gap, not a slope.
+GAP = datetime.timedelta(days=3)
+
+
+def load(path=HISTORY):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(history, path=HISTORY):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=1, sort_keys=False)
+        f.write("\n")
+
+
+def point_key(point):
+    """A point is identified by the repository and the run that measured it."""
+    return (point["repo"], str(point["run_id"]))
+
+
+def append(history, point):
+    """Add a point unless that run is already recorded. Returns True when added.
+
+    Idempotent on (repo, run_id): a re-run of the same workflow, or a re-run of
+    this collector, must not duplicate the point.
+    """
+    have = {point_key(p) for p in history.get("points", [])}
+    if point_key(point) in have:
+        return False
+    history.setdefault("points", []).append(point)
+    history["points"].sort(key=lambda p: (p["run_at"], p["repo"]))
+    return True
+
+
+# ------------------------------------------------------------------ parsers
+def parse_jacoco(xml):
+    """The report-level counters from a JaCoCo XML report."""
+    out = {}
+    # The last <counter> of each type sits at report level, after every class.
+    for kind in ("INSTRUCTION", "BRANCH", "METHOD", "LINE"):
+        found = re.findall(r'<counter type="%s" missed="(\d+)" covered="(\d+)"/>' % kind, xml)
+        if not found:
+            continue
+        missed, covered = found[-1]
+        missed, covered = int(missed), int(covered)
+        total = missed + covered
+        out[kind] = round(100.0 * covered / total, 2) if total else None
+    return {"statements": out.get("INSTRUCTION"), "branches": out.get("BRANCH"),
+            "functions": out.get("METHOD"), "lines": out.get("LINE")}
+
+
+def parse_lcov(text):
+    """The totals from an lcov.info file."""
+    out = {}
+    for key, label in (("LF", "lines"), ("LH", "lines_hit"), ("BRF", "branches"),
+                       ("BRH", "branches_hit"), ("FNF", "functions"), ("FNH", "functions_hit")):
+        found = re.findall(r"^%s:(\d+)$" % key, text, re.M)
+        out[label] = int(found[-1]) if found else None
+    def pct(hit, total):
+        return round(100.0 * hit / total, 2) if hit is not None and total else None
+    return {"statements": pct(out.get("lines_hit"), out.get("lines")),
+            "branches": pct(out.get("branches_hit"), out.get("branches")),
+            "functions": pct(out.get("functions_hit"), out.get("functions")),
+            "lines": pct(out.get("lines_hit"), out.get("lines"))}
+
+
+def parse_istanbul(doc):
+    """The totals from an istanbul coverage-summary.json."""
+    total = (doc or {}).get("total") or {}
+    def pct(key):
+        v = (total.get(key) or {}).get("pct")
+        return round(float(v), 2) if isinstance(v, (int, float)) else None
+    return {"statements": pct("statements"), "branches": pct("branches"),
+            "functions": pct("functions"), "lines": pct("lines")}
+
+
+def parse_artifact(blob):
+    """Whatever coverage format the archive carries, or None."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        names = z.namelist()
+        for name in names:
+            if name.endswith(".xml") and "jacoco" in name.lower():
+                return parse_jacoco(z.read(name).decode("utf-8", "replace"))
+        for name in names:
+            if name.endswith("lcov.info"):
+                return parse_lcov(z.read(name).decode("utf-8", "replace"))
+        for name in names:
+            if name.endswith("coverage-summary.json"):
+                return parse_istanbul(json.loads(z.read(name).decode("utf-8", "replace")))
+    return None
+
+
+# ------------------------------------------------------------------ render
+def _sparkline(points, width=160, height=34):
+    """An SVG polyline, broken where the record has a gap."""
+    if not points:
+        return ""
+    values = [p["lines"] for p in points if p.get("lines") is not None]
+    if not values:
+        return ""
+    lo = min(values)
+    hi = max(values)
+    span = (hi - lo) or 1.0
+    times = [datetime.datetime.fromisoformat(p["run_at"].replace("Z", "+00:00")) for p in points]
+    t0, t1 = times[0], times[-1]
+    tspan = (t1 - t0).total_seconds() or 1.0
+    def xy(i, p):
+        x = 2 + (width - 4) * ((times[i] - t0).total_seconds() / tspan if tspan else 0)
+        v = p.get("lines")
+        if v is None:
+            return None
+        y = height - 2 - (height - 4) * ((v - lo) / span)
+        return (round(x, 1), round(y, 1))
+    segments, current = [], []
+    for i, p in enumerate(points):
+        if i and (times[i] - times[i - 1]) > GAP:
+            if len(current) > 1:
+                segments.append(current)
+            current = []
+        here = xy(i, p)
+        if here is None:
+            if len(current) > 1:
+                segments.append(current)
+            current = []
+            continue
+        current.append(here)
+    if len(current) > 1:
+        segments.append(current)
+    polylines = "".join(
+        '<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="%s"/>'
+        % " ".join("%s,%s" % (x, y) for x, y in seg) for seg in segments)
+    dots = "".join('<circle cx="%s" cy="%s" r="1.7" fill="currentColor"/>' % xy(i, p)
+                   for i, p in enumerate(points) if p.get("lines") is not None)
+    return ('<svg class="spark" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
+            'aria-label="lines covered over time">%s%s</svg>' % (width, height, width, height, polylines, dots))
+
+
+def render(history, generated_at=None):
+    points = history.get("points", [])
+    by_repo = {}
+    for p in points:
+        by_repo.setdefault(p["repo"], []).append(p)
+    for rows in by_repo.values():
+        rows.sort(key=lambda p: p["run_at"])
+    latest = {repo: [p for p in rows if p.get("lines") is not None][-1]
+              for repo, rows in by_repo.items() if any(p.get("lines") is not None for p in rows)}
+    at_hundred = sorted(r for r, p in latest.items() if p["lines"] >= 100)
+    gated = sorted(latest)
+    no_gate = sorted(history.get("no_gate", []))
+    started = history.get("started", "unknown")
+    stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    rows = []
+    for repo in gated:
+        p = latest[repo]
+        rows.append(
+            '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
+            '<td class="spark-cell">%s</td><td class="num">%s%%</td><td class="num">%d</td></tr>'
+            % (repo, repo, _sparkline(by_repo[repo]), p["lines"], len(by_repo[repo])))
+    html = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coverage over time</title>
+<style>
+ body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; color: #111; background: #fff; }
+ h1 { font-size: 1.3rem; margin: 0 0 4px; }
+ p.lead { margin: 0 0 18px; font-size: 1.05rem; }
+ table { border-collapse: collapse; width: 100%%; max-width: 780px; }
+ th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400; }
+ td.num { text-align: right; font-variant-numeric: tabular-nums; }
+ .spark { color: #0a6; display: block; }
+ .spark-cell { width: 180px; }
+ .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
+ code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
+</style></head><body>
+<h1>Coverage over time</h1>
+<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
+<table>
+<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Points</th></tr></thead>
+<tbody>
+%(rows)s
+</tbody></table>
+<p class="note">The history starts on <strong>%(started)s</strong>. It is recorded run by run from the
+coverage artifacts each repository publishes, so nothing before that date can be drawn: those
+artifacts no longer exist. A gap in a line is a run that recorded nothing, not a straight segment
+through it.</p>
+<p class="note">%(nogate)s</p>
+<p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
+</body></html>
+""" % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
+       '<tr><td colspan="4">no measurement recorded yet</td></tr>',
+       "started": started, "stamp": stamp,
+       "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else ""}
+    return html
+
+
+# ------------------------------------------------------------------ collect
+def _get(url, token, raw=False):
+    """A GitHub read, and an artifact download that must not carry the token.
+
+    The artifact archive redirects to a signed URL on another host, and that
+    host refuses a request carrying an Authorization header (401). curl drops
+    the header across hosts and works; urllib keeps it, so the redirect is
+    followed here by hand and the second request goes without the credential.
+    """
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+    opener = urllib.request.build_opener(NoRedirect)
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                               "User-Agent": "patuh-coverage",
+                                               "Accept": "application/vnd.github+json"})
+    try:
+        with opener.open(req, timeout=60) as r:
+            body = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307, 308):
+            raise
+        target = e.headers.get("Location")
+        if not target:
+            raise
+        plain = urllib.request.Request(target, headers={"User-Agent": "patuh-coverage"})
+        with urllib.request.urlopen(plain, timeout=120) as r:
+            body = r.read()
+    return body if raw else json.loads(body.decode("utf-8"))
+
+
+def collect(history, token, owner="irvan-putra"):
+    """One point per repository whose latest run published a coverage report."""
+    added, skipped, no_gate = 0, [], []
+    repos = []
+    for page in (1, 2):
+        repos += _get("%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token)
+    for r in sorted(repos, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            # Every completed run, not only the green ones: a gate that failed
+            # because coverage is under 100 is exactly the point worth drawing.
+            runs = _get("%s/repos/%s/%s/actions/runs?per_page=20" % (GH_API, owner, name), token)
+        except Exception as e:
+            skipped.append((name, "runs not read: %s" % e)); continue
+        picked = None
+        for run in runs.get("workflow_runs", []):
+            if run.get("status") != "completed":
+                continue
+            if "cover" not in (run.get("name") or "").lower() and "cover" not in (run.get("path") or "").lower():
+                continue
+            try:
+                arts = _get("%s/repos/%s/%s/actions/runs/%d/artifacts" % (GH_API, owner, name, run["id"]), token)
+            except Exception as e:
+                continue
+            # Try each candidate: a repository can publish more than one
+            # archive, and the instrumented one may carry no readable report.
+            cand = [a for a in arts.get("artifacts", []) if "cover" in a["name"].lower()]
+            cand.sort(key=lambda a: (0 if "report" in a["name"].lower() else 1, a["name"]))
+            if not cand:
+                continue
+            picked = (run, cand)
+            break
+        if not picked:
+            no_gate.append(name); continue
+        run, arts = picked
+        counts, art, why = None, None, []
+        for candidate in arts:
+            try:
+                blob = _get(candidate["archive_download_url"], token, raw=True)
+                got = parse_artifact(blob)
+            except Exception as e:
+                why.append("%s: %s" % (candidate["name"], e)); continue
+            if got and any(v is not None for v in got.values()):
+                counts, art = got, candidate
+                break
+            why.append("%s: no known coverage format" % candidate["name"])
+        if not counts:
+            skipped.append((name, "; ".join(why)[:160])); continue
+        point = {"repo": name, "run_id": run["id"], "run_at": run["updated_at"],
+                 "artifact": art["name"], **counts}
+        if append(history, point):
+            added += 1
+    history["no_gate"] = sorted(set(no_gate))
+    return added, skipped, no_gate
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="record coverage over time and render it")
+    ap.add_argument("--history", default=HISTORY)
+    ap.add_argument("--collect", action="store_true")
+    ap.add_argument("--render", default=None, help="write the page here")
+    ap.add_argument("--owner", default="irvan-putra")
+    ap.add_argument("--token", default=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
+    args = ap.parse_args(argv)
+    history = load(args.history) if os.path.exists(args.history) else {
+        "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+        "note": "One point per measured run. Started here; nothing before this date exists.",
+        "points": [], "no_gate": []}
+    if args.collect:
+        if not args.token:
+            print("coverage: no token, so nothing was collected", file=sys.stderr)
+            return 0
+        added, skipped, no_gate = collect(history, args.token, args.owner)
+        save(history, args.history)
+        print("coverage: %d point(s) added, %d repositories with no gate, %d unread"
+              % (added, len(no_gate), len(skipped)))
+        for name, why in skipped:
+            print("  %s: %s" % (name, why))
+    if args.render:
+        os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
+        with open(args.render, "w", encoding="utf-8") as f:
+            f.write(render(history))
+        print("coverage: wrote %s" % args.render)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

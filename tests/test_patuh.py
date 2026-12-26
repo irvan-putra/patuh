@@ -3941,3 +3941,70 @@ class ConventionsLintTests(unittest.TestCase):
             self.assertEqual(line, line.rstrip(), "trailing space in %r" % line[:40])
             self.assertNotIn("http://", line.replace("](http://", ""),
                              "a bare URL would fail MD034: %r" % line[:60])
+
+
+class CoverageHistoryTests(unittest.TestCase):
+    """Coverage over time: recorded, not derived; gaps stay gaps; no gate is
+    named rather than drawn at zero (Irvan, app chat 2026-12-26 18:44)."""
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "coverage_history.py")
+        spec = importlib.util.spec_from_file_location("patuh_coverage_history", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.history = {"started": "2026-12-26", "points": [], "no_gate": []}
+
+    def point(self, repo="kemas", run_id=1, when="2026-12-26T11:00:00Z", lines=99.5):
+        return {"repo": repo, "run_id": run_id, "run_at": when,
+                "statements": lines, "branches": lines, "functions": lines, "lines": lines}
+
+    def test_appending_the_same_run_twice_adds_one_point(self):
+        self.assertTrue(self.mod.append(self.history, self.point()))
+        self.assertFalse(self.mod.append(self.history, self.point()))
+        self.assertEqual(1, len(self.history["points"]))
+
+    def test_a_different_run_of_the_same_repo_is_a_new_point(self):
+        self.mod.append(self.history, self.point(run_id=1))
+        self.assertTrue(self.mod.append(self.history, self.point(run_id=2, when="2026-12-26T12:00:00Z")))
+
+    def test_jacoco_counters_are_read(self):
+        xml = ('<report><counter type="INSTRUCTION" missed="1" covered="99"/>'
+               '<counter type="BRANCH" missed="1" covered="1"/>'
+               '<counter type="METHOD" missed="0" covered="4"/>'
+               '<counter type="LINE" missed="1" covered="3"/></report>')
+        got = self.mod.parse_jacoco(xml)
+        self.assertEqual(99.0, got["statements"])
+        self.assertEqual(50.0, got["branches"])
+        self.assertEqual(100.0, got["functions"])
+        self.assertEqual(75.0, got["lines"])
+
+    def test_lcov_totals_are_read(self):
+        got = self.mod.parse_lcov("LF:10\nLH:9\nBRF:4\nBRH:2\nFNF:5\nFNH:5\n")
+        self.assertEqual(90.0, got["lines"])
+        self.assertEqual(50.0, got["branches"])
+        self.assertEqual(100.0, got["functions"])
+
+    def test_a_repository_with_no_gate_is_named_not_drawn_at_zero(self):
+        self.history["no_gate"] = ["tumpuk"]
+        page = self.mod.render(self.history)
+        self.assertIn("No coverage gate, so no line: tumpuk.", page)
+        self.assertNotIn(">tumpuk<", page, "a repository with no gate must not be a row")
+
+    def test_a_gap_breaks_the_line(self):
+        pts = [self.point(run_id=1, when="2026-12-26T00:00:00Z"),
+               self.point(run_id=2, when="2026-12-26T06:00:00Z"),
+               self.point(run_id=3, when="2026-12-30T06:00:00Z"),
+               self.point(run_id=4, when="2026-12-30T12:00:00Z")]
+        svg = self.mod._sparkline(pts)
+        self.assertEqual(2, svg.count("<polyline"), "a four-day gap must break the line")
+
+    def test_the_count_at_the_top_counts_repositories_at_one_hundred(self):
+        self.history["points"] = [self.point(repo="a", run_id=1, lines=100.0),
+                                  self.point(repo="b", run_id=1, lines=99.5)]
+        page = self.mod.render(self.history)
+        self.assertIn("<strong>1 of 2</strong>", page)
+
+    def test_the_page_says_when_the_history_starts(self):
+        page = self.mod.render(self.history)
+        self.assertIn("The history starts on <strong>2026-12-26</strong>", page)
