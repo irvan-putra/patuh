@@ -4098,85 +4098,90 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["kemas"], self.history["pending"])
         self.assertIn("has not written its own file yet: kemas", self.mod.render(self.history))
 
-    # The one chart (Irvan, app chat 2026-12-26 19:16): weighted, not an average
-    # of percentages, with the count at 100 on the same picture.
+    # One line per repository (Irvan, app chat 2026-12-26 19:40: the aggregate is not
+    # useful, he expects multiple lines in one chart).
     def counted(self, repo, run_id, when, lines, covered, total):
         return {"repo": repo, "run_id": run_id, "run_at": when, "lines": lines,
                 "lines_covered": covered, "lines_total": total}
 
-    def test_the_aggregate_weights_a_large_repository_above_a_small_one(self):
-        # 990 of 990 against 0 of 10 is 99.0, not the 50.0 an average of the two
-        # percentages would draw.
-        pts = [self.counted("big", 1, "2026-12-26T09:00:00Z", 100.0, 990, 990),
-               self.counted("small", 1, "2026-12-26T09:00:00Z", 0.0, 0, 10)]
-        self.assertEqual(99.0, round(self.mod._aggregate(pts, 2)[0][1], 2))
+    def brick(self, status="passing", color="#2C974B"):
+        return {"status": status, "color": color}
 
-    def test_a_repositorys_latest_point_is_carried_forward(self):
-        pts = [self.counted("big", 1, "2026-12-26T09:00:00Z", 100.0, 990, 990),
-               self.counted("small", 1, "2026-12-26T09:00:00Z", 0.0, 0, 10),
-               self.counted("small", 2, "2026-12-27T09:00:00Z", 100.0, 10, 10)]
-        got = self.mod._aggregate(pts, 2)
-        self.assertEqual(2, len(got))
-        self.assertEqual(100.0, round(got[1][1], 2))
-        self.assertEqual(2, got[1][2], "both repositories count at 100 on the second sample")
-
-    def test_a_point_without_counts_does_not_join_the_aggregate(self):
-        pts = [self.point(run_id=1),  # a hand point: a percentage, no counts
-               self.counted("big", 2, "2026-12-26T10:00:00Z", 100.0, 990, 990)]
-        self.assertEqual(1, len(self.mod._aggregate(pts, 2)))
-
-    def test_the_chart_carries_the_weighted_line_and_says_how_it_is_computed(self):
+    def test_one_line_per_gated_repository(self):
         self.history["points"] = [
-            self.counted("big", 1, "2026-12-26T09:00:00Z", 97.5, 965, 990),
-            self.counted("small", 1, "2026-12-27T09:00:00Z", 100.0, 10, 10)]
-        page = self.mod.render(self.history)
-        self.assertIn('class="agg"', page)
-        self.assertIn("carried forward", page)
-        self.assertNotIn('class="hundred"', page,
-                         "the count is a caption over the badges now, not a plotted line")
+            self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000),
+            self.counted("kemas", 2, "2026-12-26T12:00:00Z", 100.0, 1000, 1000),
+            self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
+            self.counted("kapan", 2, "2026-12-26T12:00:00Z", 100.0, 52, 52)]
+        page = self.mod.render(self.history, badges={"kemas": self.brick(), "kapan": self.brick()})
+        self.assertEqual(2, page.count('class="repo-line"'), "one polyline per repository")
+        self.assertNotIn('class="agg"', page, "the aggregate line is gone")
+        self.assertIn('class="end-label"', page)
+        self.assertIn(">kemas</text>", page)
+        self.assertIn(">kapan</text>", page)
 
-    # Badges instead of a count line (Irvan, app chat 2026-12-26 19:21).
-    def test_one_badge_per_gated_repository_named_and_linked_to_its_gate(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000),
-                                  self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50)]
-        page = self.mod.render(self.history, badge_ok={"kemas": True, "kapan": True})
-        self.assertEqual(2, page.count('<img class="badge"'))
-        self.assertIn('src="https://github.com/irvan-putra/kemas/actions/workflows/coverage.yml/badge.svg"', page)
-        self.assertIn('href="https://github.com/irvan-putra/kapan/actions/workflows/coverage.yml"', page)
-        self.assertIn(">kemas<", page)
-        self.assertIn(">kapan<", page)
+    def test_every_repository_is_named_at_the_right_edge_even_when_the_lines_overlap(self):
+        pts = []
+        for i, repo in enumerate(["aaa", "bbb", "ccc", "ddd"]):
+            pts += [self.counted(repo, 1, "2026-12-26T09:00:00Z", 100.0, 10, 10),
+                    self.counted(repo, 2, "2026-12-26T12:00:00Z", 100.0, 10, 10)]
+        self.history["points"] = pts
+        page = self.mod.render(self.history, badges={r: self.brick() for r in ["aaa", "bbb", "ccc", "ddd"]})
+        self.assertEqual(4, page.count('class="end-label"'))
+        self.assertEqual(4, page.count('class="leader"'), "each stacked label leads back to its line")
 
-    def test_a_repository_not_at_one_hundred_comes_first(self):
-        self.history["points"] = [self.counted("aaa", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
-                                  self.counted("zzz", 1, "2026-12-26T09:00:00Z", 90.0, 90, 100)]
-        page = self.mod.render(self.history, badge_ok={"aaa": True, "zzz": True})
-        self.assertLess(page.index(">zzz<"), page.index(">aaa<"),
-                        "the one below 100 stands out rather than being buried by name")
+    def test_a_gap_in_one_repository_breaks_only_that_line(self):
+        self.history["points"] = [
+            self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.0, 990, 1000),
+            self.counted("kemas", 2, "2026-12-30T09:00:00Z", 100.0, 1000, 1000),
+            self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
+            self.counted("kapan", 2, "2026-12-26T12:00:00Z", 100.0, 50, 50)]
+        page = self.mod.render(self.history, badges={"kemas": self.brick(), "kapan": self.brick()})
+        chart = page[page.index('<svg class="chart"'):page.index("</svg>", page.index('<svg class="chart"'))]
+        self.assertEqual(1, chart.count('class="repo-line"'), "kapan stays one line")
+        self.assertEqual(2, chart.count("<circle"), "kemas is two points, not a line through the gap")
 
-    def test_a_badge_that_could_not_be_read_is_said_in_words(self):
+    def test_a_repository_with_one_point_is_a_dot_not_a_line(self):
         self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
-        page = self.mod.render(self.history, badge_ok={"kemas": False})
-        self.assertNotIn('<img class="badge"', page)
-        self.assertIn("badge could not be read", page)
+        page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
+        self.assertIn('<circle cx=', page)
 
-    def test_a_badge_that_was_not_checked_says_so_rather_than_looking_green(self):
+    def test_a_page_with_no_points_says_so_instead_of_drawing_nothing(self):
+        self.assertIn("there is no line to draw", self.mod.render(self.history))
+
+    # The bricks (Irvan, app chat 2026-12-26 19:40: the name inside the badge).
+    def test_a_brick_carries_the_repository_name_and_its_live_status(self):
         self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
-        page = self.mod.render(self.history)
-        self.assertIn("badge not read this build", page)
+        page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
+        self.assertIn('class="brick-name">kemas<', page)
+        self.assertIn('class="brick-state" style="background:#CB2431">failing<', page)
+        self.assertIn('href="https://github.com/irvan-putra/kemas/actions/workflows/coverage.yml"', page)
+        self.assertNotIn('<img class="badge"', page, "the badge is built here, not embedded")
 
-    def test_a_page_with_no_counts_says_so_instead_of_drawing_nothing(self):
-        self.history["points"] = [self.point()]  # a hand point, no counts
-        self.assertIn("no aggregate line to draw", self.mod.render(self.history))
+    def test_a_brick_whose_badge_could_not_be_read_says_so(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
+        page = self.mod.render(self.history, badges={"kemas": None})
+        self.assertIn("could not be read", page)
+        self.assertNotIn('class="brick-state" style=', page, "no colour is invented for it")
 
-    def test_a_flat_line_is_said_to_be_the_whole_set_passing(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 100.0, 1000, 1000)]
-        page = self.mod.render(self.history, badge_ok={"kemas": True})
-        self.assertIn("a flat line here is the whole set passing", page)
+    def test_anything_not_passing_comes_first_in_the_strip(self):
+        self.history["points"] = [
+            self.counted("aaa", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
+            self.counted("zzz", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50)]
+        page = self.mod.render(self.history, badges={"aaa": self.brick("passing"),
+                                                    "zzz": self.brick("failing")})
+        strip = page[page.index('<ul class="bricks">'):page.index("</ul>", page.index('<ul class="bricks">'))]
+        self.assertLess(strip.index(">zzz<"), strip.index(">aaa<"),
+                        "a red brick is not buried by name")
 
-    def test_a_page_with_one_repository_below_one_hundred_does_not_say_that(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.0, 990, 1000)]
-        page = self.mod.render(self.history, badge_ok={"kemas": True})
-        self.assertNotIn("nowhere to move", page)
+    def test_the_badge_svg_is_read_for_status_and_colour(self):
+        svg = ('<svg><title>coverage - failing</title>'
+               '<linearGradient id="state-fill"><stop stop-color="#D73A49" offset="0%"></stop>'
+               '<stop stop-color="#CB2431" offset="100%"></stop></linearGradient></svg>')
+        got = self.mod.read_badge(svg)
+        self.assertEqual("failing", got["status"])
+        self.assertEqual("#D73A49", got["color"])
+
 
     def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
         hand = dict(self.point(), artifact="coverage-report")
