@@ -3443,3 +3443,61 @@ class OwnerChecksIsolationTests(unittest.TestCase):
         rows = {(c, s) for _, s, c, _ in rep.rows}
         self.assertIn(("default-branch", "SKIP"), rows)
         self.assertIn(("ai-declaration", "PASS"), rows)
+
+
+class HookPinPublicFallbackTests(unittest.TestCase):
+    """A public hook reads anonymously when the token's scope answers 403
+    (Irvan, app chat 2026-12-26 11:14)."""
+
+    RULE = {"owner": "irvan-putra", "hook_pin": "ci/hooks.pin", "hook_source": "cetakan",
+            "hook_paths": ["ci/hooks/pre-commit", "ci/hooks/pre-push"]}
+
+    def setUp(self):
+        import hashlib as _h
+        self.hooks = {p: ("hook %s\n" % p).encode() for p in self.RULE["hook_paths"]}
+        self.pin = ("REF=3c4ea725ebc96e3043f377973ec4c48448e1d861 PRE_COMMIT=%s PRE_PUSH=%s\n"
+                    % (_h.sha256(self.hooks[self.RULE["hook_paths"][0]]).hexdigest(),
+                       _h.sha256(self.hooks[self.RULE["hook_paths"][1]]).hexdigest()))
+
+    def contents(self, body):
+        return {"encoding": "base64", "content": base64.b64encode(body).decode()}
+
+    def test_a_403_falls_back_to_the_public_read(self):
+        import hashlib as _h
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+
+        def public(url):
+            path = url.rsplit("/contents/", 1)[-1].split("?ref=")[0]
+            if path == "ci/hooks.pin":
+                return self.contents(self.pin.encode())
+            return self.contents(self.hooks[path])
+
+        real = patuh.api_get_public
+        patuh.api_get_public = public
+        try:
+            rep = patuh.Report()
+            patuh.check_hook_pins(rep, [{"name": "cetakan"}, {"name": "patuh"}], self.RULE, get=get)
+        finally:
+            patuh.api_get_public = real
+        self.assertNotIn("FAIL", [s for _, s, c, _ in rep.rows if c == "hook-pin"])
+        self.assertTrue(any("/cetakan/contents/ci/hooks/pre-commit" in u for u in calls))
+
+    def test_a_404_is_not_retried_anonymously(self):
+        def get(url):
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+        def public(url):
+            raise AssertionError("must not read anonymously after a 404")
+
+        real = patuh.api_get_public
+        patuh.api_get_public = public
+        try:
+            rep = patuh.Report()
+            patuh.check_hook_pins(rep, [{"name": "cetakan"}], self.RULE, get=get)
+        finally:
+            patuh.api_get_public = real
+        self.assertIn("FAIL", [s for _, s, c, _ in rep.rows if c == "hook-pin"])
