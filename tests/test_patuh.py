@@ -3269,8 +3269,6 @@ class FakeLineTests(unittest.TestCase):
         self.assertEqual(["PASS"], self.severities(rep))
 
 
-if __name__ == "__main__":
-        unittest.main(verbosity=2)
 
 
 class IssueTypeTests(unittest.TestCase):
@@ -4079,7 +4077,53 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["kemas"], self.history["pending"])
         self.assertIn("has not written its own file yet: kemas", self.mod.render(self.history))
 
+    # The one chart (Irvan, app chat 2026-12-26 19:16): weighted, not an average
+    # of percentages, with the count at 100 on the same picture.
+    def counted(self, repo, run_id, when, lines, covered, total):
+        return {"repo": repo, "run_id": run_id, "run_at": when, "lines": lines,
+                "lines_covered": covered, "lines_total": total}
+
+    def test_the_aggregate_weights_a_large_repository_above_a_small_one(self):
+        # 990 of 990 against 0 of 10 is 99.0, not the 50.0 an average of the two
+        # percentages would draw.
+        pts = [self.counted("big", 1, "2026-12-26T09:00:00Z", 100.0, 990, 990),
+               self.counted("small", 1, "2026-12-26T09:00:00Z", 0.0, 0, 10)]
+        self.assertEqual(99.0, round(self.mod._aggregate(pts, 2)[0][1], 2))
+
+    def test_a_repositorys_latest_point_is_carried_forward(self):
+        pts = [self.counted("big", 1, "2026-12-26T09:00:00Z", 100.0, 990, 990),
+               self.counted("small", 1, "2026-12-26T09:00:00Z", 0.0, 0, 10),
+               self.counted("small", 2, "2026-12-27T09:00:00Z", 100.0, 10, 10)]
+        got = self.mod._aggregate(pts, 2)
+        self.assertEqual(2, len(got))
+        self.assertEqual(100.0, round(got[1][1], 2))
+        self.assertEqual(2, got[1][2], "both repositories count at 100 on the second sample")
+
+    def test_a_point_without_counts_does_not_join_the_aggregate(self):
+        pts = [self.point(run_id=1),  # a hand point: a percentage, no counts
+               self.counted("big", 2, "2026-12-26T10:00:00Z", 100.0, 990, 990)]
+        self.assertEqual(1, len(self.mod._aggregate(pts, 2)))
+
+    def test_the_chart_carries_both_lines_and_says_how_it_is_computed(self):
+        self.history["points"] = [
+            self.counted("big", 1, "2026-12-26T09:00:00Z", 97.5, 965, 990),
+            self.counted("small", 1, "2026-12-27T09:00:00Z", 100.0, 10, 10)]
+        page = self.mod.render(self.history)
+        self.assertIn('class="agg"', page)
+        self.assertIn('class="hundred"', page)
+        self.assertIn("carried forward", page)
+
+    def test_a_page_with_no_counts_says_so_instead_of_drawing_nothing(self):
+        self.history["points"] = [self.point()]  # a hand point, no counts
+        self.assertIn("no aggregate line to draw", self.mod.render(self.history))
+
     def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
         hand = dict(self.point(), artifact="coverage-report")
         self.history["points"] = [hand]
         self.assertIn("collected by hand", self.mod.render(self.history))
+
+
+if __name__ == "__main__":
+    # Last in the file on purpose: a guard in the middle leaves every class below
+    # it silently unrun, which is how the coverage tests went unrun on 2026-12-26.
+    unittest.main(verbosity=2)
