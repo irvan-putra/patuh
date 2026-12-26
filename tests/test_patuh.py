@@ -4325,45 +4325,6 @@ class CoverageHistoryTests(unittest.TestCase):
     def brick(self, status="passing", color="#2C974B"):
         return {"status": status, "color": color}
 
-    def test_a_repository_with_one_point_is_a_dot_not_a_line(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
-        page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
-        self.assertIn('<circle cx=', page)
-
-    def test_a_brick_carries_the_repository_name_and_its_live_status(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
-        page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
-        self.assertIn('class="brick-name">kemas<', page)
-        self.assertIn('class="brick-state" style="background:#CB2431">failing<', page)
-        self.assertIn('href="https://github.com/irvan-putra/kemas/actions/workflows/coverage.yml"', page)
-        self.assertNotIn('<img class="badge"', page, "the badge is built here, not embedded")
-
-    def test_a_brick_whose_badge_could_not_be_read_says_so(self):
-        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
-        page = self.mod.render(self.history, badges={"kemas": None})
-        self.assertIn("could not be read", page)
-        self.assertNotIn('class="brick-state" style=', page, "no colour is invented for it")
-
-    def test_anything_not_passing_comes_first_in_the_strip(self):
-        self.history["points"] = [
-            self.counted("aaa", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
-            self.counted("zzz", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50)]
-        page = self.mod.render(self.history, badges={"aaa": self.brick("passing"),
-                                                    "zzz": self.brick("failing")})
-        strip = page[page.index('<ul class="bricks">'):page.index("</ul>", page.index('<ul class="bricks">'))]
-        self.assertLess(strip.index(">zzz<"), strip.index(">aaa<"),
-                        "a red brick is not buried by name")
-
-    def test_the_badge_svg_is_read_for_status_and_colour(self):
-        svg = ('<svg><title>coverage - failing</title>'
-               '<linearGradient id="state-fill"><stop stop-color="#D73A49" offset="0%"></stop>'
-               '<stop stop-color="#CB2431" offset="100%"></stop></linearGradient></svg>')
-        got = self.mod.read_badge(svg)
-        self.assertEqual("failing", got["status"])
-        self.assertEqual("#D73A49", got["color"])
-
-
-    # The inline sparkline (Irvan, app chat 2026-12-26 20:56).
     def spark_points(self, *values, gap_after=None):
         out = []
         for i, v in enumerate(values):
@@ -4394,7 +4355,7 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual("", self.mod._sparkline([]))
         self.history["points"] = [self.point()]
         self.history["pending"] = ["bidik"]
-        page = self.mod.render(self.history, badges={})
+        page = self.mod.render(self.history)
         self.assertIn("has not written a point yet", page)
         self.assertIn("bidik", page)
         self.assertNotIn('>bidik<', page, "a repository with no point gets no table row")

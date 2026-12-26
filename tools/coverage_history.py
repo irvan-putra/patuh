@@ -200,59 +200,7 @@ def _parse_stamp(stamp):
         return None
 
 
-BADGE_WORKFLOW = "coverage.yml"
-
-
-def read_badge(body):
-    """The status and its colour, read from the repository's own badge SVG."""
-    status = None
-    found = re.search(r"<title>[^<]*?-\s*([^<]+)</title>", body or "")
-    if found:
-        status = found.group(1).strip()
-    colour = "#8a8a8a"
-    block = re.search(r'id="state-fill".*?</linearGradient>', body or "", re.S)
-    if block:
-        stop = re.search(r'stop-color="(#[0-9A-Fa-f]{3,6})"', block.group(0))
-        if stop:
-            colour = stop.group(1)
-    return {"status": status, "color": colour}
-
-
-def _bricks(latest, badges, owner="irvan-putra"):
-    """One brick per gated repository: the name, then its live status.
-
-    Irvan, app chat 2026-12-26 19:40: the name goes inside the badge so each one
-    reads as a single brick, and the strip is one row of them. The status and its
-    colour come from the repository's own Actions badge, read at build time; a
-    badge that could not be read says so rather than looking green.
-    """
-    def rank(repo):
-        state = (badges or {}).get(repo)
-        status = (state or {}).get("status") if isinstance(state, dict) else None
-        return (status == "passing", repo)
-    items = []
-    for repo in sorted(latest, key=rank):
-        state = (badges or {}).get(repo)
-        if not isinstance(state, dict) or not state.get("status"):
-            right = '<span class="brick-state unread">could not be read</span>'
-        else:
-            right = ('<span class="brick-state" style="background:%s">%s</span>'
-                     % (state.get("color") or "#8a8a8a", state["status"]))
-        items.append('<li><a href="%s"><span class="brick"><span class="brick-name">%s</span>%s</span></a></li>'
-                     % (badge_link(owner, repo), repo, right))
-    return '<ul class="bricks">%s</ul>' % "".join(items)
-
-
-def badge_url(owner, repo):
-    """The repository's own public Actions badge for its coverage workflow."""
-    return "https://github.com/%s/%s/actions/workflows/%s/badge.svg" % (owner, repo, BADGE_WORKFLOW)
-
-
-def badge_link(owner, repo):
-    return "https://github.com/%s/%s/actions/workflows/%s" % (owner, repo, BADGE_WORKFLOW)
-
-
-def render(history, generated_at=None, badges=None):
+def render(history, generated_at=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -302,22 +250,12 @@ def render(history, generated_at=None, badges=None):
  .bubbles { margin: 6px 0 14px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
  .bubbles figcaption { color: #555; font-size: .85rem; margin-top: 6px; max-width: 780px; }
- .bricks { list-style: none; padding: 0; margin: 6px 0 18px; max-width: 780px; display: flex;
-           flex-wrap: wrap; gap: 6px 8px; }
- .bricks li { margin: 0; }
- .bricks a { text-decoration: none; }
- .brick { display: inline-flex; align-items: stretch; border-radius: 4px; overflow: hidden;
-          font-size: .8rem; line-height: 1; border: 1px solid #d7d7d7; }
- .brick-name { background: #24292e; color: #fff; padding: 4px 7px; font-weight: 500; }
- .brick-state { color: #fff; padding: 4px 7px; text-transform: lowercase; }
- .brick-state.unread { background: #8a4b00; }
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
 %(bubbles)s
-<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each brick is that repository's own coverage gate, and a repository that is not passing comes first.</p>
-%(badges)s
+<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Points</th></tr></thead>
 <tbody>
@@ -336,7 +274,6 @@ a run that recorded nothing, not a straight segment through it.</p>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="5">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp,
-       "badges": _bricks(latest, badges) if gated else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" width="400" height="452" '
@@ -609,20 +546,10 @@ def main(argv=None):
             print("  %s: %s" % (name, why))
     if args.render:
         os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
-        # A badge that cannot be read is named for that repository, not drawn.
-        latest = {}
-        for p in history.get("points", []):
-            if p.get("lines") is not None:
-                latest[p["repo"]] = p
-        badges = {}
-        for repo in latest:
-            try:
-                body = _read_public(badge_url(args.owner, repo), args.token)
-                badges[repo] = read_badge(body) if "<svg" in body[:400].lower() else None
-            except Exception:
-                badges[repo] = None
+        # No badge reads: the strip is gone (Irvan, app chat 2026-12-26 20:56), so a page
+        # build no longer fetches a badge per repository.
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history, badges=badges))
+            f.write(render(history))
         print("coverage: wrote %s" % args.render)
     return 0
 
