@@ -101,6 +101,26 @@
    "branches": 100.0,
    "functions": 100.0,
    "lines": 100.0
+  },
+  {
+   "repo": "kapan",
+   "run_id": "51943827152",
+   "run_at": "2026-12-26T11:54:14Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "source": "repo"
+  },
+  {
+   "repo": "tampung",
+   "run_id": "51943882962",
+   "run_at": "2026-12-26T11:55:42Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "source": "repo"
   }
  ],
  "no_gate": [
@@ -175,5 +195,16 @@
   "utak",
   "vnproject.id",
   "wanda"
+ ],
+ "unread": [],
+ "pending": [
+  "kemas",
+  "nada",
+  "sambung",
+  "sanggup",
+  "sapi",
+  "semestanya",
+  "tagih",
+  "unggah"
  ]
 }
