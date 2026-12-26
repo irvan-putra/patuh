@@ -3536,6 +3536,32 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertIsNotNone(got)
         self.assertLessEqual(got[1][2], 400)
 
+    # The cluster rule (Irvan, app chat 2026-12-26 21:21): repositories with nothing
+    # uncovered are counted in one marked cluster instead of plotted, so one outlier cannot
+    # flatten the rest, and nothing is dropped silently.
+    def test_zero_debt_repositories_are_clustered_not_plotted(self):
+        rows = [{"repo": "bidik", "uncovered": 2980},
+                {"repo": "onda", "uncovered": 4},
+                {"repo": "kemas", "uncovered": 0},
+                {"repo": "tumbuh", "uncovered": 0}]
+        plotted, at_zero = self.mod.split_zero(rows)
+        self.assertEqual(["bidik", "onda"], [r["repo"] for r in plotted])
+        self.assertEqual(2, len(at_zero), "the cluster says how many are in it")
+
+    def test_the_cluster_caption_is_derived_from_the_points(self):
+        self.assertEqual("23 at 0 uncovered", self.mod.cluster_label(23))
+
+    def test_the_reserved_space_grows_with_the_caption(self):
+        narrow = self.mod.cluster_box(10, 400, 70)
+        wide = self.mod.cluster_box(10, 400, 96)
+        self.assertGreater(wide[2], narrow[2],
+                           "a wider count reserves more room, so no name lands on it")
+
+    def test_a_repository_with_no_counts_is_not_counted_as_zero(self):
+        # An unmeasured repository is not a clean one; it must not slip into the cluster.
+        with self.assertRaises(KeyError):
+            self.mod.split_zero([{"repo": "denting"}])
+
     def test_the_ordering_rule_puts_the_bigger_bubble_first(self):
         big = {"repo": "kemas", "lines_total": 900}
         small = {"repo": "kapan", "lines_total": 50}

@@ -257,6 +257,32 @@ def activity_read_date(cache, repos):
     return max(days) if days else None
 
 
+def split_zero(rows):
+    """Split the repositories into those with something uncovered and those with nothing.
+
+    The zero-debt ones are counted in one marked cluster rather than plotted (Irvan, app chat
+    2026-12-26 21:21). A row with no uncovered count is not a zero-debt repository: it raises
+    rather than being swept into the cluster, because a repository nobody could measure must
+    never read as a clean one.
+    """
+    plotted = [r for r in rows if r["uncovered"] > 0]
+    at_zero = [r for r in rows if r["uncovered"] == 0]
+    return plotted, at_zero
+
+
+def cluster_label(count):
+    """The cluster's caption. Derived from the points, never written in."""
+    return "%d at 0 uncovered" % count
+
+
+def cluster_box(left, bottom, caption_width):
+    """The space the cluster's marker and caption take, so a name is never drawn on them.
+
+    The width comes from the caption as measured, so it grows when the count does.
+    """
+    return (left + 14, bottom - 20, left + 14 + 18 + int(caption_width) + 4, bottom - 2)
+
+
 def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
@@ -279,8 +305,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # instead of being plotted: with most of them at zero, one outlier set the scale and every
     # other bubble was squashed into the bottom fifth where the names collided (Irvan, app chat
     # 2026-12-26 21:21). The cluster says how many, and the table names them.
-    plotted = [r for r in rows if r["uncovered"] > 0]
-    at_zero = [r for r in rows if r["uncovered"] == 0]
+    plotted, at_zero = split_zero(rows)
     top_uncovered = max([r["uncovered"] for r in plotted] + [1])
     def y_uncovered(value):
         return bottom - (bottom - top) * math.sqrt(max(0.0, value) / float(top_uncovered))
@@ -328,10 +353,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # hides rather than overlap. The ring is the gate and is never covered.
     boxes = []
     circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in plotted]
+    cluster_text = cluster_label(len(at_zero)) if at_zero else ""
     if at_zero:
         # The cluster's marker and its caption are reserved first, so a name never lands on
-        # them (found 2026-12-26 21:22: "kemas" was drawn over the cluster caption).
-        boxes.append((left + 14, bottom - 20, left + 14 + 18 + 70, bottom - 2))
+        # them (found 2026-12-26 21:22: "kemas" was drawn over the cluster caption). The
+        # width is the caption's measured width, so a longer count reserves more room.
+        boxes.append(cluster_box(left, bottom, d.textlength(cluster_text, font=small)))
     order = sorted(plotted, key=lambda r: (-r["lines_total"], r["repo"]))
     named = 0
     for row in order[:10]:
@@ -358,7 +385,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         cx, cy = left + 26, bottom - 8
         d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill="#7a7a7a")
         d.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill="white")
-        d.text((cx + 10, cy - 5), "%d at 0 uncovered" % len(at_zero), font=small, fill="#444")
+        d.text((cx + 10, cy - 5), cluster_text, font=small, fill="#444")
     # The grey band: a gate and nothing measured, so it cannot sit on the axis.
     d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
     d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
