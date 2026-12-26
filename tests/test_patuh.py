@@ -4363,6 +4363,42 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual("#D73A49", got["color"])
 
 
+    # The inline sparkline (Irvan, app chat 2026-12-26 20:56).
+    def spark_points(self, *values, gap_after=None):
+        out = []
+        for i, v in enumerate(values):
+            day = 26 + (4 if gap_after is not None and i > gap_after else 0)
+            out.append({"repo": "kemas", "run_id": i, "run_at": "2026-12-%02dT09:00:00Z" % day,
+                        "lines": v})
+        return out
+
+    def test_a_sparkline_has_no_axes_and_marks_its_last_point(self):
+        svg = self.mod._sparkline(self.spark_points(99.0, 99.5, 100.0))
+        self.assertIn("<polyline", svg)
+        self.assertIn('r="2.4"', svg, "the last point is marked")
+        for word in ("axis", "grid", "tick"):
+            self.assertNotIn('class="%s' % word, svg, "a sparkline carries no %s" % word)
+
+    def test_a_gap_in_the_record_breaks_the_sparkline(self):
+        svg = self.mod._sparkline(self.spark_points(99.0, 99.5, 100.0, gap_after=1))
+        self.assertEqual(1, svg.count("<polyline"), "the line stops at the gap")
+        self.assertEqual(2, svg.count("<circle"),
+                         "the point after the gap is a dot, not joined to the line")
+
+    def test_a_single_point_draws_a_dot(self):
+        svg = self.mod._sparkline(self.spark_points(99.5))
+        self.assertNotIn("<polyline", svg)
+        self.assertIn("<circle", svg)
+
+    def test_no_point_draws_nothing_and_the_repository_is_named_in_words(self):
+        self.assertEqual("", self.mod._sparkline([]))
+        self.history["points"] = [self.point()]
+        self.history["pending"] = ["bidik"]
+        page = self.mod.render(self.history, badges={})
+        self.assertIn("has not written a point yet", page)
+        self.assertIn("bidik", page)
+        self.assertNotIn('>bidik<', page, "a repository with no point gets no table row")
+
     def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
         hand = dict(self.point(), artifact="coverage-report")
         self.history["points"] = [hand]

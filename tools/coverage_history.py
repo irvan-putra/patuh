@@ -137,48 +137,59 @@ def parse_artifact(blob):
 
 
 # ------------------------------------------------------------------ render
-def _sparkline(points, width=160, height=34):
-    """An SVG polyline, broken where the record has a gap."""
+def _sparkline(points, width=120, height=26):
+    """A repository's own record, drawn in place: no axes, no ticks, shape only.
+
+    Irvan, app chat 2026-12-26 20:56: an inline sparkline per row, the classic kind -
+    no axes, no gridlines, no tick labels, just the shape, with the last point marked so
+    the eye finds where the record ended. The columns beside it carry the exact figures,
+    which is the point of a sparkline.
+
+    Inline SVG rather than jQuery or a sparkline plugin: the page is static and generated
+    by this script, and twenty lines of polyline beats a dependency for one small graphic.
+    """
     if not points:
         return ""
     values = [p["lines"] for p in points if p.get("lines") is not None]
     if not values:
         return ""
-    lo = min(values)
-    hi = max(values)
+    lo, hi = min(values), max(values)
     span = (hi - lo) or 1.0
     times = [datetime.datetime.fromisoformat(p["run_at"].replace("Z", "+00:00")) for p in points]
     t0, t1 = times[0], times[-1]
     tspan = (t1 - t0).total_seconds() or 1.0
+
     def xy(i, p):
         x = 2 + (width - 4) * ((times[i] - t0).total_seconds() / tspan if tspan else 0)
-        v = p.get("lines")
-        if v is None:
-            return None
-        y = height - 2 - (height - 4) * ((v - lo) / span)
+        y = height - 2 - (height - 4) * ((p.get("lines") - lo) / span)
         return (round(x, 1), round(y, 1))
+
     segments, current = [], []
     for i, p in enumerate(points):
         if i and (times[i] - times[i - 1]) > GAP:
-            if len(current) > 1:
-                segments.append(current)
+            # A gap is a stretch where this repository recorded nothing: the line stops
+            # and starts again rather than running straight through it.
+            segments.append(current)
             current = []
-        here = xy(i, p)
-        if here is None:
-            if len(current) > 1:
-                segments.append(current)
+        if p.get("lines") is None:
+            segments.append(current)
             current = []
             continue
-        current.append(here)
-    if len(current) > 1:
-        segments.append(current)
-    polylines = "".join(
-        '<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="%s"/>'
-        % " ".join("%s,%s" % (x, y) for x, y in seg) for seg in segments)
-    dots = "".join('<circle cx="%s" cy="%s" r="1.7" fill="currentColor"/>' % xy(i, p)
-                   for i, p in enumerate(points) if p.get("lines") is not None)
+        current.append(xy(i, p))
+    segments.append(current)
+    drawn = []
+    for seg in segments:
+        if len(seg) > 1:
+            drawn.append('<polyline fill="none" stroke="currentColor" stroke-width="1.6" points="%s"/>'
+                         % " ".join("%s,%s" % (x, y) for x, y in seg))
+        elif seg:
+            drawn.append('<circle cx="%s" cy="%s" r="1.7" fill="currentColor"/>' % seg[0])
+    last = [xy(i, p) for i, p in enumerate(points) if p.get("lines") is not None]
+    if last:
+        drawn.append('<circle cx="%s" cy="%s" r="2.4" fill="currentColor"/>' % last[-1])
     return ('<svg class="spark" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
-            'aria-label="lines covered over time">%s%s</svg>' % (width, height, width, height, polylines, dots))
+            'aria-label="this repository\'s lines covered over time, last point marked">%s</svg>'
+            % (width, height, width, height, "".join(drawn)))
 
 
 def _parse_stamp(stamp):
@@ -269,7 +280,8 @@ def render(history, generated_at=None, badges=None):
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
             '<td class="spark-cell">%s</td><td class="num">%s%%</td><td class="num">%s</td>'
             '<td class="num">%d</td></tr>'
-            % (repo, repo, _sparkline(by_repo[repo]), p["lines"],
+            % (repo, repo, _sparkline(by_repo[repo]) or
+               '<span class="muted">no point recorded</span>', p["lines"],
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
                if isinstance(commits, int) else "unread",
                len(by_repo[repo])))
@@ -285,7 +297,8 @@ def render(history, generated_at=None, badges=None):
  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400; }
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
- .spark-cell { width: 180px; }
+ .spark-cell { width: 128px; }
+ .muted { color: #777; font-size: .85rem; }
  .bubbles { margin: 6px 0 14px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
  .bubbles figcaption { color: #555; font-size: .85rem; margin-top: 6px; max-width: 780px; }
