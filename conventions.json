@@ -274,5 +274,49 @@
   "commit_type": {
     "owner": "irvan-putra",
     "since": "2026-12-26T11:00:00+07:00"
+  },
+  "smell": {
+    "enabled": true,
+    "owner": "irvan-putra",
+    "lines": [
+      "Why later:",
+      "MEASURED:"
+    ],
+    "where": "weekly, as a step of the patuh workflow; never on push and never in a gate",
+    "authority": "warn only: it prints WARN rows and always exits 0, so a red run never depends on a model's opinion",
+    "llama_cpp": {
+      "tag": "b13718",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13718/llama-b13718-bin-ubuntu-x64.tar.gz",
+      "sha256": "0aeb71e7a2227da4e52ce64b9af50a5eb7d232730f846cd3d586392cbd50e0ff",
+      "bytes": 24831735
+    },
+    "model": {
+      "name": "Qwen2.5-1.5B-Instruct",
+      "quant": "Q4_K_M",
+      "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "bytes": 1117320736
+    },
+    "prompt_version": 2,
+    "context": 1024,
+    "max_tokens": 64,
+    "timeout_seconds": 120,
+    "ledger": "smell-overrules.json",
+    "source": "Irvan, app chat 2026-12-26 11:01: a very small model as a smell test on the reasoning, warn only. 11:02: every warning carries the issue or commit, the exact line, the model's reason and a link, and a wrong flag is overruled once in a ledger so it never comes back.",
+    "smaller_models_tried": [
+      {
+        "model": "Qwen2.5-0.5B-Instruct Q4_K_M",
+        "result": "flagged every line it read, 12 of 12, including lines that name their blocker and their measurement: the reason it gave was the same sentence each time"
+      },
+      {
+        "model": "Qwen3-0.6B Q4_K_M",
+        "result": "called every line good, 4 of 4, with thinking off; with thinking on it spent its budget thinking and gave no verdict"
+      },
+      {
+        "model": "Qwen2.5-1.5B-Instruct Q4_K_M (extraction prompt)",
+        "result": "extracted the real measurement when there was one, but invented a reading for a line that names nothing instead of answering NONE"
+      }
+    ]
   }
 }

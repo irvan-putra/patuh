@@ -49,6 +49,28 @@ jobs:
         # always(): one red source finding must not hide the APK results.
         if: ${{ always() && (inputs.apk || github.event_name == 'schedule') }}
         run: python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+      - name: Restore the smell-test model
+        if: ${{ always() && github.event_name == 'schedule' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .patuh-smell
+          key: patuh-smell-${{ hashFiles('conventions.json') }}
+      - name: small-model smell test (warn only)
+        # Irvan, app chat 2026-12-26 11:01: a very small model as a smell test on
+        # the reasoning, warn only. It reads each Why later / MEASURED line and
+        # flags one that is vague, restates the title, or carries no detail.
+        # Warn only: it prints WARN rows and exits 0 whatever it finds, so a red
+        # run never depends on a model's opinion. Weekly only, never on push.
+        # The model and llama.cpp are pinned in conventions.json smell, with
+        # their digests, so a change in verdicts traces to a model change.
+        if: ${{ always() && github.event_name == 'schedule' }}
+        run: python3 tools/smell.py --cache .patuh-smell
+      - name: Save the smell-test model
+        if: ${{ always() && github.event_name == 'schedule' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .patuh-smell
+          key: patuh-smell-${{ hashFiles('conventions.json') }}
       - name: Save the unchanged-work cache
         if: always()
         uses: actions/cache/save@v4
