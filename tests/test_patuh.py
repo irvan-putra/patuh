@@ -3126,5 +3126,37 @@ class RoadmapBudgetTests(unittest.TestCase):
         self.assertEqual(["PASS"], self.severities(self.run_check(40, has_board=True)))
 
 
+class IssueSourceTests(unittest.TestCase):
+    """Two open issues from the same ask are shown together (Irvan, 2026-12-26 10:55)."""
+
+    RULE = {"owner": "irvan-putra"}
+
+    def run_check(self, issues):
+        def post(query, variables):
+            return {"data": {"repository": {"issues": {"nodes": issues}}}}
+        rep = patuh.Report()
+        patuh.check_issue_sources(rep, [{"name": "patuh"}], self.RULE, post=post)
+        return rep
+
+    def issue(self, number, body):
+        return {"number": number, "bodyText": body}
+
+    def test_one_ask_behind_two_issues_is_reported(self):
+        rep = self.run_check([self.issue(1, "From: the 10:40 board correction\nWhy later: x\n"),
+                              self.issue(2, "From: The 10:40 board correction\nWhy later: y\n")])
+        info = [m for _, s, c, m in rep.rows if s == "INFO"]
+        self.assertEqual(1, len(info))
+        self.assertIn("same ask", info[0])
+
+    def test_different_asks_are_not_grouped(self):
+        rep = self.run_check([self.issue(1, "From: one ask\n"), self.issue(2, "From: another ask\n")])
+        self.assertEqual([], [m for _, s, c, m in rep.rows if s == "INFO"])
+        self.assertIn("PASS", [s for _, s, c, _ in rep.rows if c == "issue-sources"])
+
+    def test_an_issue_with_no_from_line_is_not_grouped(self):
+        rep = self.run_check([self.issue(1, "no lines"), self.issue(2, "no lines either")])
+        self.assertIn("PASS", [s for _, s, c, _ in rep.rows if c == "issue-sources"])
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)

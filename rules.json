@@ -378,11 +378,15 @@
     },
     {
       "id": "follow-on-in-its-issue",
-      "rule": "A new issue is fine. What is not: splitting one piece of work into several issues to avoid doing it, or leaving a piece of work with no issue at all.",
-      "kind": "judgement",
-      "repos": "every repository where work lands",
-      "reason": "Which issues are one piece of work is read from the conversation. Two issues can both be honest and still be one job split up, and only a reader can tell.",
-      "source": "Irvan, app chat 2026-12-26 10:40: new issues are fine; the objection is splitting one piece of work into several to avoid doing it."
+      "rule": "Two open issues that came from the same ask are shown together, so one ask split into tickets is visible instead of invisible. Reported, never failed: one ask can honestly have two parts he approved separately.",
+      "kind": "check",
+      "check": "patuh:issue-sources",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks",
+      "blind_spot": "It groups by what the From: line says. Two tickets describing the same ask in different words do not group, and two separate asks written the same way do. Whether they are one job is his call.",
+      "source": "Irvan, app chat 2026-12-26 10:55: with provenance required, group open issues by their From: line and report any source that produced more than one, as a report rather than a failure."
     },
     {
       "id": "unit-tests-first",
