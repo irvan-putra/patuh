@@ -819,37 +819,47 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         name = r["name"]
         if name == AGGREGATOR:
             continue
-        # Raw first: every public repository serves it without spending the installation's
-        # hourly API budget, and a page build shares that budget with the audit beside it
-        # (2026-12-26 21:52: the build ran out mid-collect and fourteen repositories took no
-        # label). The contents API answers only when raw says 404.
-        text = None
+        # Raw first: every public repository serves this file without spending the
+        # installation's hourly API budget, and a 404 there is the answer - the repository has
+        # written no point. The contents API is asked only after that 404, for a private
+        # repository or a raw edge that has not caught up, and a refused contents read is not a
+        # failed read: raw already answered (2026-12-26 23:16: twenty-six repositories read as
+        # unread because the contents fallback got a 403 when the budget ran out).
         try:
             text = _read_raw(owner, name, "coverage-history.json")
-        except Exception:
-            text = None
-        if text is not None:
-            pass
-        else:
-          try:
-            text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
-          except urllib.error.HTTPError as e:
-            if e.code == 404:
-                # A gated repository with no file is waiting for its first point; one
-                # without a gate is gateless. The gate list decides, not the missing file
-                # (found 2026-12-26 21:31: the probe was only asked here, so the 30
-                # repositories that write a point were never asked at all).
-                if name in GATES:
-                    pending.add(name)
-                    no_gate.discard(name)
-                else:
-                    no_gate.add(name)
-                    pending.discard(name)
-            else:
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
                 unread.append((name, "HTTP %d" % e.code))
+                continue
+            text = None
+        except Exception as e:
+            unread.append((name, str(e)[:120]))
             continue
-          except Exception as e:
-            unread.append((name, str(e)[:120])); continue
+        if text is None:
+            try:
+                text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
+            except urllib.error.HTTPError as e:
+                # 403, 404 and 429 are the budget or the file talking, and raw has already
+                # answered that the file is absent; anything else is a read that failed and is
+                # named, so the build stops rather than counting the set without it.
+                if e.code in (403, 404, 429):
+                    text = None
+                else:
+                    unread.append((name, "HTTP %d" % e.code))
+                    continue
+            except Exception as e:
+                unread.append((name, str(e)[:120]))
+                continue
+        if text is None:
+            # A gated repository with no file is waiting for its first point; one without a
+            # gate is gateless. The gate list decides, not the missing file.
+            if name in GATES:
+                pending.add(name)
+                no_gate.discard(name)
+            else:
+                no_gate.add(name)
+                pending.discard(name)
+            continue
         no_gate.discard(name)
         pending.discard(name)
         try:
