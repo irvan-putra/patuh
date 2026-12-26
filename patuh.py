@@ -1722,6 +1722,124 @@ def check_commit_identity(rep, repositories, rule, workdir, log=None, branches=N
                 % (commits_seen, scanned, where, empty, forks))
 
 
+def repo_commit_messages(owner, repo, workdir, url=None):
+    """Every commit's subject and body, from the same clone the identity check uses.
+
+    Separate from repo_commit_log so that check's format stays as it was: this
+    one reads %s and %b, which can carry anything, and joins them with a record
+    separator of its own. The clone is shared, so reading the messages costs a
+    second git log rather than a second clone."""
+    dest = os.path.join(workdir, "identities-" + repo)
+    if not os.path.isdir(os.path.join(dest, ".git")):
+        subprocess.run(["git", "clone", "-q", "--no-checkout", "--filter=blob:none",
+                        url or "https://github.com/%s/%s" % (owner, repo), dest],
+                       check=True, capture_output=True, text=True, timeout=900)
+    out = subprocess.run(["git", "-C", dest, "log", "--all",
+                          "--format=%H%x1f%an%x1f%ae%x1f%cI%x1f%s%x1f%b%x1e"],
+                         capture_output=True, text=True, timeout=900)
+    if out.returncode != 0:
+        if "does not have any commits" in (out.stderr or ""):
+            return []
+        first = (out.stderr or "").strip().splitlines()
+        raise RuntimeError((first[0][:200] if first else "git log failed"))
+    commits = []
+    for record in out.stdout.split("\x1e"):
+        if not record.strip():
+            continue
+        parts = (record.lstrip("\n").split("\x1f") + [""] * 6)[:6]
+        commits.append({"sha": parts[0], "author": (parts[1], parts[2]), "date": parts[3],
+                        "subject": parts[4].strip(), "body": parts[5].strip()})
+    return commits
+
+
+def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rule=None):
+    """Every commit title carries the issue number it belongs to.
+
+    Irvan, app chat 2026-12-26 10:32: every commit title and pull request title
+    carries the issue number it belongs to, like "Fix the empty navigation stack
+    (#6)", and when the issue is not in the title the body links to the issue
+    comment. From the moment he said it: history before that instant is not
+    judged, because a rule cannot be met by commits already written.
+
+    A commit passes on either half: "(#6)" in the subject, or a link to an
+    issue in the body. Bots are exempt, as they are for identity - the
+    discovery commit and a workflow's own commit answer to no issue. Merge
+    commits are exempt too: GitHub writes their subject, and it names the pull
+    request in its own shape.
+
+    Pull request titles are outside this check: patuh does not read pull
+    requests, and the rule says so rather than passing on the half it can see.
+    """
+    log = log or repo_commit_messages
+    owner = rule.get("owner", "irvan-putra")
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "commit-title",
+                "the rule names no start, so which commits it applies to is unproven")
+        return
+    pattern = re.compile(rule.get("pattern") or r"\(#[0-9]+\)")
+    link = re.compile(rule.get("issue_link") or
+                      r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+")
+    bot_patterns = (identity_rule or {}).get("bot_patterns") or ["[bot]", "noreply@github.com",
+                                                                "actions@github.com"]
+
+    def is_bot(who, email):
+        for p in bot_patterns:
+            if p in (email or "") or p in (who or ""):
+                return True
+        return False
+
+    scanned = judged = unreadable = 0
+    bad = []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            commits = log(owner, name, workdir)
+        except Exception as e:
+            unreadable += 1
+            rep.add(name, FAIL, "commit-title",
+                    "history not read, so its titles are not proven either way: %s" % e)
+            continue
+        scanned += 1
+        late = []
+        for c in commits:
+            when = _parse_iso(c.get("date"))
+            if when is None or when < since:
+                continue
+            who, email = c.get("author") or ("", "")
+            if is_bot(who, email) or c.get("subject", "").startswith("Merge "):
+                continue
+            late.append(c)
+        judged += len(late)
+        missing = [c for c in late
+                   if not pattern.search(c.get("subject") or "")
+                   and not link.search(c.get("body") or "")]
+        if not missing:
+            continue
+        bad.append(name)
+        shown = "; ".join("%s %r" % (c["sha"][:7], c["subject"][:60]) for c in missing[:3])
+        rep.add(name, FAIL, "commit-title",
+                "%d of %d commits since %s carry no issue number in the title and no issue link "
+                "in the body: %s%s"
+                % (len(missing), len(late), rule.get("since"), shown,
+                   " and %d more" % (len(missing) - 3) if len(missing) > 3 else ""))
+    if bad:
+        rep.add("(registry)", FAIL, "commit-title",
+                "%d of %d repositories have a commit with no issue number (%d commits judged since %s)"
+                % (len(bad), scanned, judged, rule.get("since")))
+    elif unreadable:
+        # A repository whose history could not be read already failed; a PASS
+        # summary beside it would read as a clean run with a note.
+        pass
+    else:
+        rep.add("(registry)", PASS, "commit-title",
+                "every one of %d commits since %s names its issue, across %d repositories "
+                "(bots and merge commits exempt; pull request titles are not read)"
+                % (judged, rule.get("since"), scanned))
+
+
 def offline_repo_entry(name, projects):
     """The repository entry the offline gates get for one project.
 
@@ -2621,6 +2739,11 @@ def main(argv):
         except Exception as e:
             rep.add("(registry)", SKIP, "commit-identity",
                     "commit identities not verified: %s" % e)
+        try:
+            check_commit_titles(rep, scoped, conv.get("commit_titles", {"owner": conv["owner"]}),
+                                args.workdir, identity_rule=rule)
+        except Exception as e:
+            rep.add("(registry)", SKIP, "commit-title", "commit titles not verified: %s" % e)
         try:
             check_push_guard(rep, scoped, rule, os.path.dirname(os.path.abspath(__file__)))
         except Exception as e:

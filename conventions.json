@@ -161,5 +161,12 @@
       }
     ],
     "source": "Irvan, app chat 2026-12-26 09:44: 'yea' to the rule that no repository outside irvan-putra is written to, after asking whether that rule existed. Reads are unaffected - patuh reads other people's public repositories by design. The two writes that already happened are named here with the date he said so, so the check has no silent hole; a new exception needs his word again."
+  },
+  "commit_titles": {
+    "owner": "irvan-putra",
+    "since": "2026-12-26T10:32:00+07:00",
+    "pattern": "\\(#[0-9]+\\)",
+    "issue_link": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+",
+    "source": "Irvan, app chat 2026-12-26 10:32: every commit title and pull request title carries the issue number it belongs to, like 'Fix the empty navigation stack (#6)'; when the issue is not in the title, the body links to the issue comment. From the moment he said it, so commits written before 10:32 are not judged - a rule cannot be met by history already written. Bots and merge commits are exempt, as bots are for identity. Pull request titles are outside this check: patuh does not read pull requests."
   }
 }
