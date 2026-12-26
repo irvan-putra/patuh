@@ -2843,5 +2843,73 @@ class IssueFirstTests(unittest.TestCase):
         self.assertEqual(["FAIL"], self.severities(rep))
 
 
+class DeclaredWriteTests(unittest.TestCase):
+    """Every network write in patuh's own source is declared (Irvan, app chat 2026-12-26 10:39).
+
+    The narrow part of "patuh reports, it never changes a project": the API
+    write calls and the GraphQL documents are in the source, so they can be
+    read. A write made by hand or by another program is outside it, which is
+    why the wider rule stays judgement.
+    """
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, "tools"))
+        self.write("patuh.py", "def api_get(url):\n    pass\n")
+
+    def write(self, rel, text):
+        with open(os.path.join(self.root, rel), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def run_check(self):
+        rep = patuh.Report()
+        patuh.check_declared_writes(rep, root=self.root)
+        return rep
+
+    def severities(self, rep, cid="declared-writes"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_reading_only_passes(self):
+        self.write("tools/discover.py", 'x = patuh.api_get("%s/repos/o/r/issues" % base)\n')
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_write_to_its_own_issues_passes(self):
+        self.write("tools/discover.py",
+                   'api_write("POST", "%s/repos/o/patuh/issues" % base, {"title": "t"})\n')
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_write_to_another_repository_fails(self):
+        self.write("tools/discover.py",
+                   'api_write("POST", "%s/repos/someone/other/issues" % base, {"title": "t"})\n')
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_a_graphql_read_passes(self):
+        self.write("patuh.py", 'q = "query { viewer { login } }"\napi_post(GH_API + "/graphql", {"query": q}, token)\n')
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_graphql_mutation_fails(self):
+        self.write("patuh.py", 'q = "mutation { addStar(input: {}) { clientMutationId } }"\n'
+                               'api_post(GH_API + "/graphql", {"query": q}, token)\n')
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_the_word_mutation_in_prose_is_not_a_document(self):
+        self.write("tools/discover.py", '# a mutation made by hand is outside what source shows\n')
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_definition_is_not_a_call(self):
+        self.write("tools/discover.py", "def api_write(method, url, payload):\n    pass\n")
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_missing_patuh_py_fails_rather_than_passing_on_nothing(self):
+        os.remove(os.path.join(self.root, "patuh.py"))
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_this_repository_declares_every_write(self):
+        rep = patuh.Report()
+        patuh.check_declared_writes(rep)
+        self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)

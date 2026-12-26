@@ -306,6 +306,18 @@
       "source": "Irvan, app chat 2026-12-13: yeah patuh should be about public repositories only... and why need Github token then? - then: yes remove dead secret (patuh-public-only)."
     },
     {
+      "id": "patuh-writes-declared",
+      "rule": "Every network write in patuh's own source is declared: the API write calls in patuh.py and tools/ go to patuh's own issues or to the GraphQL endpoint, and no GraphQL document carries a mutation. The registry write to projects.json is the one file write it makes.",
+      "kind": "check",
+      "check": "patuh:declared-writes",
+      "where": [
+        "weekly"
+      ],
+      "repos": "this repository: patuh.py and tools/",
+      "blind_spot": "It reads the source, not the running process: a write made by hand, or by another program, is outside it.",
+      "source": "Irvan, app chat 2026-12-26 10:39: land the narrow check under its own name rather than under the wider rule it only partly covers."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",
@@ -349,8 +361,9 @@
       "rule": "patuh reports; it never changes a project.",
       "kind": "judgement",
       "repos": "this repository",
-      "reason": "A GraphQL read and a mutation are the same POST, so telling them apart means reading each query. The one write patuh makes is its own registry in discovery, which the rule already names as the exception.",
-      "source": "README, and Irvan, WhatsApp 2026-11-23 13:13: patuh reports and proposes only; a new project gets his word first."
+      "reason": "A GraphQL read and a mutation are the same POST, so telling them apart means reading each query. The part that can be read is checked by patuh-writes-declared: every API write call and every GraphQL document in patuh.py and tools/, with the registry write to projects.json named as the one file write. What that check does not cover, and this entry keeps: a write made by hand, a write made by another program, and a write no source file shows.",
+      "source": "README, and Irvan, WhatsApp 2026-11-23 13:13: patuh reports and proposes only; a new project gets his word first.",
+      "narrowed_by": "patuh-writes-declared"
     }
   ]
 }
