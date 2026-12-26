@@ -318,16 +318,16 @@
       "source": "Irvan, app chat 2026-12-26 10:39: land the narrow check under its own name rather than under the wider rule it only partly covers."
     },
     {
-      "id": "issue-on-its-board",
-      "rule": "Every open issue is on its repository's project board with a status set, so an issue cannot be opened and forgotten. A repository with no board has nothing to judge and says so on every run.",
+      "id": "issue-recorded",
+      "rule": "Every open issue is recorded, so it cannot be forgotten: on its repository's project board with a status set, or in the repository's roadmap (a Roadmap section in the README, or a ROADMAP.md) with a line of its own. A repository with neither, and an open issue, fails; a repository with no open issues has nothing to check.",
       "kind": "check",
-      "check": "patuh:board-items",
+      "check": "patuh:issue-recorded",
       "where": [
         "weekly"
       ],
-      "repos": "repositories that have a project board (bendang and bingkai today); the rest are read and reported as having none",
-      "blind_spot": "It reads the board, not whether anyone will pick the item up. An issue sitting in Ideas with a status is what he asked for, and it passes.",
-      "source": "Irvan, app chat 2026-12-26 10:40: new issues are fine; what he objects to is an issue that misses the Idea column or gets forgotten (conventions.json board_items)."
+      "repos": "all repositories except forks: bendang and bingkai are judged by their board, the rest by their roadmap",
+      "blind_spot": "It reads where the issue is recorded, not whether anyone will pick it up. An issue in Ideas with a status, or one line in a roadmap, passes.",
+      "source": "Irvan, app chat 2026-12-26 10:40 and 10:43: new issues are fine; what breaks is an issue that misses the Idea column or gets forgotten, and the roadmap is the fallback where a repository has no board (conventions.json issue_recorded)."
     },
     {
       "id": "rules-registry",
