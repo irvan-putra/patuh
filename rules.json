@@ -342,6 +342,18 @@
       "source": "Irvan, app chat 2026-12-26 10:50: the answer to work being avoided is a design, and the issue's own two lines are part of it (conventions.json issue_provenance)."
     },
     {
+      "id": "roadmap-budget",
+      "rule": "A roadmap stays an overview: 20 open items. From 21 to 40 it is reported as growing and nothing moves; at 41 or more it fails and lists the items to move to the project board, oldest first, and moves nothing itself.",
+      "kind": "check",
+      "check": "patuh:roadmap-budget",
+      "where": [
+        "weekly"
+      ],
+      "repos": "repositories judged by a roadmap; one with a board is not counted here",
+      "blind_spot": "It counts the open items and names the oldest ones over the budget. It does not judge whether any of them is worth keeping, and the move needs his word.",
+      "source": "Irvan, app chat 2026-12-26 10:53 and 10:54: budget 20, growing from 21, fail at 41 (conventions.json roadmap_budget)."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",
