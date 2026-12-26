@@ -330,6 +330,18 @@
       "source": "Irvan, app chat 2026-12-26 10:40 and 10:43: new issues are fine; what breaks is an issue that misses the Idea column or gets forgotten, and the roadmap is the fallback where a repository has no board (conventions.json issue_recorded)."
     },
     {
+      "id": "issue-states-its-origin",
+      "rule": "A new issue says where it came from, in a line beginning \"From:\", and why it can be done later, in a line beginning \"Why later:\". An issue opened since 2026-12-26 10:50 that is missing either line fails.",
+      "kind": "check",
+      "check": "patuh:issue-provenance",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, for issues opened from 2026-12-26 10:50 onward",
+      "blind_spot": "patuh cannot read the conversation: it reads that both lines are there and filled, not that either is true.",
+      "source": "Irvan, app chat 2026-12-26 10:50: the answer to work being avoided is a design, and the issue's own two lines are part of it (conventions.json issue_provenance)."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",
