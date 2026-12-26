@@ -365,10 +365,16 @@ def render(history, generated_at=None, badges=None):
     rows = []
     for repo in gated:
         p = latest[repo]
+        entry = (history.get("activity") or {}).get(repo) or {}
+        commits = entry.get("commits")
         rows.append(
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
-            '<td class="spark-cell">%s</td><td class="num">%s%%</td><td class="num">%d</td></tr>'
-            % (repo, repo, _sparkline(by_repo[repo]), p["lines"], len(by_repo[repo])))
+            '<td class="spark-cell">%s</td><td class="num">%s%%</td><td class="num">%s</td>'
+            '<td class="num">%d</td></tr>'
+            % (repo, repo, _sparkline(by_repo[repo]), p["lines"],
+               ("%d%s" % (commits, "+" if entry.get("capped") else ""))
+               if isinstance(commits, int) else "unread",
+               len(by_repo[repo])))
     html = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -383,6 +389,8 @@ def render(history, generated_at=None, badges=None):
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 180px; }
  .chart { display: block; margin: 4px 0 6px; max-width: 100%%; height: auto; }
+ .chart-scroll { overflow-x: auto; }
+ .chart-scroll .chart { min-width: 620px; }
  .chart .repo-line { fill: none; stroke-width: 1.8; }
  .chart .leader { fill: none; stroke: #bbb; stroke-width: 1; }
  .chart .end-label { font-size: 11px; }
@@ -407,12 +415,12 @@ def render(history, generated_at=None, badges=None):
 </style></head><body>
 <h1>Coverage over time</h1>
 %(bubbles)s
-%(chart)s
+<div class="chart-scroll">%(chart)s</div>
 <p class="note">%(how)s %(flat)s</p>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each brick is that repository's own coverage gate, and a repository that is not passing comes first.</p>
 %(badges)s
 <table>
-<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Points</th></tr></thead>
+<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Points</th></tr></thead>
 <tbody>
 %(rows)s
 </tbody></table>
@@ -427,12 +435,12 @@ a run that recorded nothing, not a straight segment through it.</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
-       '<tr><td colspan="4">no measurement recorded yet</td></tr>',
+       '<tr><td colspan="5">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp, "chart": _chart_lines(by_repo),
        "badges": _bricks(latest, badges) if gated else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
-                   'recorded samples" width="480" height="430" '
+                   'recorded samples" width="400" height="452" '
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
                    '<figcaption>Coverage up, commits in the last thirty days across, bubble size '
                    'is lines of code, the bubble is a pie of the repository\'s languages and the '

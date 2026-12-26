@@ -25,9 +25,11 @@ import coverage_history as ch  # noqa: E402
 
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
-W, H = 480, 452
-PLOT = (52, 52, 452, 330)          # left, top, right, bottom of the plot area
-BAND = (52, 352, 452, 404)         # the grey band for the unmeasured
+# 400 wide on purpose: that is the width a phone gives it, so the type is drawn at the
+# size it is read at instead of being scaled down (Irvan's 411 by 891 view, 2026-12-26 20:27).
+W, H = 400, 452
+PLOT = (46, 58, 392, 330)          # left, top, right, bottom of the plot area
+BAND = (46, 352, 392, 404)         # the grey band for the unmeasured
 LEGEND_Y = 428
 ACTIVITY_DAYS = 30
 
@@ -238,9 +240,10 @@ def frame(rows, when, legend, unmeasured, ring_for):
     f, fb, small = font(11), font(12, bold=True), font(9)
     left, top, right, bottom = PLOT
     d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
-    d.text((8, 26), "commits in the last %d days across, bubble size = lines of code"
-           % ACTIVITY_DAYS, font=small, fill="#555")
-    d.text((left, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
+    d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
+           font=small, fill="#555")
+    d.text((left + 26, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
+    d.text((left + 26, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
     if when:
         stamp = when.replace("T", " ").replace("Z", " UTC")
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
@@ -257,18 +260,26 @@ def frame(rows, when, legend, unmeasured, ring_for):
         y = y_uncovered(value)
         d.line([left, y, right, y], fill="#e6e6e6")
         d.text((left - 30, y - 6), str(value), font=small, fill="#666")
-    busiest = max([r["commits"] for r in rows] + [1])
     biggest = max([r["lines_total"] for r in rows] + [1])
-    for value in (0, busiest // 2, busiest):
-        x = left + (right - left) * (value / float(busiest))
-        d.text((x - 6, bottom + 6), str(value), font=small, fill="#666")
-    d.text((right - 44, bottom + 6), "commits", font=small, fill="#666")
+    # The horizontal axis is each repository's rank by activity, evenly spaced, so the
+    # hundred-commit cap no longer piles bubbles on the right (Irvan, app chat 2026-12-26 20:28).
+    count = max(1, len(rows))
+    d.text((left, bottom + 6), "1 busiest", font=small, fill="#666")
+    d.text((right - 44, bottom + 6), "rank %d" % count, font=small, fill="#666")
+
+    # Ranked on the same thirty-day commit count, ties by name, so a bubble does not
+    # move between frames for no reason.
+    for i, row in enumerate(sorted(rows, key=lambda r: (-r["commits"], r["repo"]))):
+        row["rank"] = i + 1
     for row in sorted(rows, key=lambda r: -r["lines_total"]):
-        x = left + (right - left) * (row["commits"] / float(busiest))
+        rank = row.get("rank", 1)
         r = radius(row["lines_total"], biggest)
+        x = left + (right - left) * ((rank - 1) / float(max(1, count - 1)))
+        x = min(max(x, left + r + 1), right - r - 1)
         # A bubble stays inside the plot: one sitting on zero must not cover the axis
         # labels under it, and zero uncovered is a real position, not an absence.
         y = min(y_uncovered(row["uncovered"]), bottom - r - 1)
+        y = max(y, top + r + 1)
         draw_pie(d, x, y, r, row["parts"], ring_for(row["repo"]))
         row["xy"] = (x, y, r)
     # Labels by the Bendang rule (Irvan, app chat 2026-12-26 20:21): several candidate spots
