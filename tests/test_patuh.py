@@ -2799,6 +2799,8 @@ class IssueFirstTests(unittest.TestCase):
     def test_an_issue_opened_before_the_commit_passes(self):
         self.assertEqual(["PASS"], self.severities(self.run_check(
             [self.commit("Fix the stack (#6)")])))
+        # the issue is read under its owner, never as a bare repository name
+        self.assertEqual(["https://api.github.com/repos/irvan-putra/patuh/issues/6"], self.calls)
 
     def test_an_issue_opened_after_the_commit_fails_and_names_both(self):
         rep = self.run_check([self.commit("Fix the stack (#6)")],
