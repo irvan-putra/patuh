@@ -2329,8 +2329,6 @@ class MaintainerShapedIdentityTests(unittest.TestCase):
 
 
 
-if __name__ == "__main__":
-        unittest.main(verbosity=2)
 
 
 class TestHardcodedTestPaths(unittest.TestCase):
@@ -2394,3 +2392,154 @@ class OfflineEntryTests(unittest.TestCase):
         entry = patuh.offline_repo_entry("unknown", self.PROJECTS)
         self.assertEqual(entry, {"name": "unknown", "fork": False, "private": False})
 
+
+class RulesRegistryTests(unittest.TestCase):
+    """A rule is a gate only when the file names its check and the run runs it.
+
+    The registry is the answer to rules that live in prose: it fails when an
+    entry has no check, when the check does not exist, when the workflow that
+    should run it no longer does, and when the run that should have produced
+    it produced nothing. Each of those is one test here, plus the guard on the
+    real rules.json this repository ships.
+    """
+
+    RUNS = {
+        "weekly": {"workflow": ".github/workflows/patuh.yml",
+                   "invokes": ["patuh.py"], "trigger": "schedule"},
+        "push": {"workflow": ".github/workflows/gate-pin.yml",
+                 "invokes": ["tools/check_inner_pin.py"], "trigger": "push"},
+    }
+    WEEKLY = 'on:\n  schedule:\n    - cron: "0 2 * * 1"\nsteps:\n  - run: python3 patuh.py\n'
+    PUSH = "on:\n  push:\n    branches: [main]\nsteps:\n  - run: python3 tools/check_inner_pin.py\n"
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, ".github", "workflows"))
+        os.makedirs(os.path.join(self.root, "tools"))
+        self.write(".github/workflows/patuh.yml", self.WEEKLY)
+        self.write(".github/workflows/gate-pin.yml", self.PUSH)
+        self.write("tools/check_inner_pin.py", "print('ok')\n")
+
+    def write(self, rel, text):
+        path = os.path.join(self.root, rel)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def rule(self, **over):
+        entry = {"id": "default-branch", "rule": "The default branch is main.",
+                 "kind": "check", "check": "patuh:default-branch", "where": ["weekly"],
+                 "repos": "all repositories", "source": "Irvan, 2026-11-30"}
+        entry.update(over)
+        return entry
+
+    def run_rules(self, rules, mode=None, emitted=(), source='"default-branch"'):
+        rep = patuh.Report()
+        patuh.check_rules(rep, {"runs": self.RUNS, "rules": rules}, mode=mode,
+                          emitted=emitted, root=self.root, source=source)
+        return rep
+
+    def severities(self, rep, cid):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_rule_with_a_check_that_runs_passes(self):
+        rep = self.run_rules([self.rule()], mode="weekly", emitted=("default-branch",))
+        self.assertEqual([], self.severities(rep, "rule-unchecked"))
+        self.assertEqual([], self.severities(rep, "rule-not-run"))
+        self.assertEqual(["PASS"], self.severities(rep, "rules-registry"))
+
+    def test_a_rule_with_no_check_fails(self):
+        rep = self.run_rules([self.rule(check="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unchecked"))
+
+    def test_a_check_nothing_emits_fails(self):
+        rep = self.run_rules([self.rule(check="patuh:no-such-check")],
+                             source='"default-branch"')
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unknown-check"))
+
+    def test_a_script_that_is_not_there_fails(self):
+        rep = self.run_rules([self.rule(check="script:tools/missing.py")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unknown-check"))
+
+    def test_a_script_that_is_there_passes(self):
+        rep = self.run_rules([self.rule(check="script:tools/check_inner_pin.py",
+                                        where=["push"])], mode="push")
+        self.assertEqual([], self.severities(rep, "rule-unknown-check"))
+        self.assertEqual([], self.severities(rep, "rule-unwired"))
+
+    def test_a_workflow_that_stopped_running_the_check_fails(self):
+        self.write(".github/workflows/patuh.yml",
+                   'on:\n  schedule:\n    - cron: "0 2 * * 1"\nsteps:\n  - run: echo nothing\n')
+        rep = self.run_rules([self.rule()], mode="weekly", emitted=("default-branch",))
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unwired"))
+
+    def test_a_workflow_that_lost_its_schedule_fails(self):
+        self.write(".github/workflows/patuh.yml",
+                   "on:\n  workflow_dispatch:\nsteps:\n  - run: python3 patuh.py\n")
+        rep = self.run_rules([self.rule()], mode="weekly", emitted=("default-branch",))
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unwired"))
+
+    def test_a_check_that_emitted_nothing_in_its_own_run_fails(self):
+        rep = self.run_rules([self.rule()], mode="weekly", emitted=())
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-not-run"))
+
+    def test_another_run_does_not_judge_presence(self):
+        """The push run is not the weekly run: a weekly rule is not 'not run' there."""
+        rep = self.run_rules([self.rule()], mode="push", emitted=())
+        self.assertEqual([], self.severities(rep, "rule-not-run"))
+
+    def test_a_standalone_read_judges_no_presence(self):
+        rep = self.run_rules([self.rule()], mode=None, emitted=())
+        self.assertEqual([], self.severities(rep, "rule-not-run"))
+
+    def test_a_judgement_rule_is_reported_with_its_reason(self):
+        rep = self.run_rules([self.rule(kind="judgement", check=None,
+                                        reason="only a reader can tell", where=None)])
+        self.assertEqual([], self.severities(rep, "rule-unchecked"))
+        self.assertEqual(["INFO"], self.severities(rep, "rule-judgement"))
+        self.assertEqual(["PASS"], self.severities(rep, "rules-registry"))
+
+    def test_a_judgement_rule_without_a_reason_fails(self):
+        rep = self.run_rules([self.rule(kind="judgement", check=None, reason="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-undecided"))
+
+    def test_a_rule_without_a_source_fails(self):
+        rep = self.run_rules([self.rule(source="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-no-source"))
+
+    def test_a_rule_without_a_scope_fails(self):
+        rep = self.run_rules([self.rule(repos="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-no-scope"))
+
+    def test_a_duplicate_id_fails(self):
+        rep = self.run_rules([self.rule(), self.rule()])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-duplicate"))
+
+    def test_a_run_nobody_described_fails(self):
+        rep = self.run_rules([self.rule(where=["nightly"])])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unwired"))
+
+    def test_an_empty_registry_fails(self):
+        rep = self.run_rules([])
+        self.assertEqual(["FAIL"], self.severities(rep, "rules-registry"))
+
+    def test_the_registry_this_repository_ships_is_clean(self):
+        """The file, its runs and its check ids all have to agree with patuh.py."""
+        with open(os.path.join(patuh.REPO_DIR, "rules.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        rep = patuh.Report()
+        patuh.check_rules(rep, doc, mode=None, root=patuh.REPO_DIR)
+        fails = [(c, m) for _, s, c, m in rep.rows if s == "FAIL"]
+        self.assertEqual([], fails)
+        self.assertEqual(["PASS"], self.severities(rep, "rules-registry"))
+        self.assertGreaterEqual(len(doc["rules"]), 10)
+
+    def test_the_weekly_run_is_where_the_registry_is_read(self):
+        """A registry nothing runs is the same gap in another file."""
+        with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", "patuh.yml"),
+                  encoding="utf-8") as f:
+            self.assertIn("patuh.py", f.read())
+
+
+if __name__ == "__main__":
+        unittest.main(verbosity=2)

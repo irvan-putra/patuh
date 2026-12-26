@@ -2190,6 +2190,160 @@ def check_source_tree(rep, proj, conv, workdir, offline):
     return merged, version
 
 
+# ---------------------------------------------------------------- rules registry
+RULES_PATH = os.path.join(REPO_DIR, "rules.json")
+_CHECK_REF = re.compile(r"^(patuh:[a-z0-9-]+|script:[A-Za-z0-9._/-]+)$")
+_TRIGGERS = {
+    "schedule": re.compile(r"^\s*-\s*cron:", re.M),
+    "push": re.compile(r"^\s*push:\s*$", re.M),
+    "workflow_call": re.compile(r"^\s*workflow_call:\s*$", re.M),
+}
+
+
+def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
+    """Read rules.json: every rule must name the check that enforces it.
+
+    The file is the rule list; this is the reader. A rule is a promise rather
+    than a gate in four ways, and each is its own failure:
+
+      - it names no check at all;
+      - it names a check nothing in patuh.py emits, or a script that is not
+        in this repository;
+      - the run it names no longer runs that check, or has lost the trigger
+        that was supposed to make it run;
+      - this run is the one that should have produced the check, and the
+        check emitted nothing.
+
+    A judgement entry is not a gap left open: it carries the reason a checker
+    cannot decide it, and it is reported on every run so the gap stays
+    visible instead of becoming a rule nobody remembers dropping.
+
+    mode is the run asking (a key of "runs" in the file, or None for a
+    standalone registry read); emitted is every check id the run has produced
+    so far. Presence is judged only when mode is set, because a standalone
+    read runs no other check.
+    """
+    rules = doc.get("rules") if isinstance(doc, dict) else None
+    runs = (doc or {}).get("runs") if isinstance(doc, dict) else None
+    if not isinstance(rules, list) or not rules:
+        rep.add("(rules)", FAIL, "rules-registry", "rules.json names no rules")
+        return
+    if not isinstance(runs, dict) or not runs:
+        rep.add("(rules)", FAIL, "rules-registry", "rules.json describes no run")
+        return
+    if source is None:
+        try:
+            source = read(os.path.join(root, "patuh.py"))
+        except OSError:
+            source = ""
+    seen = set()
+    enforced = judged = 0
+    # This reader is itself a rule in the file, so its own row counts as run.
+    ran = set(emitted) | {"rules-registry"}
+    for entry in rules:
+        if not isinstance(entry, dict):
+            rep.add("(rules)", FAIL, "rule-malformed", "an entry is not an object")
+            continue
+        rid = str(entry.get("id") or "").strip()
+        if not rid:
+            rep.add("(rules)", FAIL, "rule-malformed", "an entry has no id")
+            continue
+        if rid in seen:
+            rep.add("(rules)", FAIL, "rule-duplicate", "%s appears twice" % rid)
+            continue
+        seen.add(rid)
+        if not str(entry.get("rule") or "").strip():
+            rep.add("(rules)", FAIL, "rule-malformed", "%s has no rule text" % rid)
+            continue
+        if not str(entry.get("source") or "").strip():
+            rep.add("(rules)", FAIL, "rule-no-source",
+                    "%s does not say where the rule came from" % rid)
+        if not str(entry.get("repos") or "").strip():
+            rep.add("(rules)", FAIL, "rule-no-scope",
+                    "%s does not say which repositories it covers" % rid)
+        kind = entry.get("kind")
+        if kind == "judgement":
+            reason = str(entry.get("reason") or "").strip()
+            if not reason:
+                rep.add("(rules)", FAIL, "rule-undecided",
+                        "%s is judgement with no reason written down" % rid)
+                continue
+            judged += 1
+            rep.add("(rules)", INFO, "rule-judgement", "%s: %s" % (rid, reason))
+            continue
+        if kind != "check":
+            rep.add("(rules)", FAIL, "rule-malformed",
+                    "%s is neither a check nor a judgement" % rid)
+            continue
+        ref = str(entry.get("check") or "").strip()
+        if not ref:
+            rep.add("(rules)", FAIL, "rule-unchecked",
+                    "%s names no check, so nothing fails when it breaks" % rid)
+            continue
+        if not _CHECK_REF.match(ref):
+            rep.add("(rules)", FAIL, "rule-unchecked",
+                    "%s names %r, which is neither patuh:<check> nor script:<path>" % (rid, ref))
+            continue
+        where = entry.get("where")
+        if isinstance(where, str):
+            where = [where]
+        if not isinstance(where, list) or not where:
+            rep.add("(rules)", FAIL, "rule-unwired",
+                    "%s does not say which run enforces it" % rid)
+            continue
+        ok = True
+        for run in where:
+            spec = runs.get(run)
+            if not isinstance(spec, dict):
+                rep.add("(rules)", FAIL, "rule-unwired",
+                        "%s names the run %r, which rules.json does not describe" % (rid, run))
+                ok = False
+                continue
+            workflow = str(spec.get("workflow") or "")
+            path = os.path.join(root, workflow)
+            if not workflow or not os.path.isfile(path):
+                rep.add("(rules)", FAIL, "rule-unwired",
+                        "%s: %s is not in this repository" % (rid, workflow or "its workflow"))
+                ok = False
+                continue
+            text = read(path)
+            missing = [tok for tok in (spec.get("invokes") or []) if tok not in text]
+            if missing:
+                rep.add("(rules)", FAIL, "rule-unwired",
+                        "%s: %s no longer runs %s, so nothing enforces the rule"
+                        % (rid, workflow, " ".join(missing)))
+                ok = False
+            trigger = spec.get("trigger")
+            pattern = _TRIGGERS.get(trigger)
+            if pattern is None or not pattern.search(text):
+                rep.add("(rules)", FAIL, "rule-unwired",
+                        "%s: %s has no %s trigger, so it does not run when its schedule says it should"
+                        % (rid, workflow, trigger or "stated"))
+                ok = False
+        if ref.startswith("script:"):
+            script = ref.split(":", 1)[1]
+            if not os.path.isfile(os.path.join(root, script)):
+                rep.add("(rules)", FAIL, "rule-unknown-check",
+                        "%s names %s, which is not in this repository" % (rid, script))
+                ok = False
+        else:
+            cid = ref.split(":", 1)[1]
+            if ('"%s"' % cid) not in source:
+                rep.add("(rules)", FAIL, "rule-unknown-check",
+                        "%s names the check %s, which patuh.py does not emit" % (rid, cid))
+                ok = False
+            elif mode in where and cid not in ran:
+                rep.add("(rules)", FAIL, "rule-not-run",
+                        "%s: its run is %s and this is that run, but %s emitted nothing"
+                        % (rid, mode, cid))
+                ok = False
+        if ok:
+            enforced += 1
+    rep.add("(rules)", PASS, "rules-registry",
+            "%d rules: %d enforced, %d judgement; every one names its check or its reason"
+            % (enforced + judged, enforced, judged))
+
+
 # ---------------------------------------------------------------- main
 def load_json(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -2217,6 +2371,9 @@ def main(argv):
                     help="skip GitHub API/release/gallery checks; source checks only")
     ap.add_argument("--commit-day", action="store_true",
                     help="run only the daily commit-day check (its own workflow)")
+    ap.add_argument("--rules", action="store_true",
+                    help="run only the rules registry: every rule in rules.json must name "
+                         "the check that enforces it")
     ap.add_argument("--cache",
                     help="JSON file remembering the last checked commit per repository and "
                          "the verified release-asset digests, so unchanged work is skipped "
@@ -2226,9 +2383,29 @@ def main(argv):
 
     conv = load_json(args.conventions)
     cache = None if args.offline else load_cache(args.cache)
+    if args.rules:
+        # The registry alone: seconds, no network, no clones. It answers one
+        # question - does every rule name a check that exists and runs - so it
+        # can be read on its own when a rule is added.
+        rep = Report()
+        try:
+            check_rules(rep, load_json(RULES_PATH))
+        except Exception as e:
+            rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
+        print(rep.text())
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as f:
+                json.dump([{"project": p, "severity": s, "check": c, "message": m}
+                           for p, s, c, m in rep.rows], f, indent=2)
+        return 1 if rep.counts()[FAIL] else 0
     if args.commit_day:
         rep = Report()
         check_commit_day(rep, conv.get("commit_day", {"owner": conv["owner"]}))
+        try:
+            check_rules(rep, load_json(RULES_PATH), mode="commit-day",
+                        emitted={cid for _, _, cid, _ in rep.rows})
+        except Exception as e:
+            rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
         print(rep.text())
         if args.json:
             with open(args.json, "w", encoding="utf-8") as f:
@@ -2424,6 +2601,15 @@ def main(argv):
                 apps_with_release.add(app)
     if not args.offline and cards:
         check_gallery_coverage(rep, projects, cards, apps_with_release)
+    if not args.offline and not args.only:
+        # The weekly audit is the run that has to notice a check that stopped
+        # emitting: every other check has produced its rows by now, so a rule
+        # whose check is missing from them is a rule nothing enforces.
+        try:
+            check_rules(rep, load_json(RULES_PATH), mode="weekly",
+                        emitted={cid for _, _, cid, _ in rep.rows})
+        except Exception as e:
+            rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
 
     save_cache(args.cache, cache)
     print(rep.text())

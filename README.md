@@ -131,6 +131,23 @@ For every repo:
   an open question. Only GitHub's own 404 counts as deleted, so an
   unanswered lookup shows as REVIEW instead of guessing either way.
 
+## Rules that live in one file
+
+`rules.json` holds one entry per rule this family agreed on: the rule in a
+sentence, the check that enforces it, the run that runs that check, the
+repositories it covers, and where the rule came from. `python3 patuh.py --rules`
+reads it in seconds and fails a rule with no check behind it: an entry that
+names no check, a check nothing emits, a workflow that stopped calling its
+check or lost its schedule, or a check that produced nothing in the run that
+should have produced it. The weekly audit reads the same file with every
+check's rows in hand, so a check that stopped emitting turns a rule red.
+
+A rule that cannot be checked is written down as `judgement` with the reason,
+and reported on every run, so the gap stays visible instead of being forgotten.
+Rules that are agreed but not yet enforceable stay out of the file and are
+listed in [issue #11](https://github.com/irvan-putra/patuh/issues/11): a rule
+goes in only with its check.
+
 ## What it does not check
 
 - Whether the art looks good, the app works, or the wording is right. A human
