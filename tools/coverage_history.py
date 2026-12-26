@@ -189,106 +189,7 @@ def _parse_stamp(stamp):
         return None
 
 
-PALETTE = ["#0a6", "#3a6ea5", "#c0392b", "#8e44ad", "#d68910", "#16a085",
-           "#7f8c8d", "#2c3e50", "#b03a6b", "#5d6d1f", "#00838f", "#a04000"]
-
-
-def _chart_lines(by_repo, width=780, height=380):
-    """One line per gated repository on the same axes, named at the right edge.
-
-    Irvan, app chat 2026-12-26 19:40: "the coverage combined chart isn't really
-    that useful. i am expecting multiple lines in one chart". The aggregate is
-    gone. Every repository keeps its own line, its own colour, and its name at
-    the end of it; where lines overlap the labels are stacked in a column at the
-    right with a leader to each line's last point, so the overlap is shown
-    rather than hidden.
-    """
-    repos = sorted(by_repo)
-    timed = {r: [p for p in by_repo[r] if p.get("lines") is not None] for r in repos}
-    timed = {r: pts for r, pts in timed.items() if pts}
-    if not timed:
-        return ('<p class="note">No repository has recorded a point with a line count yet, so '
-                'there is no line to draw.</p>')
-    left, right, top, bottom = 46, 138, 34, 34
-    plot_w, plot_h = width - left - right, height - top - bottom
-    stamps = [_parse_stamp(p["run_at"]) for pts in timed.values() for p in pts]
-    known = sorted(t for t in stamps if t)
-    if len(known) > 1:
-        t0, t1 = known[0], known[-1]
-        span = (t1 - t0).total_seconds() or 1
-    else:
-        t0 = t1 = known[0] if known else None
-        span = 1
-
-    def x(t):
-        if t0 is None or t1 == t0:
-            return left + plot_w / 2.0
-        return left + plot_w * ((t - t0).total_seconds() / span)
-
-    def y(pct):
-        return top + plot_h * (1 - max(0.0, min(100.0, pct)) / 100.0)
-
-    grid = "".join('<line class="grid" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>'
-                   % (left, y(p), width - right, y(p)) for p in (0, 25, 50, 75, 100))
-    ticks = "".join('<text class="tick" x="%d" y="%.1f" text-anchor="end">%d%%</text>'
-                    % (left - 6, y(p) + 4, p) for p in (0, 50, 100))
-    first = known[0].strftime("%Y-%m-%d %H:%M") if known else ""
-    last = known[-1].strftime("%Y-%m-%d %H:%M") if known else ""
-    axis = ('<text class="tick" x="%d" y="%d">%s</text><text class="tick" x="%d" y="%d" '
-            'text-anchor="end">%s</text>' % (left, height - 12, first, width - right,
-                                             height - 12, last))
-    ends = {}
-    lines = []
-    for i, repo in enumerate(repos):
-        colour = PALETTE[i % len(PALETTE)]
-        pts, segment = [], []
-        previous = None
-        for p in timed.get(repo, []):
-            t = _parse_stamp(p["run_at"])
-            if t is None:
-                continue
-            if previous is not None and (t - previous) > GAP:
-                # A gap is a stretch where that repository recorded nothing: the line
-                # stops and starts again rather than running straight through it.
-                pts.append(segment)
-                segment = []
-            segment.append((round(x(t), 1), round(y(p["lines"]), 1)))
-            previous = t
-            ends[repo] = (round(x(t), 1), round(y(p["lines"]), 1))
-        if segment:
-            pts.append(segment)
-        for seg in pts:
-            if len(seg) == 1:
-                lines.append('<circle cx="%.1f" cy="%.1f" r="2.2" fill="%s"/>'
-                             % (seg[0][0], seg[0][1], colour))
-            else:
-                lines.append('<polyline class="repo-line" stroke="%s" points="%s"/>'
-                             % (colour, " ".join("%.1f,%.1f" % xy for xy in seg)))
-    # The end labels: stacked at the right, each as close to its own last point as the
-    # stack allows, so the leader stays short even when every line ends at the same place.
-    order = sorted(ends, key=lambda r: (ends[r][1], r))
-    rows, previous = {}, None
-    for repo in order:
-        want = ends[repo][1]
-        row = want if previous is None else max(want, previous + 15)
-        rows[repo] = row
-        previous = row
-    overflow = (previous or top) - (top + plot_h)
-    if overflow > 0:
-        rows = {r: v - overflow for r, v in rows.items()}
-    labels = []
-    for repo in order:
-        row = rows[repo]
-        lx, ly = ends[repo]
-        colour = PALETTE[repos.index(repo) % len(PALETTE)]
-        labels.append('<polyline class="leader" points="%.1f,%.1f %.1f,%.1f %.1f,%.1f"/>'
-                      % (lx, ly, width - right + 6, row, width - right + 14, row))
-        labels.append('<text class="end-label" x="%d" y="%.1f" fill="%s">%s</text>'
-                      % (width - right + 18, row + 4, colour, repo))
-    return ('<svg class="chart" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
-            'aria-label="lines covered over time, one line per repository">'
-            '%s%s%s%s%s</svg>'
-            % (width, height, width, height, grid, ticks, "".join(lines), "".join(labels), axis))
+BADGE_WORKFLOW = "coverage.yml"
 
 
 def read_badge(body):
@@ -329,9 +230,6 @@ def _bricks(latest, badges, owner="irvan-putra"):
         items.append('<li><a href="%s"><span class="brick"><span class="brick-name">%s</span>%s</span></a></li>'
                      % (badge_link(owner, repo), repo, right))
     return '<ul class="bricks">%s</ul>' % "".join(items)
-
-
-BADGE_WORKFLOW = "coverage.yml"
 
 
 def badge_url(owner, repo):
@@ -388,13 +286,6 @@ def render(history, generated_at=None, badges=None):
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 180px; }
- .chart { display: block; margin: 4px 0 6px; max-width: 100%%; height: auto; }
- .chart-scroll { overflow-x: auto; }
- .chart-scroll .chart { min-width: 620px; }
- .chart .repo-line { fill: none; stroke-width: 1.8; }
- .chart .leader { fill: none; stroke: #bbb; stroke-width: 1; }
- .chart .end-label { font-size: 11px; }
- .chart .hundred { fill: none; stroke: #3a6ea5; stroke-width: 1.6; stroke-dasharray: 5 4; }
  .bubbles { margin: 6px 0 14px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
  .bubbles figcaption { color: #555; font-size: .85rem; margin-top: 6px; max-width: 780px; }
@@ -407,16 +298,11 @@ def render(history, generated_at=None, badges=None):
  .brick-name { background: #24292e; color: #fff; padding: 4px 7px; font-weight: 500; }
  .brick-state { color: #fff; padding: 4px 7px; text-transform: lowercase; }
  .brick-state.unread { background: #8a4b00; }
- .chart .grid { stroke: #e5e5e5; stroke-width: 1; }
- .chart .tick { fill: #666; font-size: 11px; }
- .chart .axis { fill: #444; font-size: 11px; }
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
 %(bubbles)s
-<div class="chart-scroll">%(chart)s</div>
-<p class="note">%(how)s %(flat)s</p>
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each brick is that repository's own coverage gate, and a repository that is not passing comes first.</p>
 %(badges)s
 <table>
@@ -436,7 +322,7 @@ a run that recorded nothing, not a straight segment through it.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="5">no measurement recorded yet</td></tr>',
-       "started": started, "stamp": stamp, "chart": _chart_lines(by_repo),
+       "started": started, "stamp": stamp,
        "badges": _bricks(latest, badges) if gated else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
@@ -449,13 +335,6 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'recorded sample in time order; the still is the first frame.</figcaption>'
                    '</figure>'
                    % {"q": "'"}),
-       "flat": ("Every gated repository is at 100 percent tonight, so the lines lie on top of one "
-                "another; the names at the right are stacked with a leader to each line's last "
-                "point so the overlap is shown rather than hidden.")
-               if gated and len(at_hundred) == len(gated) else "",
-       "how": ("Each line is one repository's own recorded lines covered, from its own file; a "
-               "break in a line is a gap of more than three days in that repository's record, not "
-               "a straight segment drawn through it."),
        "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "

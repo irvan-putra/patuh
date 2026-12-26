@@ -4325,49 +4325,11 @@ class CoverageHistoryTests(unittest.TestCase):
     def brick(self, status="passing", color="#2C974B"):
         return {"status": status, "color": color}
 
-    def test_one_line_per_gated_repository(self):
-        self.history["points"] = [
-            self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000),
-            self.counted("kemas", 2, "2026-12-26T12:00:00Z", 100.0, 1000, 1000),
-            self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
-            self.counted("kapan", 2, "2026-12-26T12:00:00Z", 100.0, 52, 52)]
-        page = self.mod.render(self.history, badges={"kemas": self.brick(), "kapan": self.brick()})
-        self.assertEqual(2, page.count('class="repo-line"'), "one polyline per repository")
-        self.assertNotIn('class="agg"', page, "the aggregate line is gone")
-        self.assertIn('class="end-label"', page)
-        self.assertIn(">kemas</text>", page)
-        self.assertIn(">kapan</text>", page)
-
-    def test_every_repository_is_named_at_the_right_edge_even_when_the_lines_overlap(self):
-        pts = []
-        for i, repo in enumerate(["aaa", "bbb", "ccc", "ddd"]):
-            pts += [self.counted(repo, 1, "2026-12-26T09:00:00Z", 100.0, 10, 10),
-                    self.counted(repo, 2, "2026-12-26T12:00:00Z", 100.0, 10, 10)]
-        self.history["points"] = pts
-        page = self.mod.render(self.history, badges={r: self.brick() for r in ["aaa", "bbb", "ccc", "ddd"]})
-        self.assertEqual(4, page.count('class="end-label"'))
-        self.assertEqual(4, page.count('class="leader"'), "each stacked label leads back to its line")
-
-    def test_a_gap_in_one_repository_breaks_only_that_line(self):
-        self.history["points"] = [
-            self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.0, 990, 1000),
-            self.counted("kemas", 2, "2026-12-30T09:00:00Z", 100.0, 1000, 1000),
-            self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
-            self.counted("kapan", 2, "2026-12-26T12:00:00Z", 100.0, 50, 50)]
-        page = self.mod.render(self.history, badges={"kemas": self.brick(), "kapan": self.brick()})
-        chart = page[page.index('<svg class="chart"'):page.index("</svg>", page.index('<svg class="chart"'))]
-        self.assertEqual(1, chart.count('class="repo-line"'), "kapan stays one line")
-        self.assertEqual(2, chart.count("<circle"), "kemas is two points, not a line through the gap")
-
     def test_a_repository_with_one_point_is_a_dot_not_a_line(self):
         self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
         page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
         self.assertIn('<circle cx=', page)
 
-    def test_a_page_with_no_points_says_so_instead_of_drawing_nothing(self):
-        self.assertIn("there is no line to draw", self.mod.render(self.history))
-
-    # The bricks (Irvan, app chat 2026-12-26 19:40: the name inside the badge).
     def test_a_brick_carries_the_repository_name_and_its_live_status(self):
         self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
         page = self.mod.render(self.history, badges={"kemas": self.brick("failing", "#CB2431")})
