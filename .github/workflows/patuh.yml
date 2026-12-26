@@ -22,6 +22,13 @@ jobs:
       # public repositories with the run's own token, so no personal access
       # token is used and no private repository is read.
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The board half of issue-recorded needs a credential that can see a
+      # user's project boards. Irvan chose this one on 2026-12-26 16:36: a
+      # classic token with read:project and nothing else, narrowing his
+      # public-only no-token rule for this read alone (conventions.json
+      # board_token). Missing secret: a SKIP that names it. Failed read: a FAIL
+      # with the reason. Never a silent fall-through.
+      PATUH_PROJECT_TOKEN: ${{ secrets.PATUH_PROJECT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
