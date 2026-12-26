@@ -145,5 +145,21 @@
     ],
     "gap": "issues and pull requests only: comments and review comments are not enumerated, so a comment upstream is outside this check",
     "source": "Irvan, 2026-12-25: \"yes, never contact upstream\", then: check it rather than promise it"
+  },
+  "repo_writes": {
+    "owner": "irvan-putra",
+    "exceptions": [
+      {
+        "repo": "buat-club/buat-club.github.io",
+        "what": "pushed the club site",
+        "approved": "2026-10-24"
+      },
+      {
+        "repo": "python/python-docs-id",
+        "what": "disabled the Transifex workflow",
+        "approved": "2026-11"
+      }
+    ],
+    "source": "Irvan, app chat 2026-12-26 09:44: 'yea' to the rule that no repository outside irvan-putra is written to, after asking whether that rule existed. Reads are unaffected - patuh reads other people's public repositories by design. The two writes that already happened are named here with the date he said so, so the check has no silent hole; a new exception needs his word again."
   }
 }

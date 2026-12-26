@@ -2191,6 +2191,113 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 
 
 # ---------------------------------------------------------------- rules registry
+_WRITE_PIN = re.compile(r"uses:\s*([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:/[^\s@]*)?@[0-9a-f]{40}\b")
+_WRITE_CHECKOUT = re.compile(r"repository:\s*([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+_WRITE_GH_RUN = re.compile(r"gh\s+workflow\s+run\b[^\n]*?(?:--repo[ =]|-R\s+)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+_WRITE_CURL = re.compile(r"curl\b[^\n]*?(?:-X\s*|--request\s+)(?:POST|PATCH|PUT|DELETE)[^\n]*?/repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+_WRITE_GH_API = re.compile(r"gh\s+api\b[^\n]*?(?:-X\s*|--method\s+)(?:POST|PATCH|PUT|DELETE)[^\n]*?repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+_WRITE_PUSH = re.compile(r"git\s+push\s+[^\n]*?github\.com[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)")
+_WRITE_PATTERNS = [
+    (_WRITE_PIN, "pins"),
+    (_WRITE_CHECKOUT, "checks out"),
+    (_WRITE_GH_RUN, "dispatches a workflow in"),
+    (_WRITE_CURL, "writes to"),
+    (_WRITE_GH_API, "writes to"),
+    (_WRITE_PUSH, "pushes to"),
+]
+
+
+def _logical_lines(text):
+    """(line number, text) with backslash continuations joined, so a command
+    split across lines is read as the one command it is."""
+    out, buf, start = [], "", 0
+    for number, line in enumerate(text.splitlines(), 1):
+        if not buf:
+            start = number
+        stripped = line.rstrip()
+        if stripped.endswith("\\"):
+            buf += stripped[:-1] + " "
+            continue
+        out.append((start, buf + line))
+        buf = ""
+    if buf:
+        out.append((start, buf))
+    return out
+
+
+def check_repo_writes(rep, conv, root=REPO_DIR):
+    """Never write to a repository outside the account.
+
+    Irvan, app chat 2026-12-26 09:44: "yea" to the rule that no repository
+    outside irvan-putra is written to - a push, a workflow dispatch or a pin -
+    with the two past writes named as exceptions rather than left as a hole in
+    the check: buat-club/buat-club.github.io (pushed 2026-10-24) and
+    python/python-docs-id (Transifex workflow disabled 2026-11).
+
+    Reads are not writes and are left alone: patuh reads other people's public
+    repositories by design. What is read here is the shapes this repository can
+    write with - a commit pin of another repository's workflow, a checkout that
+    names one, a dispatch, and an API call or push that carries an owner. The
+    scope is this repository's workflows, tools and guard scripts, which is
+    where patuh's own writes start; a push typed by hand in a sandbox is
+    outside anything a file can prove.
+    """
+    rule = (conv or {}).get("repo_writes") or {}
+    owners = {"irvan-putra"}
+    allowed_repos = set()
+    exceptions = rule.get("exceptions") or []
+    problems = 0
+    for entry in exceptions:
+        name = str((entry or {}).get("repo") or "").strip()
+        if not name or "/" not in name:
+            rep.add("(patuh)", FAIL, "write-owner",
+                    "an exception names no repository, so nothing can match it")
+            problems += 1
+            continue
+        if not str(entry.get("approved") or "").strip():
+            rep.add("(patuh)", FAIL, "write-owner",
+                    "the exception for %s carries no date he approved it" % name)
+            problems += 1
+        allowed_repos.add(name)
+    files = []
+    for folder, suffixes in ((os.path.join(root, ".github", "workflows"), (".yml", ".yaml")),
+                             (os.path.join(root, "tools"), (".py",)),
+                             (os.path.join(root, "ci"), (".sh",))):
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(suffixes):
+                files.append(os.path.join(folder, name))
+    if not files:
+        rep.add("(patuh)", FAIL, "write-owner",
+                "no workflow, tool or guard script was found, so no write target is proven")
+        return
+    bad, seen = [], 0
+    for path in files:
+        rel = os.path.relpath(path, root)
+        for number, line in _logical_lines(read(path)):
+            if line.lstrip().startswith("#"):
+                continue
+            for pattern, verb in _WRITE_PATTERNS:
+                for m in pattern.finditer(line):
+                    owner, repo = m.group(1), m.group(2)
+                    target = "%s/%s" % (owner, repo)
+                    seen += 1
+                    if owner not in owners and target not in allowed_repos:
+                        bad.append("%s:%d %s %s" % (rel, number, verb, target))
+    if bad:
+        rep.add("(patuh)", FAIL, "write-owner",
+                "%d write target(s) outside irvan-putra: %s" % (len(bad), "; ".join(bad)))
+    elif problems:
+        # An exception that cannot be read is already a FAIL; a PASS summary
+        # beside it would read as a clean run with a note.
+        pass
+    else:
+        rep.add("(patuh)", PASS, "write-owner",
+                "%d write targets in %d files, every one inside irvan-putra (%d named exception(s))"
+                % (seen, len(files), len(exceptions)))
+
+
 def check_workflow_tokens(rep, root=REPO_DIR):
     """patuh holds no personal token: every workflow uses only the run's own.
 
@@ -2493,6 +2600,10 @@ def main(argv):
             check_workflow_tokens(rep)
         except Exception as e:
             rep.add("(patuh)", SKIP, "workflow-token", "workflow tokens not verified: %s" % e)
+        try:
+            check_repo_writes(rep, conv)
+        except Exception as e:
+            rep.add("(patuh)", SKIP, "write-owner", "write targets not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
