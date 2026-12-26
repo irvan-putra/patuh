@@ -402,7 +402,12 @@ _NPM = re.compile(r"npm run ([\w:.-]+)")
 _MISE = re.compile(r"mise run ([\w:.-]+)")
 _GROUP = re.compile(r"run_group\.js ([\w:.-]+)")
 _GRADLE = re.compile(r"gradlew?\b[^\n]*")
-_EXITS = re.compile(r"--fail-under|fail_under|fail-under-lines|\breturn 1\b|\bexit 1\b|sys\.exit|raise SystemExit|exit\(1\)")
+_EXITS = re.compile(r"--fail-under|fail_under|fail-under-lines|\breturn 1\b|\bexit 1\b|sys\.exit|raise SystemExit|exit\(1\)|set -e")
+# A gate compares a figure against something; a script that exits 1 because a file was missing
+# from a page build is not a gate (found 2026-12-26 21:48: this page's own coverage_bubbles.py
+# read as one).
+_THRESHOLD = re.compile(r"--fail-under|fail_under|fail-under-lines|check-coverage|minimum|"
+                        r"threshold|below|unexecuted|not covered|ratchet|short", re.I)
 _RATCHET = "coverage-ratchet"
 # Kotlin DSL: register<JacocoCoverageVerification>("name"); Groovy: register('name', JacocoCoverageVerification)
 _VERIFY_TASK = re.compile(r"register<JacocoCoverageVerification>\(\"([^\"]+)\"\)|"
@@ -411,7 +416,7 @@ _COVER_NAME = re.compile(r"coverage|jacoco|lcov|(^|[-_.])cover|(^|[-_.])gate([-_
 # A script that records a point is not a gate, however it names itself: it writes the number,
 # it does not fail on it (tindak's coverage_point.py and this page's own collector both read
 # as gates to a name-and-exit detector, found 2026-12-26 21:34).
-_RECORDER = re.compile(r"point|record|history|appender|publish", re.I)
+_RECORDER = re.compile(r"point|record|history|appender|publish|bubble|chart|render|spark|collect", re.I)
 
 
 def _read_raw(owner, name, path):
@@ -430,9 +435,15 @@ def _read_raw(owner, name, path):
         raise
 
 
-def _reads_like_a_gate(text):
-    """Does this script fail the build when coverage is short?"""
+def _reads_like_a_gate(text, base=""):
+    """Does this script fail the build when coverage is short?
+
+    Both halves are needed: an exit, and something it compares a coverage figure against.
+    """
     if not isinstance(text, str):
+        return False
+    threshold = bool(_THRESHOLD.search(text)) or bool(re.search(r"gate|check-coverage", base, re.I))
+    if not threshold:
         return False
     for line in text.splitlines():
         stripped = line.strip()
@@ -514,9 +525,18 @@ def probe_gate(owner, name, raw=None, get=None):
 
     def fetch(path):
         try:
-            return path, read(path)
+            text = read(path)
         except Exception:
             return path, _UNREAD
+        if text is None and get is not None:
+            # raw.githubusercontent answers 404 for a private repository, so a missing file
+            # there is not proof it is absent: ask the contents API, which carries the token.
+            try:
+                doc = json.loads(get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, name, path)))
+                text = base64.b64decode(doc.get("content") or "").decode("utf-8", "replace") or None
+            except Exception:
+                text = None
+        return path, text
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         texts = dict(pool.map(fetch, wanted))
     if any(t is _UNREAD for t in texts.values()):
@@ -554,9 +574,9 @@ def probe_gate(owner, name, raw=None, get=None):
                 continue
             if _RECORDER.search(base):
                 continue
-            if isinstance(body, str) and _COVER_NAME.search(base) and _reads_like_a_gate(body):
+            if isinstance(body, str) and _COVER_NAME.search(base) and _reads_like_a_gate(body, base):
                 return (path, line, script)
-            if isinstance(body, str) and base == "check.sh" and _reads_like_a_gate(body):
+            if isinstance(body, str) and base == "check.sh" and _reads_like_a_gate(body, base):
                 return (path, line, script)
         for group in _GROUP.findall(line) + _MISE.findall(line) + _NPM.findall(line):
             # A group is a gate when the scripts it runs include one that fails on coverage.
