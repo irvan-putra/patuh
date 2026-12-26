@@ -1,0 +1,319 @@
+{
+  "comment": "One entry per rule this family agreed on, with the check that enforces it. A rule goes in here only with its check or with a written reason it cannot have one: an entry with neither fails the run. check_rules() in patuh.py reads this file (python3 patuh.py --rules, and the weekly audit). 'runs' names the workflow that runs a check and the command in it that has to be there, so a rule whose workflow stopped calling its check fails instead of passing quietly. 'repos' is what the rule covers, for a reader; it is not a filter. Issue: https://github.com/irvan-putra/patuh/issues/11",
+  "runs": {
+    "weekly": {
+      "workflow": ".github/workflows/patuh.yml",
+      "invokes": [
+        "patuh.py"
+      ],
+      "trigger": "schedule",
+      "note": "Mondays 02:00 UTC = 09:00 WIB, and on demand."
+    },
+    "commit-day": {
+      "workflow": ".github/workflows/commit-day.yml",
+      "invokes": [
+        "patuh.py --commit-day"
+      ],
+      "trigger": "schedule",
+      "note": "Daily 23:30 WIB; grades the last completed WIB day."
+    },
+    "discovery": {
+      "workflow": ".github/workflows/discover.yml",
+      "invokes": [
+        "tools/discover.py"
+      ],
+      "trigger": "schedule",
+      "note": "Daily 09:30 WIB."
+    },
+    "push": {
+      "workflow": ".github/workflows/gate-pin.yml",
+      "invokes": [
+        "tools/check_inner_pin.py",
+        "tools/check_caller_pins.py"
+      ],
+      "trigger": "push",
+      "note": "Every push and pull request to this repository, in seconds."
+    },
+    "release-gate": {
+      "workflow": ".github/workflows/release-gate.yml",
+      "invokes": [
+        "patuh.py",
+        "--offline"
+      ],
+      "trigger": "workflow_call",
+      "note": "Called by an app repository before and after a release."
+    }
+  },
+  "rules": [
+    {
+      "id": "default-branch",
+      "rule": "Every repository's default branch is main, forks included, with no exceptions.",
+      "kind": "check",
+      "check": "patuh:default-branch",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories",
+      "source": "Irvan, WhatsApp 2026-11-30: all repos use main, forks included, no exceptions (conventions.json default_branch)."
+    },
+    {
+      "id": "fork-name",
+      "rule": "A fork's repository name differs from its upstream's, and an upstream that cannot be read fails instead of skipping.",
+      "kind": "check",
+      "check": "patuh:fork-name",
+      "where": [
+        "weekly"
+      ],
+      "repos": "forks only",
+      "source": "Irvan, WhatsApp 2026-11-30 13:13: let's put it as Patuh checks that all forks name should be different than its upstream name (conventions.json fork_names)."
+    },
+    {
+      "id": "ai-declaration",
+      "rule": "Every repository carries AI-DECLARATION.md, and an unreadable file fails rather than passing on a guess.",
+      "kind": "check",
+      "check": "patuh:ai-declaration",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except the ones conventions.json exempts with a written reason",
+      "source": "Irvan, WhatsApp 2026-12-09 18:26: also add Patuh to check all repos have that (conventions.json ai_declaration)."
+    },
+    {
+      "id": "idle-workflows",
+      "rule": "No workflow is disabled for inactivity, and no scheduled workflow sits in a repository inactive 45 days or more.",
+      "kind": "check",
+      "check": "patuh:idle-workflows",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories",
+      "source": "Moved into patuh 2026-12-01 at Irvan's ask (conventions.json idle_workflows); GitHub disables schedules after 60 days without activity, so 45 is the early-warning line."
+    },
+    {
+      "id": "registry-coverage",
+      "rule": "Every repository on the account is in projects.json, and an entry for a repository that no longer exists is pruned rather than left as an open question.",
+      "kind": "check",
+      "check": "patuh:registry-coverage",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories",
+      "source": "Irvan, WhatsApp 2026-11-19 15:50: make sure Patuh has complete list. Pruning a deleted entry since 2026-11-28; only GitHub's own 404 counts as deleted."
+    },
+    {
+      "id": "commit-identity",
+      "rule": "No commit on any branch carries an identity this family does not record: his verified addresses, the people the repository itself records in CONTRIBUTORS, and bots pass, everything else fails.",
+      "kind": "check",
+      "check": "patuh:commit-identity",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "all repositories except forks, whose history is upstream's",
+      "source": "Irvan, app chat 2026-12-22: i saw some commits on Bendang has wrong authors, recheck our repos again and fix them (conventions.json commit_identity, the allowlist that replaced the blacklist)."
+    },
+    {
+      "id": "push-guard",
+      "rule": "Every repository carries ci/git-identity.sh, ci/push.sh, MAINTAINERS and the rest of the push guard byte-identical to patuh's own copies, with its own CONTRIBUTORS.",
+      "kind": "check",
+      "check": "patuh:push-guard",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "all repositories except forks and private ones",
+      "source": "Irvan, app chat 2026-12-22: a MAINTAINERS file at the root, like the kernel's, and a CONTRIBUTORS beside it (conventions.json commit_identity.guard_paths)."
+    },
+    {
+      "id": "hook-pin",
+      "rule": "A repository's ci/hooks.pin names a cetakan commit whose hooks match the recorded digests, and a pin that cannot be fetched fails instead of leaving a hook that looks installed and is not.",
+      "kind": "check",
+      "check": "patuh:hook-pin",
+      "where": [
+        "weekly"
+      ],
+      "repos": "repositories that carry ci/hooks.pin",
+      "source": "The one-copy hook decision of 2026-12-22: the installer fetches at a pinned commit and verifies both digests before installing."
+    },
+    {
+      "id": "branch-drift",
+      "rule": "A branch with no open pull request, no commit that is not already on the default branch and no commit for seven days fails; everything else is reported and never fails.",
+      "kind": "check",
+      "check": "patuh:branch-drift",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories",
+      "source": "Irvan, 2026-12-18 07:45: for the branches, yes i want patuh check, but i wonder if it will just make us too strict (conventions.json branch_drift)."
+    },
+    {
+      "id": "upstream-contact",
+      "rule": "No contact with an upstream except the issues and pull requests he approved, each with the date he approved it.",
+      "kind": "check",
+      "check": "patuh:upstream-contact",
+      "where": [
+        "weekly"
+      ],
+      "repos": "forks",
+      "source": "Irvan, 2026-12-25: yes, never contact upstream - then: check it rather than promise it (conventions.json upstream_contact)."
+    },
+    {
+      "id": "commit-day",
+      "rule": "Every WIB day has at least one commit on a public repository, and the report names the day it graded.",
+      "kind": "check",
+      "check": "patuh:commit-day",
+      "where": [
+        "commit-day"
+      ],
+      "repos": "all public repositories; private commits are neither counted nor named",
+      "source": "Moved into patuh 2026-12-01; graded day fixed 2026-12-18 (conventions.json commit_day)."
+    },
+    {
+      "id": "inner-pin",
+      "rule": "The checker ref the release gate pins carries HEAD's guard copies, so a guard that changed on main without moving the ref cannot turn every caller red for a defect here.",
+      "kind": "check",
+      "check": "script:tools/check_inner_pin.py",
+      "where": [
+        "push",
+        "weekly"
+      ],
+      "repos": "this repository",
+      "source": "2026-12-26: 23 repositories went red on push-guard at once, from one guard copy that moved without the inner ref."
+    },
+    {
+      "id": "caller-pins",
+      "rule": "Every caller pins a canonical that carries HEAD's guard copies, read from every workflow file in every public repository rather than one file by name.",
+      "kind": "check",
+      "check": "script:tools/check_caller_pins.py",
+      "where": [
+        "push"
+      ],
+      "repos": "every public repository",
+      "source": "2026-12-26, same night: tanah, denting and kenong called the identity guard from check.yml, pages.yml and code-checks.yml, and a sweep that matched one file name missed all three."
+    },
+    {
+      "id": "discovery-proposes",
+      "rule": "A repository that is not registered is proposed in one issue and auto-registered as inventory-only; patuh never enrolls a repository, writes a baseline or adds a gate workflow on its own.",
+      "kind": "check",
+      "check": "script:tools/discover.py",
+      "where": [
+        "discovery"
+      ],
+      "repos": "all repositories",
+      "source": "Irvan, WhatsApp 2026-11-23 13:13: he gets the first word on what a new project is; auto-inventory approved 14:00."
+    },
+    {
+      "id": "app-package",
+      "rule": "Every app's applicationId is the approved com.vanipy.* name, and an app outside that prefix fails.",
+      "kind": "check",
+      "check": "patuh:package",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "android apps",
+      "source": "Decision 2026-11-15: all apps migrate to com.vanipy.*; changing an applicationId makes Android treat it as a new app, so a mismatch is discussed and never auto-fixed (conventions.json android)."
+    },
+    {
+      "id": "app-version",
+      "rule": "Every app's version is three numbers, and the same version appears in the build file, the release tag, the APK file name, the gallery card and the icon badge.",
+      "kind": "check",
+      "check": "patuh:version",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "android apps",
+      "source": "Decision 2026-11-17: three numbers everywhere, no r14/S1 labels (conventions.json android.version_regex)."
+    },
+    {
+      "id": "app-permissions",
+      "rule": "An app's declared permissions equal its approved baseline, and any extra or missing one fails.",
+      "kind": "check",
+      "check": "patuh:permissions",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "android apps with a permission baseline",
+      "source": "Baselines seeded 2026-11-20 when family release checks were made required; they detect drift and are not an approval (projects.json)."
+    },
+    {
+      "id": "icon-single",
+      "rule": "An app ships exactly one launcher icon: one 192px full-color drawable, no density mipmap ladder, no adaptive icon XML, no monochrome layer.",
+      "kind": "check",
+      "check": "patuh:icon-single",
+      "where": [
+        "weekly",
+        "release-gate"
+      ],
+      "repos": "android apps",
+      "source": "Decided 2026-11-23: the family ships one icon variant; simak 0.3.4 is the reference implementation (conventions.json icon_family.single_variant)."
+    },
+    {
+      "id": "release-sidecar",
+      "rule": "A latest release carries no .apk.sha256 sidecar and no SHA256SUMS file; GitHub's own per-asset digest is the checksum.",
+      "kind": "check",
+      "check": "patuh:release-sidecar",
+      "where": [
+        "weekly"
+      ],
+      "repos": "apps with a release",
+      "source": "Decision 2026-11-23: family releases publish no checksum files; older releases are kept and never rewritten (conventions.json android.checksum_source)."
+    },
+    {
+      "id": "gallery-card",
+      "rule": "Every app has a card in kaji's gallery, and the card's version matches the latest release.",
+      "kind": "check",
+      "check": "patuh:gallery-version",
+      "where": [
+        "weekly"
+      ],
+      "repos": "apps with a release",
+      "source": "Decided 2026-11-17: one page listing every APK with icons and links (conventions.json gallery)."
+    },
+    {
+      "id": "rules-registry",
+      "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
+      "kind": "check",
+      "check": "patuh:rules-registry",
+      "where": [
+        "weekly"
+      ],
+      "repos": "this repository",
+      "source": "Irvan, app chat 2026-12-26: a rule we agreed on should show up as a red run instead of resting on my memory."
+    },
+    {
+      "id": "issue-first",
+      "rule": "The issue exists before the work starts, in the repository where the work lands, and it carries the progress and what is left.",
+      "kind": "judgement",
+      "repos": "every repository where work lands",
+      "reason": "Nothing records when the work started relative to the issue, and which repository a piece of work lands in is read from the conversation. A checker can see that an issue exists, not that it came first.",
+      "source": "Irvan, app chat 2026-12-26: don't forget to create/update the issues, said twice around the harness and the Android trial."
+    },
+    {
+      "id": "follow-on-in-its-issue",
+      "rule": "Follow-on work stays inside the issue it came from, and a new issue is never a way to narrow the scope.",
+      "kind": "judgement",
+      "repos": "every repository where work lands",
+      "reason": "Which issue a request came from is a fact about the conversation. Two issues can both be honest and still split one decision, and only a reader can tell which one the work belongs to.",
+      "source": "His standing rule, restated by the main agent on 2026-12-26 09:36 when the Android trial started."
+    },
+    {
+      "id": "unit-tests-first",
+      "rule": "Unit tests are the primary route, and a real browser runs only where a fake would be dishonest: the canvas, Web MIDI and audio, a service worker, a camera.",
+      "kind": "judgement",
+      "repos": "web repositories",
+      "reason": "Whether a fake would lie about a given screen is a judgement about what the test proves, not a property of the code.",
+      "source": "Irvan, app chat 2026-12-26 09:32: unit tests are cheaper though, if possible."
+    },
+    {
+      "id": "report-never-changes",
+      "rule": "patuh reports; it never changes a project.",
+      "kind": "judgement",
+      "repos": "this repository",
+      "reason": "A GraphQL read and a mutation are the same POST, so telling them apart means reading each query. The one write patuh makes is its own registry in discovery, which the rule already names as the exception.",
+      "source": "README, and Irvan, WhatsApp 2026-11-23 13:13: patuh reports and proposes only; a new project gets his word first."
+    }
+  ]
+}
