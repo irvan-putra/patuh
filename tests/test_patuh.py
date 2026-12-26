@@ -3048,5 +3048,42 @@ class IssueRecordedTests(unittest.TestCase):
         self.assertIn("nothing to record", self.messages(rep))
 
 
+class IssueProvenanceTests(unittest.TestCase):
+    """A new issue says where it came from and why it can wait (Irvan, 2026-12-26 10:50)."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T10:50:00+07:00",
+            "lines": ["From:", "Why later:"]}
+
+    def run_check(self, issues):
+        def post(query, variables):
+            return {"data": {"repository": {"issues": {"nodes": issues}}}}
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], self.RULE, post=post)
+        return rep
+
+    def issue(self, number=1, created="2026-12-26T11:00:00+07:00", body=""):
+        return {"number": number, "createdAt": created, "bodyText": body}
+
+    def severities(self, rep, cid="issue-provenance"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_both_lines_passes(self):
+        rep = self.run_check([self.issue(body="From: the app chat, 10:50\nWhy later: it needs the budget number\n")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_missing_line_fails(self):
+        rep = self.run_check([self.issue(body="From: the app chat\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("Why later:", " ".join(m for _, _, c, m in rep.rows if c == "issue-provenance"))
+
+    def test_a_label_with_nothing_after_it_fails(self):
+        rep = self.run_check([self.issue(body="From: the app chat\nWhy later:\n")])
+        self.assertIn("FAIL", self.severities(rep))
+
+    def test_an_issue_before_the_rule_is_not_judged(self):
+        rep = self.run_check([self.issue(created="2026-12-26T10:49:00+07:00", body="no lines at all")])
+        self.assertEqual(["PASS"], self.severities(rep))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)

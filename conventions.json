@@ -211,5 +211,14 @@
       "ROADMAP.md"
     ],
     "source": "Irvan, app chat 2026-12-26 10:40 and 10:43: new issues are fine with him; what he objects to is an issue that misses the Idea column on the project board, or one that gets forgotten. Not every repository has a board, so the roadmap is the fallback: a Roadmap section in the README, or a ROADMAP.md. A repository with neither and at least one open issue fails, because nothing records it; a repository with no open issues has nothing to check and nothing to create. The line added to a roadmap is one line per open item, no history, and his prose stays. The blind spot: it reads where the issue is recorded, not whether anyone will pick it up."
+  },
+  "issue_provenance": {
+    "owner": "irvan-putra",
+    "since": "2026-12-26T10:50:00+07:00",
+    "lines": [
+      "From:",
+      "Why later:"
+    ],
+    "source": "Irvan, app chat 2026-12-26 10:50: every new issue opens with two lines, where it came from (the conversation or the ask) and why it can be done later, so work is not avoided by filing it. patuh reads that both lines are present and filled; it cannot read the conversation, so it cannot tell whether either is true. From the minute he said it, so no issue already open is judged."
   }
 }

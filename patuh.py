@@ -2440,7 +2440,7 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 # ---------------------------------------------------------------- rules registry
 _BOARDS_Q = """query($o:String!,$n:String!){
   repository(owner:$o,name:$n){
-    issues(states:OPEN, first:100){totalCount pageInfo{hasNextPage} nodes{number title}}
+    issues(states:OPEN, first:100){totalCount pageInfo{hasNextPage} nodes{number title createdAt bodyText}}
     projectsV2(first:20){nodes{number title id
       fields(first:30){nodes{... on ProjectV2SingleSelectField{name}}}}}
   }
@@ -2451,7 +2451,8 @@ _BOARD_ITEMS_Q = """query($id:ID!,$after:String){
     items(first:100, after:$after){
       pageInfo{hasNextPage endCursor}
       nodes{
-        content{__typename ... on Issue{number state}}
+        updatedAt
+        content{__typename ... on Issue{number state createdAt}}
         fieldValues(first:30){nodes{
           ... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}
         }}
@@ -2527,6 +2528,79 @@ def _repo_file(get, fetch, owner, repo, path):
     return None
 
 
+_PROVENANCE_Q = """query($o:String!,$n:String!){
+  repository(owner:$o,name:$n){
+    issues(states:OPEN, first:100){pageInfo{hasNextPage} nodes{number title createdAt bodyText}}
+  }
+}"""
+
+
+def check_issue_provenance(rep, repositories, rule, post=None, owner=None):
+    """A new issue says where it came from, and why it can be done later.
+
+    Irvan, app chat 2026-12-26 10:50: the answer to work being avoided is a
+    design, and two lines of it are the issue's own. Every issue opened since
+    the rule started carries a line beginning "From:" - the conversation or the
+    ask it came from - and a line beginning "Why later:" - why it can wait.
+
+    The blind spot is the rule's own: patuh cannot read the conversation, so it
+    reads that both lines are there and have something after the label. It
+    cannot tell whether either is true.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    since = _parse_iso(rule.get("since")) if rule.get("since") else None
+    if since is None:
+        rep.add("(registry)", FAIL, "issue-provenance",
+                "the rule names no start, so which issues it applies to is unproven")
+        return
+    labels = rule.get("lines") or ["From:", "Why later:"]
+    if post is None:
+        token = GH_TOKEN
+        if not token:
+            rep.add("(registry)", SKIP, "issue-provenance", "no token, so no issue body is read")
+            return
+        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+    judged, bad = 0, []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            reply = post(_PROVENANCE_Q, {"o": owner, "n": name}) or {}
+            if reply.get("errors"):
+                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+            issues = (((reply.get("data") or {}).get("repository") or {}).get("issues") or {}).get("nodes") or []
+        except Exception as e:
+            rep.add(name, FAIL, "issue-provenance",
+                    "the issue list could not be read, so its bodies are not proven either way: %s" % e)
+            bad.append(name)
+            continue
+        missing = []
+        for issue in issues:
+            opened = _parse_iso(issue.get("createdAt"))
+            if opened is None or opened < since:
+                continue
+            judged += 1
+            body = issue.get("bodyText") or ""
+            lacking = [label for label in labels
+                       if not re.search(r"(?mi)^\s*" + re.escape(label) + r"\s*\S", body)]
+            if lacking:
+                missing.append("#%d lacks %s" % (issue.get("number"), ", ".join(lacking)))
+        if missing:
+            bad.append(name)
+            rep.add(name, FAIL, "issue-provenance",
+                    "%d issue(s) opened since %s do not say where they came from and why they can "
+                    "wait: %s" % (len(missing), rule.get("since"), "; ".join(missing[:6])))
+    if bad:
+        rep.add("(registry)", FAIL, "issue-provenance",
+                "%d of %d repositories have an issue with no stated origin" % (len(set(bad)), len(set(bad)) + 1))
+    else:
+        rep.add("(registry)", PASS, "issue-provenance",
+                "every one of %d issue(s) opened since %s states where it came from and why it can "
+                "wait (both lines present and filled; patuh cannot read the conversation, so it "
+                "cannot tell whether either is true)" % (judged, rule.get("since")))
+
+
 def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=None, get=None):
     """Every open issue is recorded: on its repository's board, or in its roadmap.
 
@@ -2594,6 +2668,8 @@ def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=N
                     continue
                 boards += 1
                 on_board = {}
+                ages = []
+                open_numbers = {i["number"] for i in open_issues}
                 for item in items:
                     content = item.get("content") or {}
                     if content.get("__typename") != "Issue":
@@ -2603,6 +2679,20 @@ def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=N
                         if (value.get("field") or {}).get("name") == status_field:
                             status = value.get("name")
                     on_board[content.get("number")] = status
+                    when = _parse_iso(item.get("updatedAt"))
+                    if status and when and content.get("number") in open_numbers:
+                        ages.append((when, content.get("number"), status))
+                if ages:
+                    ages.sort()
+                    oldest, number, column = ages[0]
+                    now = datetime.datetime.now(datetime.timezone.utc)
+                    median = ages[len(ages) // 2][0]
+                    rep.add(name, INFO, "issue-age",
+                            "%r: %d open item(s); the oldest is #%d in %s, last changed %d day(s) "
+                            "ago, and the median is %d day(s) (the item's last change, not the exact "
+                            "moment it entered the column)"
+                            % (project.get("title"), len(ages), number, column,
+                               (now - oldest).days, (now - median).days))
                 missing = [i["number"] for i in open_issues if i["number"] not in on_board]
                 unset = sorted(n for n, status in on_board.items() if not status)
                 if missing:
@@ -3159,6 +3249,10 @@ def main(argv):
             check_issue_recorded(rep, scoped, conv.get("issue_recorded", conv.get("board_items", {"owner": conv["owner"]})))
         except Exception as e:
             rep.add("(registry)", SKIP, "issue-recorded", "issues and boards not verified: %s" % e)
+        try:
+            check_issue_provenance(rep, scoped, conv.get("issue_provenance", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "issue-provenance", "issue origins not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
