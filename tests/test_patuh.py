@@ -3496,6 +3496,55 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual(90.0, self.mod.state_at(points, "2026-12-26T10:00:00Z")["a"]["lines"])
         self.assertEqual(100.0, self.mod.state_at(points, "2026-12-26T13:00:00Z")["a"]["lines"])
 
+    # The Bendang label rule (Irvan, app chat 2026-12-26 20:21): candidate spots, first
+    # fit wins, measured widths, shrink to a floor, hide rather than overlap.
+    def fake_measure(self, width_per_size=10):
+        return lambda text, size: (size * width_per_size, size)
+
+    def test_a_name_that_fits_is_placed_at_full_size(self):
+        got = self.mod.place_label("kemas", 100, 100, 10, [], [], bounds=(0, 0, 400, 400),
+                                   measure_fn=self.fake_measure())
+        self.assertIsNotNone(got)
+        size, box, anchor = got
+        self.assertEqual(11, size, "it fits, so it is not shrunk")
+        cx, cy, cr = 100, 100, 10
+        nx = max(box[0], min(cx, box[2]))
+        ny = max(box[1], min(cy, box[3]))
+        self.assertGreater((nx - cx) ** 2 + (ny - cy) ** 2, (cr + 2) ** 2,
+                           "a label never touches its bubble or its ring")
+
+    def test_a_crowded_name_shrinks_before_it_moves_or_hides(self):
+        # Everything but a narrow strip beside the bubble is taken, so only a smaller
+        # size fits there.
+        boxes = [(0, 0, 400, 88), (0, 112, 400, 400), (185, 88, 400, 112)]
+        got = self.mod.place_label("kemas", 100, 100, 10, boxes, [], bounds=(0, 0, 400, 400),
+                                   measure_fn=self.fake_measure())
+        self.assertIsNotNone(got, "it should still be placed, smaller")
+        self.assertLess(got[0], 11, "the size came down rather than overlapping")
+
+    def test_a_name_with_nowhere_to_go_hides_rather_than_overlap(self):
+        boxes = [(0, 0, 400, 400)]
+        self.assertIsNone(self.mod.place_label("kemas", 100, 100, 10, boxes, [],
+                                               bounds=(0, 0, 400, 400),
+                                               measure_fn=self.fake_measure()))
+
+    def test_a_name_that_would_run_off_the_edge_is_not_placed_there(self):
+        # A bubble hard against the right edge: the beside-it spot falls outside, so the
+        # first fit is a spot that stays inside the chart.
+        got = self.mod.place_label("kemas", 395, 200, 8, [], [], bounds=(0, 0, 400, 400),
+                                   measure_fn=self.fake_measure())
+        self.assertIsNotNone(got)
+        self.assertLessEqual(got[1][2], 400)
+
+    def test_the_ordering_rule_puts_the_bigger_bubble_first(self):
+        big = {"repo": "kemas", "lines_total": 900}
+        small = {"repo": "kapan", "lines_total": 50}
+        self.assertTrue(self.mod.label_order_ok(big, small))
+        self.assertFalse(self.mod.label_order_ok(small, big))
+        self.assertTrue(self.mod.label_order_ok({"repo": "a", "lines_total": 1},
+                                                {"repo": "b", "lines_total": 1}),
+                        "a tie is broken by name, so the order is stable")
+
     def test_a_refused_commit_read_is_none_and_never_zero(self):
         def get(url):
             raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)

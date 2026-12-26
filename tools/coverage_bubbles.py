@@ -144,6 +144,76 @@ def state_at(points, when):
     return latest
 
 
+LABEL_FLOOR = 0.55
+LABEL_BASE = 11
+
+
+def label_candidates(x, y, r, gap=5):
+    """The spots tried around a bubble, in order: beside it first, then above and below."""
+    return [(x + r + gap, y, "left"), (x - r - gap, y, "right"),
+            (x, y - r - gap, "center"), (x, y + r + gap, "center"),
+            (x + r * 0.72 + gap, y - r * 0.72 - gap, "left"),
+            (x - r * 0.72 - gap, y - r * 0.72 - gap, "right"),
+            (x + r * 0.72 + gap, y + r * 0.72 + gap, "left"),
+            (x - r * 0.72 - gap, y + r * 0.72 + gap, "right"),
+            # Further out, for a crowded top row: still around its own bubble, and the
+            # space below it is empty because every bubble is at 100 tonight.
+            (x, y + r + gap + 13, "center"), (x, y + r + gap + 26, "center"),
+            (x, y - r - gap - 13, "center")]
+
+
+def _box(anchor, width, height):
+    ax, ay, align = anchor
+    left = ax if align == "left" else (ax - width if align == "right" else ax - width / 2.0)
+    return (left, ay - height / 2.0, left + width, ay + height / 2.0)
+
+
+def _free(box, boxes, circles, bounds):
+    if box[0] < bounds[0] or box[2] > bounds[2] or box[1] < bounds[1] or box[3] > bounds[3]:
+        return False
+    for other in boxes:
+        if box[0] < other[2] and box[2] > other[0] and box[1] < other[3] and box[3] > other[1]:
+            return False
+    for cx, cy, cr in circles:
+        nx = max(box[0], min(cx, box[2]))
+        ny = max(box[1], min(cy, box[3]))
+        if (nx - cx) ** 2 + (ny - cy) ** 2 <= (cr + 3) ** 2:
+            return False
+    return True
+
+
+def measure(text, size, bold=True):
+    """The label's width and height at the size it will be drawn at, measured not guessed."""
+    f = font(size, bold=bold)
+    box = ImageDraw.Draw(Image.new("RGB", (1, 1))).textbbox((0, 0), text, font=f)
+    return (box[2] - box[0], max(box[3] - box[1], size))
+
+
+def place_label(text, x, y, r, boxes, circles, bounds, base=LABEL_BASE, measure_fn=None):
+    """The first spot and size that fits; None when the name has to hide."""
+    measure_fn = measure_fn or measure
+    for size in range(int(base), int(base * LABEL_FLOOR) - 1, -1):
+        w, h = measure_fn(text, size)
+        for anchor in label_candidates(x, y, r):
+            box = _box(anchor, w + 2, h + 2)
+            if not _free(box, boxes, circles, bounds):
+                continue
+            ax, ay, align = anchor
+            left = box[0] + 1
+            top = (box[1] + box[3]) / 2.0 - h / 2.0
+            return size, box, (left, top)
+    return None
+
+
+def label_order_ok(first, second):
+    """Which name is placed first: the bigger bubble, then the name.
+
+    The ordering rule on its own, the way Bendang's worldLabelOrderOk is, so a test can
+    hand it a pair in the order that matters instead of eyeballing the picture.
+    """
+    return (-first["lines_total"], first["repo"]) <= (-second["lines_total"], second["repo"])
+
+
 def frame(rows, when, legend, unmeasured, ring_for):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
@@ -165,52 +235,29 @@ def frame(rows, when, legend, unmeasured, ring_for):
         x = left + (right - left) * (value / float(busiest))
         d.text((x - 6, bottom + 4), str(value), font=small, fill="#666")
     d.text((right - 60, bottom + 4), "commits", font=small, fill="#666")
-    placed = []
     for row in sorted(rows, key=lambda r: -r["lines_total"]):
         x = left + (right - left) * (row["commits"] / float(busiest))
         y = bottom - (bottom - top) * row["coverage"] / 100.0
         r = radius(row["lines_total"], biggest)
         draw_pie(d, x, y, r, row["parts"], ring_for(row["repo"]))
         row["xy"] = (x, y, r)
-    # Names below their own bubble, never over one (Irvan, app chat 2026-12-26 20:20:
-    # "the repo names are blocking the bubbles"). The ring is the gate and is the one
-    # thing the chart exists to show, so a name that would touch a bubble or another
-    # name is dropped, and the table underneath carries the full list.
+    # Labels by the Bendang rule (Irvan, app chat 2026-12-26 20:21): several candidate spots
+    # around the bubble, the first that hits no placed label and no bubble wins, widths
+    # measured at the size the label is drawn at, a label shrinks to a readable floor, and it
+    # hides rather than overlap. The ring is the gate and is never covered.
+    boxes = []
     circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in rows]
-
-    def touches_bubble(rect):
-        for cx, cy, cr in circles:
-            nx = max(rect[0], min(cx, rect[2]))
-            ny = max(rect[1], min(cy, rect[3]))
-            if (nx - cx) ** 2 + (ny - cy) ** 2 <= (cr + 3) ** 2:
-                return True
-        return False
-
-    for row in sorted(rows, key=lambda r: -r["lines_total"])[:6]:
+    order = sorted(rows, key=lambda r: (-r["lines_total"], r["repo"]))
+    named = 0
+    for row in order[:10]:
         x, y, r = row["xy"]
-        text = row["repo"]
-        box = d.textbbox((0, 0), text, font=f)
-        w, h = box[2] - box[0], box[3] - box[1]
-        ty = y + r + 6
-        if ty + h > PLOT[3]:
-            continue                      # no room under the bubble: drop the name
-        # Still below the bubble, nudged sideways to clear a neighbour; a name that
-        # cannot clear one is dropped rather than stacked.
-        chosen = None
-        for shift in (0, -w / 2.0 - 3, w / 2.0 + 3, -w - 6, w + 6):
-            tx = max(left + 1, min(x - w / 2.0 + shift, right - w - 1))
-            rect = (tx - 2, ty - 2, tx + w + 2, ty + h + 2)
-            if touches_bubble(rect):
-                continue
-            if any(not (rect[2] < o[0] or rect[0] > o[2] or rect[3] < o[1] or rect[1] > o[3])
-                   for o in placed):
-                continue
-            chosen = (tx, rect)
-            break
-        if not chosen:
+        got = place_label(row["repo"], x, y, r, boxes, circles, bounds=(left, top, right, bottom))
+        if not got:
             continue
-        placed.append(chosen[1])
-        d.text((chosen[0], ty), text, font=f, fill="#111")
+        size, box, anchor = got
+        boxes.append(box)
+        d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
+        named += 1
     # The grey band: a gate and nothing measured, so it cannot sit on the axis.
     d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
     d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
@@ -235,6 +282,7 @@ def frame(rows, when, legend, unmeasured, ring_for):
         d.rectangle([lx, LEGEND_Y, lx + 8, LEGEND_Y + 8], fill=colour)
         d.text((lx + 11, LEGEND_Y - 1), name, font=small, fill="#444")
         lx += 15 + int(d.textlength(name, font=small))
+    img.named = named
     return img
 
 
@@ -310,8 +358,11 @@ def main(argv=None):
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=1)
         f.write("\n")
-    print("bubbles: %d frame(s), %d repositories, %d unread; %s is %d bytes"
-          % (len(images), len(rows), len(unread), gif, os.path.getsize(gif)))
+    named = [getattr(i, "named", 0) for i in images]
+    print("bubbles: %d frame(s), %d repositories, %d unread, names %d first / %d last; "
+          "%s is %d bytes"
+          % (len(images), len(rows), len(unread), named[0], named[-1], gif,
+             os.path.getsize(gif)))
     return 0
 
 
