@@ -277,4 +277,12 @@ checks is the owner's decision.
 
 ---
 
+## Roadmap
+
+One line per open item, and the line points at the issue that carries it.
+
+- [#9 patuh discovery: 3 unregistered repositories](https://github.com/irvan-putra/patuh/issues/9)
+- [#10 Caller pins drift from the guard copies the repositories carry](https://github.com/irvan-putra/patuh/issues/10)
+- [#11 Rules registry: one entry per rule, and the check that enforces it](https://github.com/irvan-putra/patuh/issues/11)
+
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
