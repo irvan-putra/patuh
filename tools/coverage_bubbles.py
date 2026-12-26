@@ -500,7 +500,11 @@ def main(argv=None):
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
     images[0].save(still)
-    images[0].save(gif, save_all=True, append_images=images[1:], duration=900, loop=0,
+    # The whole loop plays in about three seconds (Irvan, app chat 2026-12-26 22:38): every
+    # frame is kept and the delay is what comes down, so the picture does not lose a sample to
+    # gain speed.
+    per_frame = max(200, int(round(3000.0 / max(1, len(images)))))
+    images[0].save(gif, save_all=True, append_images=images[1:], duration=per_frame, loop=0,
                    optimize=True, disposal=2)
     # The rank is written down beside the commit count it came from, so the table and the
     # chart read one source instead of each deciding for itself (2026-12-26 20:58: the
