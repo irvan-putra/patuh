@@ -275,6 +275,24 @@ def cluster_label(count):
     return "%d at 0 uncovered" % count
 
 
+def _wrap_names(d, names, fnt, width, max_lines):
+    """Names wrapped into lines that fit the width, with an ellipsis when they do not all fit."""
+    lines, current = [], ""
+    for name in names:
+        candidate = (current + ", " + name) if current else name
+        if d.textlength(candidate, font=fnt) > width:
+            lines.append(current)
+            current = name
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1] + " ..."
+    return lines
+
+
 def cluster_box(left, bottom, caption_width):
     """The space the cluster's marker and caption take, so a name is never drawn on them.
 
@@ -287,7 +305,20 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
-    left, top, right, bottom = PLOT
+    plotted, at_zero = split_zero(rows)
+    # Layout from the bottom up: the two boxes sit under the plot and the plot takes what is
+    # left, so a long list in either box cannot push a bubble off the picture (Irvan, app
+    # chat 2026-12-26 22:37: the clean repositories get their own box above the unmeasured
+    # one, and the chart is left to the repositories that carry debt).
+    band_lines = _wrap_names(d, unmeasured, small, W - 46 - 12, 4)
+    zero_lines = _wrap_names(d, [r["repo"] for r in sorted(at_zero, key=lambda r: r["repo"])],
+                             small, W - 46 - 12, 4)
+    band_h = 16 + 11 * max(1, len(band_lines)) + 4
+    zero_h = 16 + 11 * max(1, len(zero_lines)) + 4
+    band = (46, LEGEND_Y - 6 - band_h, 392, LEGEND_Y - 6)
+    zero = (46, band[1] - 4 - zero_h, 392, band[1] - 4)
+    left, top, right = PLOT[0], PLOT[1], PLOT[2]
+    bottom = zero[1] - 32
     d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
     d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
            font=small, fill="#555")
@@ -301,11 +332,9 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
-    # Repositories with nothing uncovered are counted in one marked cluster on the baseline
-    # instead of being plotted: with most of them at zero, one outlier set the scale and every
-    # other bubble was squashed into the bottom fifth where the names collided (Irvan, app chat
-    # 2026-12-26 21:21). The cluster says how many, and the table names them.
-    plotted, at_zero = split_zero(rows)
+    # Repositories with nothing uncovered are not plotted at all: they are named in their own
+    # box under the chart, with the count, because a bubble at zero says nothing and twenty of
+    # them flattened the plot (Irvan, app chat 2026-12-26 21:21 and 22:37).
     top_uncovered = max([r["uncovered"] for r in plotted] + [1])
     def y_uncovered(value):
         return bottom - (bottom - top) * math.sqrt(max(0.0, value) / float(top_uncovered))
@@ -319,7 +348,10 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     biggest = max([r["lines_total"] for r in plotted] + [1])
     # The horizontal axis is each repository's rank by activity, evenly spaced, so the
     # hundred-commit cap no longer piles bubbles on the right (Irvan, app chat 2026-12-26 20:28).
-    count = max(1, len(rows))
+    # The axis is re-ranked across the repositories that are plotted: with the clean ones gone
+    # there are few enough points that a rank over all of them left the chart mostly empty
+    # (Irvan, app chat 2026-12-26 22:37).
+    count = max(1, len(plotted))
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).
@@ -334,7 +366,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
 
     # Ranked on the same thirty-day commit count, ties by name, so a bubble does not
     # move between frames for no reason.
-    for i, row in enumerate(sorted(rows, key=lambda r: (-r["commits"], r["repo"]))):
+    for i, row in enumerate(sorted(plotted, key=lambda r: (-r["commits"], r["repo"]))):
         row["rank"] = i + 1
     for row in sorted(plotted, key=lambda r: -r["lines_total"]):
         rank = row.get("rank", 1)
@@ -353,12 +385,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # hides rather than overlap. The ring is the gate and is never covered.
     boxes = []
     circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in plotted]
-    cluster_text = cluster_label(len(at_zero)) if at_zero else ""
-    if at_zero:
-        # The cluster's marker and its caption are reserved first, so a name never lands on
-        # them (found 2026-12-26 21:22: "kemas" was drawn over the cluster caption). The
-        # width is the caption's measured width, so a longer count reserves more room.
-        boxes.append(cluster_box(left, bottom, d.textlength(cluster_text, font=small)))
+
     order = sorted(plotted, key=lambda r: (-r["lines_total"], r["repo"]))
     named = 0
     for row in order[:10]:
@@ -380,28 +407,17 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.line([a, b], fill="#b9b9b9")
         d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
         named += 1
-    # The cluster on the baseline: how many repositories have nothing left uncovered.
-    if at_zero:
-        cx, cy = left + 26, bottom - 8
-        d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill="#7a7a7a")
-        d.ellipse([cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5], fill="white")
-        d.text((cx + 10, cy - 5), cluster_text, font=small, fill="#444")
-    # The grey band: a gate and nothing measured, so it cannot sit on the axis.
-    d.rectangle(BAND, fill="#f2f2f2", outline="#dcdcdc")
-    d.text((BAND[0] + 6, BAND[1] + 3), "Not measured yet - has a gate, no point recorded:", font=small, fill="#444")
-    wrapped, current = [], ""
-    for name in unmeasured:
-        candidate = (current + ", " + name) if current else name
-        if d.textlength(candidate, font=small) > BAND[2] - BAND[0] - 12:
-            wrapped.append(current)
-            current = name
-        else:
-            current = candidate
-    if current:
-        wrapped.append(current)
-    for i, line in enumerate(wrapped[:4]):
-        text = line if i < 3 else line + " ..."
-        d.text((BAND[0] + 6, BAND[1] + 16 + 11 * i), text, font=small, fill="#666")
+    # Two boxes under the chart, same shape: the clean repositories first, then the ones with
+    # a gate and nothing measured. The clean box says the count and names them, so a reader
+    # knows at a glance that those are the ones with nothing left to fix.
+    for box, heading, lines in (
+            (zero, "%d at 0 uncovered - nothing left to fix:" % len(at_zero), zero_lines),
+            (band, "Not measured yet - has a gate, no point recorded:", band_lines)):
+        d.rectangle(box, fill="#f2f2f2", outline="#dcdcdc")
+        d.text((box[0] + 6, box[1] + 3), heading, font=small, fill="#444")
+        for i, line in enumerate(lines):
+            text = line if i < len(lines) - 1 else line
+            d.text((box[0] + 6, box[1] + 16 + 11 * i), text, font=small, fill="#666")
     # The language legend: only the colours on this chart, on its own row.
     lx = 8
     d.text((lx, LEGEND_Y + 1), "languages:", font=small, fill="#444")
@@ -489,7 +505,10 @@ def main(argv=None):
     # The rank is written down beside the commit count it came from, so the table and the
     # chart read one source instead of each deciding for itself (2026-12-26 20:58: the
     # table said "unread" for repositories the chart had ranked).
-    ranked = sorted(rows, key=lambda r: (-r["commits"], r["repo"]))
+    # The rank written down is the rank on the chart: over the repositories that are plotted,
+    # since the clean ones are no longer on the axis (Irvan, app chat 2026-12-26 22:37).
+    plotted_now, _zero = split_zero(rows)
+    ranked = sorted(plotted_now, key=lambda r: (-r["commits"], r["repo"]))
     history["ranks"] = {row["repo"]: i + 1 for i, row in enumerate(ranked)}
     history["bubbles"] = {"frames": len(images), "unread": unread,
                           "on": datetime.date.today().isoformat()}
