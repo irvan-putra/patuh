@@ -4459,10 +4459,14 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("tuju", page, "the gated repository with no point is named")
         self.assertIn("no point recorded", page, "its row says so rather than drawing a line")
 
-    def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
+    def test_the_page_does_not_explain_where_the_early_points_came_from(self):
+        # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
+        # it. The points stay; the explanation does not.
         hand = dict(self.point(), artifact="coverage-report")
         self.history["points"] = [hand]
-        self.assertIn("collected by hand", self.mod.render(self.history))
+        page = self.mod.render(self.history)
+        self.assertNotIn("collected by hand", page)
+        self.assertNotIn("collected by hand", open("tools/coverage_history.py").read())
 
 
 if __name__ == "__main__":

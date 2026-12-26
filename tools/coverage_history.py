@@ -220,7 +220,6 @@ def render(history, generated_at=None):
     pending = sorted(r for r in gated if r not in latest)
     ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
     disagreements = history.get("gate_disagreements") or []
-    by_hand = [p for p in points if p.get("source") != "repo"]
     # The commit count and the rank come from the same read: the bubble chart writes both
     # into this file, and the table shows what it wrote rather than deciding again.
     activity_cache = history.get("activity") or {}
@@ -290,7 +289,6 @@ def render(history, generated_at=None):
 gate writes one point per run into its own <code>coverage-history.json</code>, and this page reads
 those files; nothing before that date can be drawn, because no run recorded it. A gap in a line is
 a run that recorded nothing, not a straight segment through it.</p>
-<p class="note">%(hand)s</p>
 <p class="note">%(pending)s</p>
 
 <p class="note">%(activity)s</p>
@@ -326,9 +324,6 @@ a run that recorded nothing, not a straight segment through it.</p>
                                                       "gate found" if d["probe"] else "no gate found",
                                                       "yes" if d["listed"] else "no")
                               for d in disagreements)) if disagreements else "",
-       "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
-                "published before they started writing their own file; from then on each repository "
-                "records its own." % (len(by_hand), started)) if by_hand else "",
        "pending": ("Gated and no point recorded yet, so there is nothing to draw for it: %s." %
                    ", ".join("%s (%s)" % (r, GATES.get(r, "")) for r in pending)) if pending else "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
