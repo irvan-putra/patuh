@@ -3352,3 +3352,68 @@ class CommitTypeTests(unittest.TestCase):
     def test_a_kind_outside_the_vocabulary_fails(self):
         rep = self.run_check([self.commit("improvement: tidy (#6)")])
         self.assertIn("FAIL", self.severities(rep))
+
+
+class SmellTests(unittest.TestCase):
+    """The small-model smell test warns and never fails a run (Irvan, 2026-12-26 11:01)."""
+
+    def setUp(self):
+        import importlib.util, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(os.path.dirname(here), "tools", "smell.py")
+        spec = importlib.util.spec_from_file_location("patuh_smell", path)
+        self.smell = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.smell)
+        self.spec = {"context": 512, "max_tokens": 16, "timeout_seconds": 5}
+
+    def fake_run(self, text):
+        class Out:
+            def __init__(self, t):
+                self.stdout, self.stderr = t, ""
+        return lambda *a, **k: Out(text)
+
+    def test_a_bold_flag_is_read_as_a_flag(self):
+        self.smell.subprocess.run = self.fake_run("**BAD -** names no measurement and no source.\n")
+        flag, reason, _ = self.smell.ask("llama-cli", "m.gguf", "t", "MEASURED: it is broken", self.spec, 1)
+        self.assertTrue(flag)
+        self.assertIn("no measurement", reason)
+
+    def test_a_good_line_is_not_flagged(self):
+        self.smell.subprocess.run = self.fake_run("GOOD\n")
+        flag, reason, _ = self.smell.ask("llama-cli", "m.gguf", "t", "Why later: needs #14", self.spec, 1)
+        self.assertFalse(flag)
+        self.assertEqual("", reason)
+
+    def test_no_verdict_is_unread_not_a_pass(self):
+        self.smell.subprocess.run = self.fake_run("I think this line is fine because...\n")
+        flag, reason, _ = self.smell.ask("llama-cli", "m.gguf", "t", "Why later: x", self.spec, 1)
+        self.assertIsNone(flag)
+        self.assertIn("no verdict", reason)
+
+    def test_an_overruled_line_is_skipped_by_source_and_text(self):
+        line = "Why later: the seven browser files already prove the page works"
+        ledger = {"overrules": [{"source": "denting#4",
+                                 "line_sha256": self.smell.line_digest(line),
+                                 "who": "Irvan", "why": "it names what covers the work"}]}
+        self.assertTrue(self.smell.overruled(ledger, "denting#4", line))
+        self.assertFalse(self.smell.overruled(ledger, "denting#5", line))
+        self.assertFalse(self.smell.overruled(ledger, "denting#4", line + " more"))
+
+    def test_a_flag_never_fails_the_run(self):
+        import json as _json, os, tempfile
+        tmp = tempfile.mkdtemp()
+        lines = os.path.join(tmp, "lines.json")
+        with open(lines, "w", encoding="utf-8") as f:
+            _json.dump([{"source": "patuh#1", "title": "t", "line": "Why later: it can wait", "url": "u"}], f)
+        conv = os.path.join(tmp, "conventions.json")
+        with open(conv, "w", encoding="utf-8") as f:
+            _json.dump({"owner": "irvan-putra", "smell": {"enabled": True, "model": {"name": "m", "quant": "Q4", "file": "m.gguf"},
+                                                          "llama_cpp": {"tag": "b1"}, "ledger": "none.json"}}, f)
+        self.smell.setup = lambda spec, cache: ("llama-cli", "m.gguf")
+        self.smell.ask = lambda *a: (True, "says only that it can wait", 1.0)
+        code = self.smell.main(["--lines", lines, "--conventions", conv, "--cache", tmp, "--json", os.path.join(tmp, "o.json")])
+        self.assertEqual(0, code)
+        with open(os.path.join(tmp, "o.json"), encoding="utf-8") as f:
+            out = _json.load(f)
+        self.assertEqual(1, len(out["flagged"]))
+        self.assertEqual("patuh#1", out["flagged"][0]["source"])

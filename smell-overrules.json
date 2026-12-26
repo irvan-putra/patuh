@@ -1,0 +1,12 @@
+{
+ "about": "Flags judged wrong, one entry per flag. tools/smell.py skips a line whose source and line_sha256 match an entry here, and reports how many entries the ledger holds so the smell test's error rate stays visible. Added 2026-12-26 at Irvan's ask (app chat 11:02): a wrong flag must cost one line in a file, and must never come back.",
+ "fields": {
+  "source": "repo#issue, or repo@sha for a commit",
+  "line_sha256": "sha256 of the exact line, stripped",
+  "line": "the line itself, so a reader sees what was overruled",
+  "who": "who overruled it",
+  "why": "why the flag was wrong",
+  "at": "when, WIB"
+ },
+ "overrules": []
+}
