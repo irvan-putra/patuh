@@ -215,8 +215,8 @@ def _parse_stamp(stamp):
 
 
 def _chart(series, gated_count, width=780, height=280):
-    """The one chart: percentage on the left, repositories at 100 on the right."""
-    left, right, top, bottom = 46, 46, 34, 34
+    """The one chart: weighted lines covered over time, percentage on the left."""
+    left, right, top, bottom = 46, 14, 34, 34
     plot_w, plot_h = width - left - right, height - top - bottom
     if not series:
         return ('<p class="note">No repository has recorded a point with line counts yet, so there '
@@ -239,25 +239,17 @@ def _chart(series, gated_count, width=780, height=280):
     def y(pct):
         return top + plot_h * (1 - pct / 100.0)
 
-    def y_count(n):
-        top_n = max(1, gated_count)
-        return top + plot_h * (1 - min(n, top_n) / float(top_n))
-
     def line(values, yf, cls):
         pts = " ".join("%.1f,%.1f" % (x(i), yf(v)) for i, v in enumerate(values))
         return '<polyline class="%s" points="%s"/>' % (cls, pts)
 
     agg = [s[1] for s in series]
-    counts = [s[2] for s in series]
     dots = "".join('<circle class="agg-dot" cx="%.1f" cy="%.1f" r="2"/>' % (x(i), y(v))
                    for i, v in enumerate(agg))
     grid = "".join('<line class="grid" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>'
                    % (left, y(p), width - right, y(p)) for p in (0, 25, 50, 75, 100))
     labels = "".join('<text class="tick" x="%d" y="%.1f" text-anchor="end">%d%%</text>'
                      % (left - 6, y(p) + 4, p) for p in (0, 50, 100))
-    right_labels = "".join('<text class="tick" x="%d" y="%.1f">%d</text>'
-                           % (width - right + 6, y_count(n) + 4, n)
-                           for n in sorted({0, gated_count}))
     first = times[0].strftime("%Y-%m-%d") if times[0] else ""
     last = times[-1].strftime("%Y-%m-%d") if times[-1] else ""
     axis = ('<text class="tick" x="%d" y="%d">%s</text><text class="tick" x="%d" y="%d" '
@@ -265,18 +257,51 @@ def _chart(series, gated_count, width=780, height=280):
                                              height - 12, last))
     legend = ('<line class="agg" x1="%d" y1="12" x2="%d" y2="12"/>'
               '<text class="axis" x="%d" y="16">lines covered (%%), every gated repository weighted</text>'
-              '<line class="hundred" x1="%d" y1="12" x2="%d" y2="12"/>'
-              '<text class="axis" x="%d" y="16">repositories at 100 (right axis)</text>'
-              % (left, left + 20, left + 26,
-                 left + 330, left + 350, left + 356))
+              % (left, left + 20, left + 26))
     return ('<svg class="chart" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
-            'aria-label="weighted coverage and repositories at 100 over time">'
-            '%s%s%s%s%s%s%s%s</svg>'
-            % (width, height, width, height, legend, grid, labels, right_labels,
-               line(agg, y, "agg"), line(counts, y_count, "hundred"), dots, axis))
+            'aria-label="weighted lines covered over time">'
+            '%s%s%s%s%s%s</svg>'
+            % (width, height, width, height, legend, grid, labels,
+               line(agg, y, "agg"), dots, axis))
 
 
-def render(history, generated_at=None):
+BADGE_WORKFLOW = "coverage.yml"
+
+
+def badge_url(owner, repo):
+    """The repository's own public Actions badge for its coverage workflow."""
+    return "https://github.com/%s/%s/actions/workflows/%s/badge.svg" % (owner, repo, BADGE_WORKFLOW)
+
+
+def badge_link(owner, repo):
+    return "https://github.com/%s/%s/actions/workflows/%s" % (owner, repo, BADGE_WORKFLOW)
+
+
+def _badge_strip(latest, badge_ok, owner="irvan-putra"):
+    """One badge per gated repository, a repository that is not at 100 first.
+
+    Irvan, app chat 2026-12-26 19:21: the count line is out; badges carrying the
+    repository names say more. A badge that could not be read is said in words
+    for that repository instead of drawn, because a badge that fails to load
+    still looks like a badge, and a green one reads as passing.
+    """
+    order = sorted(latest, key=lambda r: ((latest[r].get("lines") or 0) >= 100, r))
+    items = []
+    for repo in order:
+        state = (badge_ok or {}).get(repo)
+        if state is None:
+            body = '<span class="badge-missing">badge not read this build</span>'
+        elif state is False:
+            body = '<span class="badge-missing">badge could not be read</span>'
+        else:
+            body = ('<img class="badge" src="%s" alt="%s coverage gate status" loading="lazy" '
+                    'height="20">' % (badge_url(owner, repo), repo))
+        items.append('<li><a href="%s"><span class="repo-name">%s</span> %s</a></li>'
+                     % (badge_link(owner, repo), repo, body))
+    return '<ul class="badges">%s</ul>' % "".join(items)
+
+
+def render(history, generated_at=None, badge_ok=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -319,6 +344,14 @@ def render(history, generated_at=None):
  .chart { display: block; margin: 4px 0 6px; max-width: 100%%; height: auto; }
  .chart .agg { fill: none; stroke: #0a6; stroke-width: 2; }
  .chart .hundred { fill: none; stroke: #3a6ea5; stroke-width: 1.6; stroke-dasharray: 5 4; }
+ .badges { list-style: none; padding: 0; margin: 6px 0 18px; max-width: 780px; display: flex;
+           flex-wrap: wrap; gap: 8px 16px; }
+ .badges li { margin: 0; }
+ .badges a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+             border: 1px solid #e5e5e5; border-radius: 6px; padding: 3px 8px; }
+ .repo-name { font-size: .85rem; color: #111; }
+ .badge { display: block; }
+ .badge-missing { font-size: .8rem; color: #8a4b00; }
  .chart .agg-dot { fill: #0a6; }
  .chart .grid { stroke: #e5e5e5; stroke-width: 1; }
  .chart .tick { fill: #666; font-size: 11px; }
@@ -327,9 +360,10 @@ def render(history, generated_at=None):
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
 <h1>Coverage over time</h1>
-<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
 %(chart)s
 <p class="note">%(how)s</p>
+<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each badge is that repository's own coverage gate, and a repository not at 100 percent comes first.</p>
+%(badges)s
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Points</th></tr></thead>
 <tbody>
@@ -348,11 +382,11 @@ a run that recorded nothing, not a straight segment through it.</p>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp, "chart": _chart(series, len(gated)),
+       "badges": _badge_strip(latest, badge_ok) if gated else "",
        "how": ("The green line is every gated repository's covered lines summed, over every line "
                "summed, so a large repository moves it more than a small one; each repository's "
                "latest point is carried forward until it writes a new one, and a repository joins "
-               "the line at its first point that carries line counts. The dashed blue line is how "
-               "many repositories are at 100 percent, read on the right axis."),
+               "the line at its first point that carries line counts."),
        "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "
@@ -467,8 +501,20 @@ def main(argv=None):
             print("  %s: %s" % (name, why))
     if args.render:
         os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
+        # A badge that cannot be read is named for that repository, not drawn.
+        latest = {}
+        for p in history.get("points", []):
+            if p.get("lines") is not None:
+                latest[p["repo"]] = p
+        badge_ok = {}
+        for repo in latest:
+            try:
+                body = _read_public(badge_url(args.owner, repo), args.token)
+                badge_ok[repo] = "<svg" in body[:400].lower()
+            except Exception:
+                badge_ok[repo] = False
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history))
+            f.write(render(history, badge_ok=badge_ok))
         print("coverage: wrote %s" % args.render)
     return 0
 

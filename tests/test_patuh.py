@@ -4104,14 +4104,44 @@ class CoverageHistoryTests(unittest.TestCase):
                self.counted("big", 2, "2026-12-26T10:00:00Z", 100.0, 990, 990)]
         self.assertEqual(1, len(self.mod._aggregate(pts, 2)))
 
-    def test_the_chart_carries_both_lines_and_says_how_it_is_computed(self):
+    def test_the_chart_carries_the_weighted_line_and_says_how_it_is_computed(self):
         self.history["points"] = [
             self.counted("big", 1, "2026-12-26T09:00:00Z", 97.5, 965, 990),
             self.counted("small", 1, "2026-12-27T09:00:00Z", 100.0, 10, 10)]
         page = self.mod.render(self.history)
         self.assertIn('class="agg"', page)
-        self.assertIn('class="hundred"', page)
         self.assertIn("carried forward", page)
+        self.assertNotIn('class="hundred"', page,
+                         "the count is a caption over the badges now, not a plotted line")
+
+    # Badges instead of a count line (Irvan, app chat 2026-12-26 19:21).
+    def test_one_badge_per_gated_repository_named_and_linked_to_its_gate(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000),
+                                  self.counted("kapan", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50)]
+        page = self.mod.render(self.history, badge_ok={"kemas": True, "kapan": True})
+        self.assertEqual(2, page.count('<img class="badge"'))
+        self.assertIn('src="https://github.com/irvan-putra/kemas/actions/workflows/coverage.yml/badge.svg"', page)
+        self.assertIn('href="https://github.com/irvan-putra/kapan/actions/workflows/coverage.yml"', page)
+        self.assertIn(">kemas<", page)
+        self.assertIn(">kapan<", page)
+
+    def test_a_repository_not_at_one_hundred_comes_first(self):
+        self.history["points"] = [self.counted("aaa", 1, "2026-12-26T09:00:00Z", 100.0, 50, 50),
+                                  self.counted("zzz", 1, "2026-12-26T09:00:00Z", 90.0, 90, 100)]
+        page = self.mod.render(self.history, badge_ok={"aaa": True, "zzz": True})
+        self.assertLess(page.index(">zzz<"), page.index(">aaa<"),
+                        "the one below 100 stands out rather than being buried by name")
+
+    def test_a_badge_that_could_not_be_read_is_said_in_words(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
+        page = self.mod.render(self.history, badge_ok={"kemas": False})
+        self.assertNotIn('<img class="badge"', page)
+        self.assertIn("badge could not be read", page)
+
+    def test_a_badge_that_was_not_checked_says_so_rather_than_looking_green(self):
+        self.history["points"] = [self.counted("kemas", 1, "2026-12-26T09:00:00Z", 99.5, 995, 1000)]
+        page = self.mod.render(self.history)
+        self.assertIn("badge not read this build", page)
 
     def test_a_page_with_no_counts_says_so_instead_of_drawing_nothing(self):
         self.history["points"] = [self.point()]  # a hand point, no counts
