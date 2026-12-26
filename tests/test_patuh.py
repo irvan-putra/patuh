@@ -23,6 +23,22 @@ import urllib.error
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import patuh  # noqa: E402
 
+
+def _no_network(req, *a, **k):
+    """A test that reaches GitHub is a test whose result depends on a rate limit.
+
+    Found 2026-12-26 19:22: the ai-declaration test passed all evening and then
+    flipped to SKIP once this machine had spent its API budget. The socket is
+    what is guarded, so a test that intercepts urlopen with its own fake keeps
+    working, and anything that falls through to the real client fails loudly,
+    naming the URL, instead of quietly depending on the network.
+    """
+    url = getattr(req, "full_url", req)
+    raise AssertionError("a test reached the network: %s" % (url,))
+
+
+patuh.urllib.request.urlopen = _no_network
+
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 FONT = os.path.join(os.path.dirname(__file__), "..", "fonts", "DejaVuSans-Bold.ttf")
 
@@ -3461,11 +3477,16 @@ class OwnerChecksIsolationTests(unittest.TestCase):
     def test_one_check_raising_does_not_stop_the_next(self):
         rep = patuh.Report()
         real = patuh.check_default_branch
+        real_get = patuh.api_get
         patuh.check_default_branch = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+        # A fake read, not GitHub: this test is about isolation between checks, and it
+        # used to pass or fail depending on whether the API budget was spent.
+        patuh.api_get = lambda url: {"path": "AI-DECLARATION.md"} if "AI-DECLARATION" in url else {}
         try:
             patuh.run_owner_checks(rep, self.CONV, [], [{"name": "patuh", "default_branch": "main"}])
         finally:
             patuh.check_default_branch = real
+            patuh.api_get = real_get
         rows = {(c, s) for _, s, c, _ in rep.rows}
         self.assertIn(("default-branch", "SKIP"), rows)
         self.assertIn(("ai-declaration", "PASS"), rows)
