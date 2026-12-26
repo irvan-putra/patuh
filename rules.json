@@ -354,6 +354,18 @@
       "source": "Irvan, app chat 2026-12-26 10:53 and 10:54: budget 20, growing from 21, fail at 41 (conventions.json roadmap_budget)."
     },
     {
+      "id": "same-ask-grouping",
+      "rule": "Two open issues that came from the same ask are shown together, so one ask split into tickets is visible instead of invisible. Reported, never failed.",
+      "kind": "check",
+      "check": "patuh:issue-sources",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks",
+      "blind_spot": "It groups by what the From: line says. Two tickets describing the same ask in different words do not group, and two separate asks written the same way do.",
+      "source": "Irvan, app chat 2026-12-26 10:55: with provenance required, the grouping is worth having as a signal beside the follow-on rule."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",
@@ -378,15 +390,12 @@
     },
     {
       "id": "follow-on-in-its-issue",
-      "rule": "Two open issues that came from the same ask are shown together, so one ask split into tickets is visible instead of invisible. Reported, never failed: one ask can honestly have two parts he approved separately.",
-      "kind": "check",
-      "check": "patuh:issue-sources",
-      "where": [
-        "weekly"
-      ],
-      "repos": "all repositories except forks",
-      "blind_spot": "It groups by what the From: line says. Two tickets describing the same ask in different words do not group, and two separate asks written the same way do. Whether they are one job is his call.",
-      "source": "Irvan, app chat 2026-12-26 10:55: with provenance required, group open issues by their From: line and report any source that produced more than one, as a report rather than a failure."
+      "rule": "A new issue is fine. What is not: splitting one piece of work into several issues to avoid doing it, or leaving a piece of work with no issue at all.",
+      "kind": "judgement",
+      "repos": "every repository where work lands",
+      "reason": "Which issues are one piece of work is read from the conversation. Two issues can both be honest and still be one job split up, and only a reader can tell.",
+      "signal": "patuh:issue-sources groups open issues by their From: line and reports any ask that produced more than one. It narrows where to look; it does not decide the rule, because two tickets for one ask written in different words do not group.",
+      "source": "Irvan, app chat 2026-12-26 10:40, narrowed at 10:55 and kept as judgement at 10:56: the grouping is a signal, not the reason the rule can be checked."
     },
     {
       "id": "unit-tests-first",
