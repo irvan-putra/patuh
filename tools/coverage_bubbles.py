@@ -260,7 +260,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
     if counts_on:
         note = "commits read %s" % counts_on
-        d.text((W - 8 - d.textlength(note, font=small), 432), note, font=small, fill="#777")
+        d.text((W - 8 - d.textlength(note, font=small), 26), note, font=small, fill="#777")
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
