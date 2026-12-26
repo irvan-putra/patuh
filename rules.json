@@ -57,6 +57,17 @@
       "source": "Irvan, app chat 2026-12-26 09:44: 'yea', after asking how about the rule don't touch organization repos. Exceptions live in conventions.json repo_writes: buat-club/buat-club.github.io (2026-10-24) and python/python-docs-id (2026-11)."
     },
     {
+      "id": "commit-title-issue",
+      "rule": "Every commit title carries the issue number it belongs to, like \"Fix the empty navigation stack (#6)\"; a commit whose title carries none links the issue in its body.",
+      "kind": "check",
+      "check": "patuh:commit-title",
+      "where": [
+        "weekly"
+      ],
+      "repos": "all repositories except forks, for commits written from 2026-12-26 10:32 onward",
+      "source": "Irvan, app chat 2026-12-26 10:32. The start is the minute he said it, so no commit already written is judged; bots and merge commits are exempt, and pull request titles are outside the check because patuh does not read pull requests (conventions.json commit_titles)."
+    },
+    {
       "id": "default-branch",
       "rule": "Every repository's default branch is main, forks included, with no exceptions.",
       "kind": "check",

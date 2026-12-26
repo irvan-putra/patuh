@@ -2687,5 +2687,77 @@ class RepoWriteTests(unittest.TestCase):
         self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
 
 
+class CommitTitleTests(unittest.TestCase):
+    """Every commit title carries its issue number (Irvan, app chat 2026-12-26 10:32).
+
+    Judged from the minute he said it, so history already written is not
+    failed. A commit passes on either half: "(#6)" in the title, or an issue
+    link in the body. Bots and merge commits are exempt.
+    """
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-26T10:32:00+07:00"}
+    IDENTITY = {"bot_patterns": ["[bot]", "noreply@github.com", "actions@github.com"]}
+
+    def commit(self, subject, body="", date="2026-12-26T11:00:00+07:00",
+               author=("irvan-putra", "irvan.putra@gmail.com"), sha="a" * 40):
+        return {"sha": sha, "author": author, "date": date, "subject": subject, "body": body}
+
+    def run_check(self, commits, rule=None):
+        rep = patuh.Report()
+        patuh.check_commit_titles(rep, [{"name": "patuh"}], rule or self.RULE, "/tmp",
+                                  log=lambda owner, repo, workdir: commits,
+                                  identity_rule=self.IDENTITY)
+        return rep
+
+    def severities(self, rep, cid="commit-title"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_title_with_an_issue_number_passes(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Fix the empty navigation stack (#6)")])))
+
+    def test_a_title_with_no_issue_fails(self):
+        # the repository's own row, then the summary row
+        self.assertEqual(["FAIL", "FAIL"], self.severities(self.run_check(
+            [self.commit("Fix the empty navigation stack")])))
+
+    def test_a_body_issue_link_passes_when_the_title_has_none(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Fix the empty navigation stack",
+                         "See https://github.com/irvan-putra/patuh/issues/6#issuecomment-1")])))
+
+    def test_a_commit_before_the_rule_is_not_judged(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Old work with no issue", date="2026-12-26T10:31:00+07:00")])))
+
+    def test_a_bot_commit_is_exempt(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Discovery: auto-register new repos as inventory-only",
+                         author=("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com"))])))
+
+    def test_a_merge_commit_is_exempt(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(
+            [self.commit("Merge pull request #12 from irvan-putra/branch")])))
+
+    def test_one_untitled_commit_among_titled_ones_fails(self):
+        rep = self.run_check([self.commit("Good one (#6)", sha="b" * 40),
+                              self.commit("No issue here", sha="c" * 40)])
+        self.assertEqual(["FAIL", "FAIL"], self.severities(rep))
+
+    def test_a_rule_with_no_start_fails(self):
+        rep = self.run_check([self.commit("Fine (#6)")], rule={"owner": "irvan-putra"})
+        self.assertEqual(["FAIL"], self.severities(rep))
+
+    def test_a_history_that_cannot_be_read_fails(self):
+        rep = patuh.Report()
+
+        def broken(owner, repo, workdir):
+            raise RuntimeError("clone failed")
+
+        patuh.check_commit_titles(rep, [{"name": "patuh"}], self.RULE, "/tmp",
+                                  log=broken, identity_rule=self.IDENTITY)
+        self.assertEqual(["FAIL"], self.severities(rep))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
