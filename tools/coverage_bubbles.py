@@ -343,9 +343,19 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # box under the chart, with the count, because a bubble at zero says nothing and twenty of
     # them flattened the plot (Irvan, app chat 2026-12-26 21:21 and 22:37).
     top_uncovered = max([r["uncovered"] for r in plotted] + [1])
+    # The axis starts at the lowest plotted value, not at zero: since the repositories with
+    # nothing uncovered left the plot, nothing is drawn at zero and a zero tick labels empty
+    # space (Irvan, app chat 2026-12-26 23:59). A zero comes back if a repository with nothing
+    # uncovered is ever plotted again.
+    low_uncovered = min([r["uncovered"] for r in plotted]) if plotted else 0
+    span_uncovered = float(top_uncovered - low_uncovered) or 1.0
+
     def y_uncovered(value):
-        return bottom - (bottom - top) * math.sqrt(max(0.0, value) / float(top_uncovered))
-    ticks = [t for t in (0, 1, 10, 100, 1000, 10000) if t <= top_uncovered]
+        return bottom - (bottom - top) * math.sqrt(
+            max(0.0, (value - low_uncovered) / span_uncovered))
+    ticks = [t for t in (1, 10, 100, 1000, 10000) if low_uncovered <= t <= top_uncovered]
+    if low_uncovered == 0:
+        ticks.insert(0, 0)
     if top_uncovered not in ticks:
         ticks.append(top_uncovered)
     for value in sorted(set(ticks)):
@@ -440,17 +450,32 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             lines.append(current)
         block_w = min(200, max([int(d.textlength(l, font=small)) for l in lines] or [60])) + 10
         block_h = 12 + 10 * len(lines)
+        # The key is always drawn: it takes the free spot with the fewest things under it, so a
+        # crowded frame cannot make it disappear and take the names with it.
+        best, best_score = None, None
         for bx, by in ((left + 2, top + 2), (right - block_w - 2, top + 2),
                        (left + 2, bottom - block_h - 2),
-                       (right - block_w - 2, bottom - block_h - 2)):
+                       (right - block_w - 2, bottom - block_h - 2),
+                       (left + 2, (top + bottom) / 2 - block_h / 2),
+                       (right - block_w - 2, (top + bottom) / 2 - block_h / 2)):
             box = (bx, by, bx + block_w, by + block_h)
-            if not _free(box, boxes, circles, (left, top, right, bottom)):
-                continue
+            score = 0
+            for (cx2, cy2, cr2) in circles:
+                if box[0] - cr2 < cx2 < box[2] + cr2 and box[1] - cr2 < cy2 < box[3] + cr2:
+                    score += 1
+            for b2 in boxes:
+                if not (b2[2] < box[0] or b2[0] > box[2] or b2[3] < box[1] or b2[1] > box[3]):
+                    score += 1
+            if best_score is None or score < best_score:
+                best, best_score = box, score
+            if score == 0:
+                break
+        if best is not None:
+            box = best
             d.rectangle(box, fill="white", outline="#e2e2e2")
-            d.text((bx + 4, by + 1), "key:", font=small, fill="#444")
+            d.text((box[0] + 4, box[1] + 1), "key:", font=small, fill="#444")
             for j, line in enumerate(lines):
-                d.text((bx + 4, by + 11 + 10 * j), line, font=small, fill="#333")
-            break
+                d.text((box[0] + 4, box[1] + 11 + 10 * j), line, font=small, fill="#333")
     # Two boxes under the chart, same shape: the clean repositories first, then the ones with
     # a gate and nothing measured. The clean box says the count and names them, so a reader
     # knows at a glance that those are the ones with nothing left to fix.
