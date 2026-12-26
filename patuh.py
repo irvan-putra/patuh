@@ -3482,7 +3482,7 @@ def check_repo_writes(rep, conv, root=REPO_DIR):
                 % (seen, len(files), len(exceptions)))
 
 
-def check_workflow_tokens(rep, root=REPO_DIR):
+def check_workflow_tokens(rep, root=REPO_DIR, rule=None):
     """patuh holds no personal token: every workflow uses only the run's own.
 
     Irvan, app chat 2026-12-13: "yeah patuh should be about public repositories
@@ -3505,19 +3505,26 @@ def check_workflow_tokens(rep, root=REPO_DIR):
     if not files:
         rep.add("(patuh)", FAIL, "workflow-token", "no workflow files, so no token can be checked")
         return
+    # One named exception, and only one: the read-only project token Irvan chose
+    # on 2026-12-26 16:36 so the board half of issue-recorded can read a user's
+    # boards. It narrows the public-only rule; every other check still reads with
+    # no credential, and any other secret name is still a failure.
+    allowed = {"GITHUB_TOKEN"} | set((rule or {}).get("allowed_secrets") or [])
     found = []
     for name in files:
         text = read(os.path.join(wdir, name))
         for m in re.finditer(r"secrets\.([A-Za-z_][A-Za-z0-9_]*)", text):
-            if m.group(1) != "GITHUB_TOKEN":
+            if m.group(1) not in allowed:
                 found.append("%s reads secrets.%s" % (name, m.group(1)))
     if found:
         rep.add("(patuh)", FAIL, "workflow-token",
                 "%d workflow secret(s) that are not the run's own token: %s"
                 % (len(found), "; ".join(sorted(set(found)))))
     else:
+        extra = sorted(allowed - {"GITHUB_TOKEN"})
         rep.add("(patuh)", PASS, "workflow-token",
-                "%d workflows, every one uses only the run's own token" % len(files))
+                "%d workflows, every one uses only the run's own token%s"
+                % (len(files), ", plus the named exception(s) %s" % ", ".join(extra) if extra else ""))
 
 
 RULES_PATH = os.path.join(REPO_DIR, "rules.json")
@@ -3838,7 +3845,7 @@ def main(argv):
         # Its own try: a listing that fails must not hide the token check, and
         # the registry would read a hidden check as a rule nothing enforces.
         try:
-            check_workflow_tokens(rep)
+            check_workflow_tokens(rep, rule=conv.get("workflow_token", {}))
         except Exception as e:
             rep.add("(patuh)", SKIP, "workflow-token", "workflow tokens not verified: %s" % e)
         try:

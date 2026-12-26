@@ -2584,9 +2584,33 @@ class WorkflowTokenTests(unittest.TestCase):
         self.assertEqual("FAIL", self.run_check()["workflow-token"])
 
     def test_this_repository_holds_no_personal_token(self):
+        # One named exception since 2026-12-26 16:36: the read-only project
+        # token the board half needs, declared in conventions.json. Every other
+        # secret name is still a failure, which the tests above pin.
+        import json as _json
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "conventions.json"), encoding="utf-8") as f:
+            conv = _json.load(f)
         rep = patuh.Report()
-        patuh.check_workflow_tokens(rep)
+        patuh.check_workflow_tokens(rep, rule=conv.get("workflow_token", {}))
         self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
+
+    def test_a_secret_outside_the_named_exception_still_fails(self):
+        self.write("a.yml", "env:\n  P: ${{ secrets.PATUH_PROJECT_TOKEN }}\n")
+        self.write("b.yml", "env:\n  T: ${{ secrets.CADANG_TOKEN }}\n")
+        rep = patuh.Report()
+        patuh.check_workflow_tokens(rep, root=self.root,
+                                    rule={"allowed_secrets": ["PATUH_PROJECT_TOKEN"]})
+        rows = {c: s for _, s, c, _ in rep.rows}
+        self.assertEqual("FAIL", rows.get("workflow-token"),
+                         "an undeclared secret must still fail")
+
+    def test_the_named_exception_alone_passes(self):
+        self.write("a.yml", "env:\n  P: ${{ secrets.PATUH_PROJECT_TOKEN }}\n")
+        rep = patuh.Report()
+        patuh.check_workflow_tokens(rep, root=self.root,
+                                    rule={"allowed_secrets": ["PATUH_PROJECT_TOKEN"]})
+        self.assertEqual("PASS", {c: s for _, s, c, _ in rep.rows}.get("workflow-token"))
 
 
 class RepoWriteTests(unittest.TestCase):
