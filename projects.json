@@ -1056,8 +1056,8 @@
       "archived": false
     },
     {
-      "app": "mini-pycon-jkt",
-      "repo": "mini-pycon-jkt",
+      "app": "mini-pycon-jkt-site",
+      "repo": "mini-pycon-jkt-site",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
