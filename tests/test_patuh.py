@@ -2541,5 +2541,49 @@ class RulesRegistryTests(unittest.TestCase):
             self.assertIn("patuh.py", f.read())
 
 
+class WorkflowTokenTests(unittest.TestCase):
+    """patuh holds no personal token (Irvan, app chat 2026-12-13).
+
+    The token that read private repositories was deleted; nothing checked that
+    a second one never came back. Every workflow file is read, not one by name.
+    """
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, ".github", "workflows"))
+
+    def write(self, name, text):
+        with open(os.path.join(self.root, ".github", "workflows", name),
+                  "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def run_check(self):
+        rep = patuh.Report()
+        patuh.check_workflow_tokens(rep, root=self.root)
+        return {cid: sev for _, sev, cid, _ in rep.rows}
+
+    def test_the_runs_own_token_passes(self):
+        self.write("a.yml", "env:\n  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n")
+        self.assertEqual("PASS", self.run_check()["workflow-token"])
+
+    def test_any_other_secret_fails(self):
+        self.write("a.yml", "env:\n  T: ${{ secrets.CADANG_TOKEN }}\n")
+        self.assertEqual("FAIL", self.run_check()["workflow-token"])
+
+    def test_one_bad_workflow_among_good_ones_fails(self):
+        self.write("a.yml", "env:\n  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n")
+        self.write("b.yml", "env:\n  T: ${{ secrets.PRIVATE_READ_TOKEN }}\n")
+        self.assertEqual("FAIL", self.run_check()["workflow-token"])
+
+    def test_no_workflows_fails_rather_than_passing_on_nothing(self):
+        self.assertEqual("FAIL", self.run_check()["workflow-token"])
+
+    def test_this_repository_holds_no_personal_token(self):
+        rep = patuh.Report()
+        patuh.check_workflow_tokens(rep)
+        self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
