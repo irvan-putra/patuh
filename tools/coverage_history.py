@@ -404,7 +404,7 @@ def render(history, generated_at=None, badges=None):
 <h1>Coverage over time</h1>
 %(chart)s
 <p class="note">%(how)s %(flat)s</p>
-<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each badge is that repository's own coverage gate, and a repository not at 100 percent comes first.</p>
+<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines. Each brick is that repository's own coverage gate, and a repository that is not passing comes first.</p>
 %(badges)s
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Points</th></tr></thead>
@@ -436,10 +436,11 @@ a run that recorded nothing, not a straight segment through it.</p>
        "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
                 "published before they started writing their own file; from then on each repository "
                 "records its own." % (len(by_hand), started)) if by_hand else "",
-       "pending": ("A gate, and a point recorded by hand, but the repository has not written its "
-                   "own file yet: %s." % ", ".join(pending)) if pending else "",
+       "pending": ("Has a coverage gate and has not written a point yet, so there is nothing to "
+                   "draw for it: %s." % ", ".join(pending)) if pending else "",
        "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else ""}
-    return html
+    # An empty note is a blank paragraph in the page: drop it rather than ship it.
+    return re.sub(r'\n<p class="note">\s*</p>', "", html)
 
 
 # ------------------------------------------------------------------ collect
@@ -452,6 +453,42 @@ def _read_public(url, token=None):
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode("utf-8", "replace")
+
+
+GATE_MARKERS = ("gate", "jacoco", "lcov", "--coverage", "coverage-threshold",
+                "coveragethreshold", "nyc check-coverage")
+
+
+def has_gate(get, owner, name):
+    """Does this repository have a coverage gate at all?
+
+    The collector only reads a repository's own coverage-history.json, so a
+    missing file says nothing about whether a gate exists. bidik, cabang, kokok,
+    onda, sapa and saku all have gates and no file, and the page called them
+    gateless (Irvan, app chat 2026-12-26 19:44). This reads their workflows
+    instead: a workflow whose text mentions coverage and a gate marker is a gate.
+    Returns True, False, or None when the workflows could not be read.
+    """
+    try:
+        listing = json.loads(get("%s/repos/%s/%s/contents/.github/workflows" % (GH_API, owner, name)))
+    except Exception:
+        return None
+    if not isinstance(listing, list):
+        return None
+    files = [f.get("name", "") for f in listing
+             if f.get("name", "").endswith((".yml", ".yaml"))]
+    if not files:
+        return False
+    for filename in files[:8]:
+        try:
+            text = get("%s/repos/%s/%s/contents/.github/workflows/%s"
+                       % (GH_API, owner, name, filename))
+        except Exception:
+            continue
+        low = (text or "").lower()
+        if "coverage" in low and any(marker in low for marker in GATE_MARKERS):
+            return True
+    return False
 
 
 def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
@@ -490,11 +527,16 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                # A point already recorded here but no file yet: the repository
-                # has a gate and has not written its own point. Naming it "no
-                # gate" would be false; dropping it would be silent.
-                if any(p.get("repo") == name for p in history.get("points", [])):
+                # A repository with a gate and no point is waiting for its first
+                # point; only one with no gate at all is called gateless. Ask the
+                # workflows rather than inferring it from the missing file.
+                gate = has_gate(get, owner, name)
+                recorded = any(p.get("repo") == name for p in history.get("points", []))
+                if gate is None:
+                    unread.append((name, "workflows could not be read, so a gate cannot be ruled out"))
+                elif gate or recorded:
                     pending.add(name)
+                    no_gate.discard(name)
                 else:
                     no_gate.add(name)
                     pending.discard(name)

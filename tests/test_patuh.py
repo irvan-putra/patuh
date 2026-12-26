@@ -4032,6 +4032,8 @@ class CoverageHistoryTests(unittest.TestCase):
     # reads them (Irvan, app chat 2026-12-26 18:52).
     def fake_get(self, files):
         def get(url):
+            if url.endswith("/contents/.github/workflows"):
+                return json.dumps([])  # no workflow, so no gate
             for name, value in files.items():
                 if url.endswith("/%s/contents/coverage-history.json" % name):
                     if isinstance(value, Exception):
@@ -4090,13 +4092,55 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["tumpuk"], self.history["no_gate"])
         self.assertTrue(self.history["unread"])
 
+    def gate_get(self, workflows):
+        """A read that answers a workflows listing and the files named in it."""
+        def get(url):
+            if url.endswith("/contents/.github/workflows"):
+                return json.dumps([{"name": n} for n in workflows])
+            for name, body in workflows.items():
+                if url.endswith("/.github/workflows/" + name):
+                    return body
+            if url.endswith("/contents/coverage-history.json"):
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return get
+
+    def test_a_repository_with_a_gate_and_no_point_is_named_as_waiting_not_gateless(self):
+        # bidik's gate lives in its unit-check workflow, not in a coverage.yml
+        # (found 2026-12-26 19:44: the page called six gated repositories gateless).
+        get = self.gate_get({"unit-check.yml": "steps:\n  - name: JVM coverage gate\n    run: x\n"})
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
+        self.assertEqual([], no_gate, "it has a gate, so it must not be called gateless")
+        self.assertEqual(["bidik"], self.history["pending"])
+        self.assertIn("has not written a point yet", self.mod.render(self.history))
+
+    def test_a_repository_with_no_coverage_workflow_at_all_is_named_as_having_no_gate(self):
+        get = self.gate_get({"deploy.yml": "steps:\n  - run: echo hi\n"})
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])
+        self.assertEqual(["tumpuk"], no_gate)
+        self.assertEqual([], self.history["pending"])
+
+    def test_a_repository_with_no_workflows_at_all_is_named_as_having_no_gate(self):
+        get = self.gate_get({})
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])
+        self.assertEqual(["tumpuk"], no_gate)
+
+    def test_a_repository_whose_workflows_cannot_be_read_is_named_rather_than_guessed(self):
+        def get(url):
+            code = 403 if url.endswith("/contents/.github/workflows") else 404
+            raise urllib.error.HTTPError(url, code, "no", {}, None)
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
+        self.assertEqual([], no_gate, "a gate cannot be ruled out, so it is not called gateless")
+        self.assertEqual([], self.history["pending"])
+        self.assertIn("a gate cannot be ruled out", self.mod.render(self.history))
+
     def test_a_repository_with_a_hand_point_and_no_file_yet_is_named_as_pending(self):
         self.history["points"] = [dict(self.point(repo="kemas"), artifact="coverage-report")]
         added, unread, no_gate = self.mod.collect(
             self.history, get=self.fake_get({}), repos=[{"name": "kemas"}])
         self.assertEqual([], no_gate, "it has a gate, so it is not named as having none")
         self.assertEqual(["kemas"], self.history["pending"])
-        self.assertIn("has not written its own file yet: kemas", self.mod.render(self.history))
+        self.assertIn("has not written a point yet", self.mod.render(self.history))
 
     # One line per repository (Irvan, app chat 2026-12-26 19:40: the aggregate is not
     # useful, he expects multiple lines in one chart).
