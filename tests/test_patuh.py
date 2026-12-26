@@ -4558,6 +4558,14 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["points"] = [a, b]
         self.assertNotIn("single picture, not an animation", self.mod.render(self.history))
 
+    def test_the_chart_carries_no_caption_paragraph(self):
+        # Irvan, app chat 2026-12-27 00:06: the paragraph goes, and so does the code that built
+        # it. It is not replaced by a shorter version of itself.
+        page = self.mod.render(self.history)
+        self.assertNotIn("Uncovered lines up the side", page)
+        self.assertNotIn("<figcaption", page)
+        self.assertNotIn("figcaption", open("tools/coverage_history.py").read())
+
     def test_the_page_does_not_explain_where_the_early_points_came_from(self):
         # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
         # it. The points stay; the explanation does not.

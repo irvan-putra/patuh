@@ -250,10 +250,6 @@ def render(history, generated_at=None):
     ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
     disagreements = history.get("gate_disagreements") or []
     reasons = history.get("pending_reasons") or {}
-    bubbles_meta = history.get("bubbles") or {}
-    loop_note = ("The loop plays %s frames in %s seconds." % (bubbles_meta.get("frames"),
-                                                             bubbles_meta.get("seconds"))
-                 if bubbles_meta.get("frames") else "")
     series = {}
     for p in points:
         if p.get("lines") is not None:
@@ -322,7 +318,7 @@ def render(history, generated_at=None):
  .muted { color: #777; font-size: .85rem; }
  .bubbles { margin: 6px 0 14px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
- .bubbles figcaption { color: #555; font-size: .85rem; margin-top: 6px; max-width: 780px; }
+
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
@@ -356,16 +352,7 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" width="400" height="452" '
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
-                   '<figcaption>Uncovered lines up the side on a square-root scale, activity rank '
-                   'across with the busiest at the left (ranked on commits in the last thirty '
-                   'days, ties by name), bubble size is lines of code, the bubble is a pie of the '
-                   'repository\'s languages and the ring is its gate. Repositories with nothing '
-                   'uncovered are not plotted at all: they are named in the box under the chart, '
-                   'with the count, so one large debt cannot flatten the rest. '
-                   'The frames walk the points in order and then play back in reverse, so the '
-                   'loop has no jump. %(loopnote)s</figcaption>'
-                   '</figure>'
-                   % {"q": "'", "loopnote": loop_note}),
+                   '</figure>' % {"q": "'"}),
        "nogate": ("No coverage gate, so no line: %s." %
                   ", ".join(r for r in no_gate if r not in NO_GATE_WITH_TESTS))
                  if [r for r in no_gate if r not in NO_GATE_WITH_TESTS] else "",
