@@ -4498,6 +4498,22 @@ class CoverageHistoryTests(unittest.TestCase):
         saved = _json.load(open(path))
         self.assertEqual(["kemas"], [p["repo"] for p in saved["points"]])
 
+    def test_a_flat_series_draws_where_it_belongs_not_at_the_bottom(self):
+        # Irvan, app chat 2026-12-26 22:58: the sparklines all looked flat. A series of 100s
+        # was being scaled to its own range and so drawn at the bottom of the row.
+        hundred = self.mod._sparkline([{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 100.0},
+                                       {"repo": "a", "run_at": "2026-12-26T10:00:00Z", "lines": 100.0}])
+        zero = self.mod._sparkline([{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 0.0}])
+        self.assertIn("2.0,2.0", hundred, "100 sits at the top of its row")
+        self.assertIn("24.0", zero, "0 sits at the bottom")
+        self.assertIn("<circle", zero, "one point still gets a mark")
+
+    def test_a_climb_keeps_its_own_range(self):
+        climb = self.mod._sparkline([{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 59.58},
+                                     {"repo": "a", "run_at": "2026-12-26T10:00:00Z", "lines": 69.31}])
+        self.assertIn("polyline", climb)
+        self.assertNotIn("2.0,2.0", climb, "a climb is not flattened to the top")
+
     def test_the_page_does_not_explain_where_the_early_points_came_from(self):
         # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
         # it. The points stay; the explanation does not.

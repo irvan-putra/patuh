@@ -154,14 +154,24 @@ def _sparkline(points, width=120, height=26):
     if not values:
         return ""
     lo, hi = min(values), max(values)
-    span = (hi - lo) or 1.0
+    # A series whose points are all the same has no shape to scale: it is drawn at its true
+    # place on a 0 to 100 scale, so a repository that has been at 100 sits at the top of its
+    # row and one that has been at 0 sits at the bottom. Scaling such a series to its own
+    # range would put a flat 100 line at the bottom, which reads as a bad score (Irvan, app
+    # chat 2026-12-26 22:58: the sparklines all looked flat). Nothing is smoothed: a flat
+    # series still draws flat, it just draws where it belongs.
+    flat = hi == lo
+    span = (hi - lo) or 100.0
     times = [datetime.datetime.fromisoformat(p["run_at"].replace("Z", "+00:00")) for p in points]
     t0, t1 = times[0], times[-1]
     tspan = (t1 - t0).total_seconds() or 1.0
 
     def xy(i, p):
         x = 2 + (width - 4) * ((times[i] - t0).total_seconds() / tspan if tspan else 0)
-        y = height - 2 - (height - 4) * ((p.get("lines") - lo) / span)
+        if flat:
+            y = height - 2 - (height - 4) * (min(100.0, max(0.0, p.get("lines"))) / 100.0)
+        else:
+            y = height - 2 - (height - 4) * ((p.get("lines") - lo) / span)
         return (round(x, 1), round(y, 1))
 
     segments, current = [], []
