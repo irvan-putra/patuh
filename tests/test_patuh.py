@@ -3501,3 +3501,80 @@ class HookPinPublicFallbackTests(unittest.TestCase):
         finally:
             patuh.api_get_public = real
         self.assertIn("FAIL", [s for _, s, c, _ in rep.rows if c == "hook-pin"])
+
+
+class CallerPinTokenScopeTests(unittest.TestCase):
+    """A public read falls back to an anonymous request when the token answers
+    403 (found in CI 2026-12-26 11:15; Irvan, app chat 11:14)."""
+
+    def setUp(self):
+        import importlib.util, os
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(os.path.dirname(here), "tools", "check_caller_pins.py")
+        spec = importlib.util.spec_from_file_location("patuh_caller_pins", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+
+    def test_a_403_reads_anonymously(self):
+        import io, json as _json
+        seen = []
+
+        class Resp:
+            def __init__(self, body):
+                self.body = body
+            def read(self):
+                return self.body
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req):
+            seen.append(req.get_header("Authorization"))
+            if len(seen) == 1:
+                raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, None)
+            return Resp(_json.dumps({"ok": True}).encode())
+
+        real_open, real_token = self.mod.urllib.request.urlopen, os.environ.get("GITHUB_TOKEN")
+        self.mod.urllib.request.urlopen = fake_urlopen
+        os.environ["GITHUB_TOKEN"] = "t"
+        try:
+            got = self.mod.get("/repos/irvan-putra/cetakan/contents/ci/hooks.pin")
+        finally:
+            self.mod.urllib.request.urlopen = real_open
+            if real_token is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = real_token
+        self.assertEqual({"ok": True}, got)
+        self.assertEqual(2, len(seen))
+        self.assertIsNone(seen[1])
+
+    def test_a_404_does_not_fall_back(self):
+        class Resp:
+            def read(self):
+                return b"{}"
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        calls = []
+
+        def fake_urlopen(req):
+            calls.append(req.full_url)
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+        real_open, real_token = self.mod.urllib.request.urlopen, os.environ.get("GITHUB_TOKEN")
+        self.mod.urllib.request.urlopen = fake_urlopen
+        os.environ["GITHUB_TOKEN"] = "t"
+        try:
+            with self.assertRaises(urllib.error.HTTPError):
+                self.mod.get("/repos/irvan-putra/x/contents/y")
+        finally:
+            self.mod.urllib.request.urlopen = real_open
+            if real_token is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = real_token
+        self.assertEqual(1, len(calls))
