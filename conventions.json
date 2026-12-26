@@ -327,5 +327,12 @@
     "read_failure": "FAIL carrying the reason",
     "narrowed_rule": "patuh held no personal token and read public repositories only. Irvan chose this token on 2026-12-26 16:36 for the board read alone: the public-only no-token rule is narrowed by it, not deleted - every other check still reads without a credential.",
     "source": "Irvan, app chat 2026-12-26 16:36, relayed by main: the token, one scope read:project, nothing else, no repo scope, no workflow scope."
+  },
+  "workflow_token": {
+    "allowed_secrets": [
+      "PATUH_PROJECT_TOKEN"
+    ],
+    "why": "the board half of issue-recorded needs a read-only project token; every other workflow still uses only the run own token",
+    "source": "Irvan, app chat 2026-12-26 16:36"
   }
 }
