@@ -20,7 +20,7 @@ an address one or two edits from his on the same domain is refused: the recorder
 does not write it, the push guard refuses a commit that carries it whatever
 `CONTRIBUTORS` says, and patuh's identity check refuses it even when a repository
 records it. That rule is from 2026-12-25, when a commit carried
-irvan.puta@gmail.com, one letter short of the `MAINTAINERS` address, the recorder
+`irvan.puta@gmail.com`, one letter short of the `MAINTAINERS` address, the recorder
 wrote it into `CONTRIBUTORS`, and the guard then accepted the very address it
 exists to refuse.
 
