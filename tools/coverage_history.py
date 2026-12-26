@@ -220,6 +220,19 @@ def render(history, generated_at=None):
     pending = sorted(r for r in gated if r not in latest)
     ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
     disagreements = history.get("gate_disagreements") or []
+    reasons = history.get("pending_reasons") or {}
+
+    def why_clause(repo):
+        entry = reasons.get(repo) or {}
+        kind = entry.get("reason")
+        if kind == "gate red":
+            figure = entry.get("figure")
+            return "gate red at %s" % figure if figure else "gate red, figure not in its log"
+        if kind == "never run":
+            return "never run" + (" (dispatch only)" if "dispatch" in (entry.get("detail") or "") else "")
+        if kind == "no writer":
+            return "no writer"
+        return "unknown"
     # The commit count and the rank come from the same read: the bubble chart writes both
     # into this file, and the table shows what it wrote rather than deciding again.
     activity_cache = history.get("activity") or {}
@@ -325,7 +338,8 @@ a run that recorded nothing, not a straight segment through it.</p>
                                                       "yes" if d["listed"] else "no")
                               for d in disagreements)) if disagreements else "",
        "pending": ("Gated and no point recorded yet, so there is nothing to draw for it: %s." %
-                   ", ".join("%s (%s)" % (r, GATES.get(r, "")) for r in pending)) if pending else "",
+                   ", ".join("%s (%s) - %s" % (r, GATES.get(r, ""), why_clause(r))
+                             for r in pending)) if pending else "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.
@@ -359,7 +373,7 @@ GATE_FILES = (".c8rc.json", ".c8rc", ".c8rc.yml", "package.json", "tools/check.s
 # count: the list is the count, the probe is the check that the list stays true.
 GATES = {
     # A ratchet: a file that falls below its recorded count fails the run.
-    "bidik": "ratchet", "cabang": "ratchet", "jin": "ratchet (dispatch only)",
+    "bidik": "ratchet", "cabang": "ratchet", "jin": "ratchet",
     "jumpa": "ratchet", "kokok": "ratchet", "menit": "ratchet", "onda": "ratchet",
     "saku": "ratchet", "sapa": "ratchet", "simak": "ratchet", "tengok": "ratchet",
     "kapan": "ratchet", "sapi": "ratchet", "unggah": "ratchet", "nada": "ratchet",
@@ -647,6 +661,92 @@ def gate_of(get, owner, name, cache, raw=None):
     return gated
 
 
+_RECORD_STEP = re.compile(r"coverage_point|coverage-history\.json|Record this run's coverage|"
+                          r"coverage_point\.py|append the point", re.I)
+
+
+def _figure_from_log(blob, name):
+    """The coverage figure a failed run printed, if it printed one.
+
+    The last percentage in a coverage log is usually a single file's, so a line that says
+    total, all files or summary wins over one that does not, and a line about lines wins over
+    one about branches or functions.
+    """
+    best, best_rank = None, -1
+    for line in blob.splitlines():
+        low = line.lower()
+        if "cover" not in low and "lines" not in low and "total" not in low:
+            continue
+        rank = 0
+        if "total" in low or "all files" in low or "summary" in low:
+            rank = 2
+        elif "lines" in low or "line" in low:
+            rank = 1
+        for m in re.finditer(r"(\d+(?:\.\d+)?)\s*%", line):
+            if rank >= best_rank:
+                best, best_rank = m.group(1) + "%", rank
+    # A gate that is red at 100% is red for some other reason (a report it could not read), so
+    # that figure is not what it is red at and is not printed as if it were.
+    if best and float(best.rstrip("%")) >= 100:
+        return None
+    return best
+
+
+def pending_reason(owner, name, get, gate_why="", raw=None):
+    """Why a gated repository has written no point: red, never run, no writer, or unknown.
+
+    A point is only written by a green run, so a red gate records nothing and the page says
+    which it is (Irvan, app chat 2026-12-26 22:49). Everything here is read from the
+    repository and its runs; when neither answers, the reason is unknown rather than a guess.
+    """
+    workflow = ""
+    if gate_why and ":" in gate_why:
+        workflow = gate_why.split(":", 1)[0].strip()
+    text = None
+    if workflow:
+        try:
+            text = _read_raw(owner, name, workflow) if raw is None else raw(workflow)
+        except Exception:
+            text = None
+    if not isinstance(text, str):
+        return {"reason": "unknown", "detail": "its gate workflow could not be read"}
+    if _on_is_dispatch_only(text):
+        return {"reason": "never run", "detail": "the gate runs only on a manual dispatch"}
+    if not _RECORD_STEP.search(text):
+        return {"reason": "no writer", "detail": "nothing in the workflow writes a point"}
+    try:
+        runs = json.loads(get("%s/repos/%s/%s/actions/workflows/%s/runs?per_page=1"
+                              % (GH_API, owner, name, workflow.rsplit("/", 1)[-1])))
+    except Exception:
+        return {"reason": "unknown", "detail": "its runs could not be read"}
+    latest = (runs.get("workflow_runs") or [None])[0]
+    if not latest:
+        return {"reason": "never run", "detail": "the gate workflow has never run"}
+    if latest.get("conclusion") == "failure":
+        figure = None
+        try:
+            req = urllib.request.Request("%s/repos/%s/%s/actions/runs/%s/logs"
+                                         % (GH_API, owner, name, latest["id"]),
+                                         headers={"Authorization": "Bearer %s" % os.environ.get("GITHUB_TOKEN", "")})
+            blob = urllib.request.urlopen(req, timeout=60).read()
+            import zipfile
+            with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                for entry in z.namelist():
+                    try:
+                        figure = figure or _figure_from_log(z.read(entry).decode("utf-8", "replace"), name)
+                    except Exception:
+                        continue
+        except Exception:
+            figure = None
+        return {"reason": "gate red", "figure": figure, "run": latest["id"],
+                "at": latest.get("created_at"), "url": latest.get("html_url")}
+    if latest.get("status") != "completed":
+        return {"reason": "unknown", "detail": "its gate run is still going",
+                "run": latest["id"], "url": latest.get("html_url")}
+    return {"reason": "unknown", "detail": "its last gate run was %s and wrote no point"
+            % latest.get("conclusion")}
+
+
 def collect(history, owner="irvan-putra", get=None, repos=None, token=None, check_gates=False):
     """Read each repository's own coverage-history.json and merge it in.
 
@@ -762,6 +862,12 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             disagreements.append({"repo": name, "probe": answer, "listed": name in GATES,
                                   "why": (cache.get(name) or {}).get("why", "")})
     history["gate_disagreements"] = disagreements
+    # Why each gated repository with no point has none: a red gate records nothing, and the
+    # page says which it is rather than leaving the reader to ask (Irvan, 2026-12-26 22:49).
+    have = {p.get("repo") for p in history.get("points", [])}
+    history["pending_reasons"] = {
+        name: pending_reason(owner, name, get, gate_why=(cache.get(name) or {}).get("why", ""))
+        for name in sorted(n for n in GATES if n not in have)}
     return added, unread, sorted(no_gate)
 
 

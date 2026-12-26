@@ -1910,5 +1910,98 @@
   "himpun": 28,
   "dinding": 29,
   "tanah": 30
+ },
+ "pending_reasons": {
+  "bayang": {
+   "reason": "gate red",
+   "figure": "0.00%",
+   "run": 51950524501,
+   "at": "2026-12-26T12:53:35Z",
+   "url": "https://github.com/irvan-putra/bayang/actions/runs/51950524501"
+  },
+  "bendang": {
+   "reason": "gate red",
+   "figure": null,
+   "run": 51969390816,
+   "at": "2026-12-26T15:38:16Z",
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/51969390816"
+  },
+  "cacah": {
+   "reason": "gate red",
+   "figure": null,
+   "run": 51950569272,
+   "at": "2026-12-26T12:54:01Z",
+   "url": "https://github.com/irvan-putra/cacah/actions/runs/51950569272"
+  },
+  "cetakan": {
+   "reason": "no writer",
+   "detail": "nothing in the workflow writes a point"
+  },
+  "jin": {
+   "reason": "never run",
+   "detail": "the gate runs only on a manual dispatch"
+  },
+  "mini-pycon-jkt-site": {
+   "reason": "gate red",
+   "figure": null,
+   "run": 51951001979,
+   "at": "2026-12-26T12:58:06Z",
+   "url": "https://github.com/irvan-putra/mini-pycon-jkt-site/actions/runs/51951001979"
+  },
+  "monoton": {
+   "reason": "gate red",
+   "figure": "48.09%",
+   "run": 51950527344,
+   "at": "2026-12-26T12:53:37Z",
+   "url": "https://github.com/irvan-putra/monoton/actions/runs/51950527344"
+  },
+  "pantau": {
+   "reason": "gate red",
+   "figure": "87.41%",
+   "run": 51968399068,
+   "at": "2026-12-26T15:29:58Z",
+   "url": "https://github.com/irvan-putra/pantau/actions/runs/51968399068"
+  },
+  "sahut": {
+   "reason": "unknown",
+   "detail": "its last gate run was success and wrote no point"
+  },
+  "saku": {
+   "reason": "unknown",
+   "detail": "its gate run is still going",
+   "run": 51970652864,
+   "url": "https://github.com/irvan-putra/saku/actions/runs/51970652864"
+  },
+  "sapa": {
+   "reason": "unknown",
+   "detail": "its gate run is still going",
+   "run": 51970117716,
+   "url": "https://github.com/irvan-putra/sapa/actions/runs/51970117716"
+  },
+  "senyap": {
+   "reason": "gate red",
+   "figure": "41.67%",
+   "run": 51965798818,
+   "at": "2026-12-26T15:07:59Z",
+   "url": "https://github.com/irvan-putra/senyap/actions/runs/51965798818"
+  },
+  "tembung": {
+   "reason": "gate red",
+   "figure": "89.0%",
+   "run": 51951168125,
+   "at": "2026-12-26T12:59:44Z",
+   "url": "https://github.com/irvan-putra/tembung/actions/runs/51951168125"
+  },
+  "tuju": {
+   "reason": "unknown",
+   "detail": "its last gate run was success and wrote no point"
+  },
+  "unggun": {
+   "reason": "gate red",
+   "figure": null,
+   "run": 51950585689,
+   "at": "2026-12-26T12:54:10Z",
+   "url": "https://github.com/irvan-putra/unggun/actions/runs/51950585689"
+  }
  }
 }

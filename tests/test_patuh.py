@@ -4433,8 +4433,25 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertTrue(all(self.mod.GATES.values()), "every entry names its mechanism")
         self.assertEqual(45, len(set(self.mod.GATES)))
 
-    def test_the_dispatch_only_gate_is_marked_as_such(self):
-        self.assertIn("dispatch only", self.mod.GATES["jin"])
+    def test_a_pending_entry_says_why_there_is_no_point(self):
+        # Irvan, app chat 2026-12-26 22:49: a red gate records nothing, and the page says so
+        # rather than leaving him to ask. One short clause beside each name.
+        self.history["pending_reasons"] = {
+            "bendang": {"reason": "gate red", "figure": "87.4%"},
+            "jin": {"reason": "never run", "detail": "the gate runs only on a manual dispatch"},
+            "cetakan": {"reason": "no writer", "detail": "nothing writes a point"},
+            "sahut": {"reason": "unknown", "detail": "its last gate run was success"},
+        }
+        page = self.mod.render(self.history)
+        self.assertIn("bendang (tools/coverage_gate.py) - gate red at 87.4%", page)
+        self.assertIn("jin (ratchet) - never run (dispatch only)", page)
+        self.assertIn("cetakan (gradle jacoco verification) - no writer", page)
+        self.assertIn("sahut (.c8rc.json) - unknown", page)
+
+    def test_a_gate_red_at_one_hundred_prints_no_figure(self):
+        # A gate red at 100% is red for another reason, so that number is not what it is red at.
+        self.assertIsNone(self.mod._figure_from_log("Total lines 100.00%", "x"))
+        self.assertEqual("41.67%", self.mod._figure_from_log("Total lines 41.67%", "x"))
 
     def test_a_probe_that_disagrees_with_the_list_is_named_on_the_page(self):
         self.history["gate_disagreements"] = [{"repo": "tindak", "probe": False,
