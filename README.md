@@ -111,6 +111,17 @@ For every repo:
   scheduled workflow sits in a repository inactive 45+ days (GitHub disables
   schedules after 60). Registered private repos are read live with the audit
   token. This check moved into this repo on 2026-12-01.
+- **Project boards.** An open issue is recorded on its repository's board or in its
+  roadmap; a repository with neither, and at least one open issue, fails. Reading a
+  board needs a credential that can see a user's project boards, which the run's own
+  token cannot: asked for one, it answers "no board" instead of an error, and that
+  reads as a repository with no board. So patuh reads boards with one read-only
+  token, `PATUH_PROJECT_TOKEN`, a classic token with the single scope `read:project`.
+  Irvan chose it on 2026-12-26 16:36, and it narrows his public-only no-token rule
+  rather than deleting it: every other check still reads public repositories with no
+  credential. When the secret is missing the board half reports a SKIP that names it;
+  when the read fails it reports a FAIL with the reason. Neither falls through to the
+  roadmap silently.
 - **Commit-day.** Its own daily workflow (23:30 WIB), not the weekly audit:
   the WIB day must have at least one commit on a public repository, counted
   via the contributions API with the run's own token. Public repositories

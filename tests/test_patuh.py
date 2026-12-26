@@ -3602,3 +3602,58 @@ class MainOrderTests(unittest.TestCase):
         first_def = next(i for i, l in enumerate(lines) if _re.search(r"\bscoped = ", l))
         self.assertLess(first_def, first_use,
                         "main() uses scoped on line %d before defining it on line %d" % (first_use, first_def))
+
+
+class BoardTokenTests(unittest.TestCase):
+    """The board half needs its own read-only token, and never falls through
+    silently when it is missing or the read fails (Irvan, 2026-12-26 16:36)."""
+
+    RULE = {"owner": "irvan-putra", "status_field": "Status"}
+
+    def setUp(self):
+        self.saved = os.environ.pop("PATUH_PROJECT_TOKEN", None)
+
+    def tearDown(self):
+        os.environ.pop("PATUH_PROJECT_TOKEN", None)
+        if self.saved is not None:
+            os.environ["PATUH_PROJECT_TOKEN"] = self.saved
+
+    def fake_get(self, issues, files=None):
+        files = files or {}
+        def get(url):
+            if "/issues?state=open" in url:
+                return [{"number": n} for n in issues]
+            for path, body in files.items():
+                if url.endswith("/contents/" + path):
+                    import base64 as b64
+                    return {"encoding": "base64", "content": b64.b64encode(body.encode()).decode()}
+            raise RuntimeError("404")
+        return get
+
+    def test_a_missing_secret_is_a_skip_that_names_it(self):
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "denyut"}], self.RULE,
+                                   get=self.fake_get([], {"README.md": "# Project\n"}))
+        skip = [m for _, s, c, m in rep.rows if s == "SKIP" and c == "issue-recorded"]
+        self.assertTrue(skip, "no SKIP row for the missing secret")
+        self.assertIn("PATUH_PROJECT_TOKEN", " ".join(skip))
+
+    def test_the_roadmap_half_still_reads_without_the_secret(self):
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "patuh"}], self.RULE,
+                                   get=self.fake_get([7], {"README.md": "# P\n\n## Roadmap\n\n- [#7 Do it](u)\n"}))
+        summary = [m for _, s, c, m in rep.rows if s == "PASS" and c == "issue-recorded"]
+        self.assertTrue(summary, "no PASS summary: %r" % (rep.rows,))
+        self.assertIn("1 roadmap(s)", summary[0])
+        self.assertIn("0 repositories with neither", summary[0])
+
+    def test_a_failed_board_read_is_a_fail_with_the_reason(self):
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+        def post(query, variables):
+            raise RuntimeError("HTTP 401: Bad credentials")
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE, post=post,
+                                   get=self.fake_get([]))
+        fails = [m for _, s, c, m in rep.rows if s == "FAIL" and c == "issue-recorded"]
+        self.assertTrue(fails)
+        self.assertIn("Bad credentials", " ".join(fails))

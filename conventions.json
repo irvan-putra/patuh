@@ -318,5 +318,14 @@
         "result": "extracted the real measurement when there was one, but invented a reading for a line that names nothing instead of answering NONE"
       }
     ]
+  },
+  "board_token": {
+    "secret": "PATUH_PROJECT_TOKEN",
+    "what": "a classic personal access token with exactly one scope, read:project",
+    "why": "the board half of issue-recorded needs a credential that can see a user's project boards; the workflow's own token answers 'no board' rather than an error, which reads as 'this repository has no board' and falls through to the roadmap",
+    "missing": "SKIP naming the secret, never a fall-through; the roadmap half still reads",
+    "read_failure": "FAIL carrying the reason",
+    "narrowed_rule": "patuh held no personal token and read public repositories only. Irvan chose this token on 2026-12-26 16:36 for the board read alone: the public-only no-token rule is narrowed by it, not deleted - every other check still reads without a credential.",
+    "source": "Irvan, app chat 2026-12-26 16:36, relayed by main: the token, one scope read:project, nothing else, no repo scope, no workflow scope."
   }
 }

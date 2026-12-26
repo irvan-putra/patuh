@@ -3145,29 +3145,55 @@ def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=N
     status_field = rule.get("status_field") or "Status"
     fetch = fetch or fetch_bytes
     get = get or api_get
+    # The board half needs a credential that can see a user's project boards. The
+    # workflow's own token cannot, and asking it answers "no board" rather than an
+    # error, which reads as "this repository has no board" and falls through to the
+    # roadmap. Irvan chose a read-only token for exactly this on 2026-12-26 16:36,
+    # narrowing his public-only no-token rule (conventions.json board_token). A
+    # missing secret is a SKIP that names it; a failed read is a FAIL with the
+    # reason. Neither is a silent fall-through.
+    boards_readable = True
     if post is None:
-        token = GH_TOKEN
+        token = os.environ.get("PATUH_PROJECT_TOKEN")
         if not token:
+            boards_readable = False
             rep.add("(registry)", SKIP, "issue-recorded",
-                    "no token, so no board is read and no issue is proven either way")
-            return
-        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+                    "the board half needs the PATUH_PROJECT_TOKEN repository secret (a classic "
+                    "token with read:project), which is not set, so no board was read and only "
+                    "roadmaps were; a board-only repository would read as having no board")
+        else:
+            post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
     boards = roadmaps = quiet = 0
     bad = []
     for r in sorted(repositories, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
         name = r["name"]
-        try:
-            reply = post(_BOARDS_Q, {"o": owner, "n": name}) or {}
-            if reply.get("errors"):
-                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
-            data = (reply.get("data") or {}).get("repository") or {}
-        except Exception as e:
-            rep.add(name, FAIL, "issue-recorded",
-                    "the board could not be read, so its issues are not proven either way: %s" % e)
-            bad.append(name)
-            continue
+        data = {}
+        if boards_readable:
+            try:
+                reply = post(_BOARDS_Q, {"o": owner, "n": name}) or {}
+                if reply.get("errors"):
+                    raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+                data = (reply.get("data") or {}).get("repository") or {}
+            except Exception as e:
+                rep.add(name, FAIL, "issue-recorded",
+                        "the board could not be read, so its issues are not proven either way: %s" % e)
+                bad.append(name)
+                continue
+        else:
+            # No board credential: the roadmap half still needs the open issues, and
+            # they come from the REST listing rather than the GraphQL query.
+            try:
+                rows = get("%s/repos/%s/%s/issues?state=open&per_page=100" % (GH_API, owner, name)) or []
+                data = {"issues": {"nodes": [{"number": i["number"]} for i in rows
+                                             if "pull_request" not in i],
+                                   "pageInfo": {"hasNextPage": False}}}
+            except Exception as e:
+                rep.add(name, FAIL, "issue-recorded",
+                        "the open issues could not be read, so nothing is proven either way: %s" % e)
+                bad.append(name)
+                continue
         projects = ((data.get("projectsV2") or {}).get("nodes")) or []
         open_issues = ((data.get("issues") or {}).get("nodes")) or []
         truncated = bool(((data.get("issues") or {}).get("pageInfo") or {}).get("hasNextPage"))
