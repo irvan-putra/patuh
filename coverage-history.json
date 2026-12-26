@@ -541,6 +541,126 @@
    "lines_covered": 862,
    "lines_total": 866,
    "source": "repo"
+  },
+  {
+   "repo": "kapan",
+   "run_id": "51950305304",
+   "run_at": "2026-12-26T12:52:48Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 746,
+   "lines_total": 746,
+   "source": "repo"
+  },
+  {
+   "repo": "tampung",
+   "run_id": "51950326793",
+   "run_at": "2026-12-26T12:53:32Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 193,
+   "lines_total": 193,
+   "source": "repo"
+  },
+  {
+   "repo": "semestanya",
+   "run_id": "51950321424",
+   "run_at": "2026-12-26T12:53:47Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 26,
+   "lines_total": 26,
+   "source": "repo"
+  },
+  {
+   "repo": "nada",
+   "run_id": "51950310768",
+   "run_at": "2026-12-26T12:53:55Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 48,
+   "lines_total": 48,
+   "source": "repo"
+  },
+  {
+   "repo": "sapi",
+   "run_id": "51950318830",
+   "run_at": "2026-12-26T12:54:00Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 2,
+   "lines_total": 2,
+   "source": "repo"
+  },
+  {
+   "repo": "unggah",
+   "run_id": "51950329361",
+   "run_at": "2026-12-26T12:54:18Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 512,
+   "lines_total": 512,
+   "source": "repo"
+  },
+  {
+   "repo": "sanggup",
+   "run_id": "51950315783",
+   "run_at": "2026-12-26T12:54:39Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 101,
+   "lines_total": 101,
+   "source": "repo"
+  },
+  {
+   "repo": "jumpa",
+   "run_id": "51950537585",
+   "run_at": "2026-12-26T12:55:01Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 719,
+   "lines_total": 719,
+   "source": "repo"
+  },
+  {
+   "repo": "kenong",
+   "run_id": "51950673067",
+   "run_at": "2026-12-26T12:57:41Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 3928,
+   "lines_total": 3928,
+   "source": "repo"
+  },
+  {
+   "repo": "tagih",
+   "run_id": "51950710373",
+   "run_at": "2026-12-26T12:57:53Z",
+   "statements": 100.0,
+   "branches": 100.0,
+   "functions": 100.0,
+   "lines": 100.0,
+   "lines_covered": 54,
+   "lines_total": 54,
+   "source": "repo"
   }
  ],
  "no_gate": [
@@ -554,9 +674,7 @@
   "buat",
   "code4nation.id",
   "denting",
-  "fantasi",
   "gitsafescan",
-  "gotong",
   "hackathonmerdeka.id",
   "haskell-intro",
   "irvan-putra",
@@ -566,12 +684,8 @@
   "kaca",
   "kaidah",
   "kembang",
-  "kenong",
   "kostum",
-  "kunjung",
-  "masak",
   "mimpi",
-  "munyuk",
   "naga",
   "naung",
   "pangkas",
@@ -580,13 +694,10 @@
   "picu",
   "pustaka",
   "pythonid-10-2026",
-  "sahut",
   "singgah",
-  "singkap",
   "skills",
   "suaka",
   "sumo",
-  "tanah",
   "tangkai",
   "tapak",
   "tayang",
@@ -595,7 +706,10 @@
   "vnproject.id",
   "wanda"
  ],
- "unread": [],
+ "unread": [
+  "gotong (workflows could not be read, so a gate cannot be ruled out)",
+  "kunjung (workflows could not be read, so a gate cannot be ruled out)"
+ ],
  "pending": [
   "bendang",
   "bidik",
@@ -604,19 +718,290 @@
   "daya",
   "denyut",
   "dinding",
+  "fantasi",
   "himpun",
   "jin",
-  "jumpa",
   "kaji",
   "kokok",
+  "masak",
   "menit",
+  "munyuk",
   "onda",
+  "sahut",
   "saku",
   "sapa",
   "simak",
+  "singkap",
+  "tanah",
   "tengok",
   "tindak",
   "tuju",
   "tumbuh"
- ]
+ ],
+ "gates": {
+  "PL101ProjectTemplate": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "adaptek": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "aiq": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "anyam": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "bakat": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "bedah": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "bendang": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "bidik": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "bingkai": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "buat": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "cabang": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "cetakan": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "code4nation.id": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "daya": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "denting": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "denyut": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "dinding": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "fantasi": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "gitsafescan": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "hackathonmerdeka.id": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "haskell-intro": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "himpun": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "irvan-putra": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "irvan-putra.github.io": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "jasa": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "jejak": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "jin": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "kaca": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "kaidah": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "kaji": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "kembang": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "kokok": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "kostum": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "masak": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "menit": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "mimpi": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "munyuk": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "naga": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "naung": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "onda": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "pangkas": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "paper2repo": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "picu": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "pustaka": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "pythonid-10-2026": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "sahut": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "saku": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "sapa": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "simak": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "singgah": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "singkap": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "skills": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "suaka": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "sumo": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "tanah": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "tangkai": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "tapak": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "tayang": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "tengok": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "tindak": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "tuju": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "tumbuh": {
+   "gate": true,
+   "on": "2026-12-26"
+  },
+  "tumpuk": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "utak": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "vnproject.id": {
+   "gate": false,
+   "on": "2026-12-26"
+  },
+  "wanda": {
+   "gate": false,
+   "on": "2026-12-26"
+  }
+ }
 }

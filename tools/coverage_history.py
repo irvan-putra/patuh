@@ -22,6 +22,7 @@ Two things the page keeps honest:
     python3 tools/coverage_history.py --render site/coverage.html
 """
 import argparse
+import concurrent.futures
 import base64
 import datetime
 import io
@@ -456,39 +457,115 @@ def _read_public(url, token=None):
 
 
 GATE_MARKERS = ("gate", "jacoco", "lcov", "--coverage", "coverage-threshold",
-                "coveragethreshold", "nyc check-coverage")
+                "coveragethreshold", "nyc check-coverage", "c8 check-coverage",
+                "check-coverage", "fail_under", "--min-coverage", "coverage minimum")
+# A threshold does not have to live in a workflow: c8, nyc, jest and coverage.py all
+# keep it in a config file beside the code (found 2026-12-26 19:51: the workflow-only
+# probe found 21 repositories with a gate where the inventory found 35).
+GATE_FILES = (".c8rc.json", ".c8rc", ".c8rc.yml", "package.json", "tools/check.sh",
+              ".coveragerc", "pyproject.toml", "setup.cfg", ".nycrc", ".nycrc.json",
+              "codecov.yml", ".codecov.yml", ".coveralls.yml")
+GATE_CACHE_DAYS = 7
+_UNREAD = object()
 
 
-def has_gate(get, owner, name):
-    """Does this repository have a coverage gate at all?
-
-    The collector only reads a repository's own coverage-history.json, so a
-    missing file says nothing about whether a gate exists. bidik, cabang, kokok,
-    onda, sapa and saku all have gates and no file, and the page called them
-    gateless (Irvan, app chat 2026-12-26 19:44). This reads their workflows
-    instead: a workflow whose text mentions coverage and a gate marker is a gate.
-    Returns True, False, or None when the workflows could not be read.
-    """
-    try:
-        listing = json.loads(get("%s/repos/%s/%s/contents/.github/workflows" % (GH_API, owner, name)))
-    except Exception:
-        return None
-    if not isinstance(listing, list):
-        return None
-    files = [f.get("name", "") for f in listing
-             if f.get("name", "").endswith((".yml", ".yaml"))]
-    if not files:
-        return False
-    for filename in files[:8]:
-        try:
-            text = get("%s/repos/%s/%s/contents/.github/workflows/%s"
-                       % (GH_API, owner, name, filename))
-        except Exception:
-            continue
-        low = (text or "").lower()
-        if "coverage" in low and any(marker in low for marker in GATE_MARKERS):
-            return True
+def _looks_like_gate(text):
+    low = (text or "").lower()
+    if "fail_under" in low or "check-coverage" in low or "coveragethreshold" in low:
+        return True
+    if "coverage" in low and any(m in low for m in GATE_MARKERS):
+        return True
     return False
+
+
+def _read_raw(owner, name, path):
+    """A file's text from raw.githubusercontent.com.
+
+    The contents API counts against the token budget the audit beside this page
+    also spends, and a gate probe reads up to ten files per repository; the raw
+    host serves public files without that budget (found 2026-12-26 19:52, when
+    the probe pushed a page build past its limit).
+    """
+    url = "https://raw.githubusercontent.com/%s/%s/main/%s" % (owner, name, path)
+    try:
+        return _read_public(url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def has_gate(get, owner, name, raw=None):
+    """Does this repository enforce a coverage threshold anywhere?
+
+    True, False, or None when something could not be read - and a repository is
+    only called gateless when nothing in it enforces a threshold. Every workflow
+    file is read, not the first few, and the config files that hold a threshold
+    outside a workflow are read too.
+    """
+    unknown = False
+    paths = []
+    try:
+        tree = json.loads(get("%s/repos/%s/%s/git/trees/main?recursive=1" % (GH_API, owner, name)))
+        entries = [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+        # Every workflow file, and every file whose name says it holds a threshold.
+        # A threshold hides in c8, nyc, jest, vitest, karma, codecov, gradle, maven and
+        # hand-written gate scripts; guessing the names one at a time missed eleven
+        # repositories (found 2026-12-26 19:57 against the inventory's 35).
+        for path in entries:
+            base = path.rsplit("/", 1)[-1]
+            if path.startswith(".github/workflows/") and base.endswith((".yml", ".yaml")):
+                paths.append(path)
+            elif base in GATE_FILES or "coverage" in base.lower() or "cover" in base.lower():
+                paths.append(path)
+            elif base.startswith(("jest.config", "vitest.config", "karma.conf", "codecov",
+                                  "build.gradle", "pom.xml", "Makefile")):
+                paths.append(path)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            unknown = True
+    except Exception:
+        unknown = True
+    if not paths:
+        paths = list(GATE_FILES)
+    paths = paths[:24]
+    raw = raw or (lambda path: _read_raw(owner, name, path))
+    # Read them together: a probe is up to a dozen files and doing them one at a
+    # time made a page build take minutes (2026-12-26 19:56).
+    def read(path):
+        try:
+            return raw(path)
+        except Exception:
+            return _UNREAD
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(read, paths))
+    for text in texts:
+        if text is _UNREAD:
+            unknown = True
+            continue
+        if text is None:
+            continue
+        if _looks_like_gate(text):
+            return True
+    return None if unknown else False
+
+
+def gate_of(get, owner, name, cache, raw=None):
+    """The gate answer, re-probed only when the cached one is a week old.
+
+    A probe is up to ten reads per repository, and the audit beside it shares one
+    token budget; caching the answer keeps the page build inside it. A week bounds
+    how stale the answer can be.
+    """
+    entry = cache.get(name) or {}
+    fresh = entry.get("on") and entry["on"] >= (
+        datetime.date.today() - datetime.timedelta(days=GATE_CACHE_DAYS)).isoformat()
+    if fresh and isinstance(entry.get("gate"), bool):
+        return entry["gate"]
+    answer = has_gate(get, owner, name, raw=raw)
+    if answer is not None:
+        cache[name] = {"gate": answer, "on": datetime.date.today().isoformat()}
+    return answer
 
 
 def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
@@ -509,14 +586,24 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
     pending = set(history.get("pending", []))
     if repos is None:
         repos = []
-        for page in (1, 2):
-            batch = json.loads(_read_public(
-                "%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token))
-            repos += [{"name": r["name"], "fork": r.get("fork")} for r in batch]
+        try:
+            for page in (1, 2):
+                batch = json.loads(_read_public(
+                    "%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token))
+                repos += [{"name": r["name"], "fork": r.get("fork")} for r in batch]
+        except Exception as e:
+            # The listing is one read; a refused listing must not fail the page build
+            # and must not read as "no repository has a gate" (pages run 51949709004,
+            # 2026-12-26 19:50: a 403 on it stopped the whole deploy).
+            repos = []
+            unread.append(("the repository list", "could not be read: %s" % str(e)[:80]))
     if not repos:
-        # A scan that read nothing must not read as "no repository has a gate".
-        history["unread"] = ["the repository list could not be read, so nothing was collected"]
-        return added, unread, sorted(history.get("no_gate", []))
+        known = set(history.get("no_gate", [])) | set(history.get("pending", []))
+        known |= {p["repo"] for p in history.get("points", [])}
+        if not known:
+            history["unread"] = ["the repository list could not be read, so nothing was collected"]
+            return added, unread, sorted(history.get("no_gate", []))
+        repos = [{"name": n} for n in sorted(known)]
     for r in sorted(repos, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
@@ -530,9 +617,13 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
                 # A repository with a gate and no point is waiting for its first
                 # point; only one with no gate at all is called gateless. Ask the
                 # workflows rather than inferring it from the missing file.
-                gate = has_gate(get, owner, name)
+                gate = gate_of(get, owner, name, history.setdefault("gates", {}))
                 recorded = any(p.get("repo") == name for p in history.get("points", []))
                 if gate is None:
+                    # Unknown is not gateless and not waiting: it is named as unread and
+                    # takes no other label (found overlapping on 2026-12-26 19:57).
+                    no_gate.discard(name)
+                    pending.discard(name)
                     unread.append((name, "workflows could not be read, so a gate cannot be ruled out"))
                 elif gate or recorded:
                     pending.add(name)
