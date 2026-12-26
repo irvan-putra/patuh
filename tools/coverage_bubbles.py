@@ -30,7 +30,7 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 W, H = 400, 452
 PLOT = (46, 58, 384, 330)          # left, top, right, bottom of the plot area
 BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
-LEGEND_Y = 428
+LEGEND_Y = 428                    # the top of the band boxes; the language key sits below them
 ACTIVITY_DAYS = 30
 
 # GitHub's linguist colours, for the languages these repositories actually use.
@@ -49,6 +49,32 @@ LINGUIST = {
 }
 OTHER = "#8b8b8b"
 PASSING, FAILING, NO_POINT = "#2c974b", "#cb2431", "#9a9a9a"
+# Languages GitHub's palette does not name take a colour from this order, by name, so the same
+# language is the same colour in every pie and in the key, and a new one is a new colour rather
+# than the shared grey it used to fall into (Irvan, app chat 2026-12-27 00:13). None of these
+# is OTHER, which is kept for a repository with no language data at all.
+EXTRA_COLOURS = ("#7b3294", "#0b6e4f", "#b5651d", "#1f6feb", "#8a6d3b", "#a4243b",
+                 "#2f4858", "#6a4c93", "#4f772d", "#9c6644", "#4361ee", "#ad1457")
+
+
+def palette_for(counts):
+    """One fixed colour per language: GitHub's, or the next of EXTRA_COLOURS by name."""
+    palette, spare = {}, list(EXTRA_COLOURS)
+    taken = {LINGUIST[name] for name in counts if name in LINGUIST}
+    for name in sorted(counts):
+        if name in LINGUIST:
+            palette[name] = LINGUIST[name]
+            continue
+        for colour in spare:
+            if colour not in taken:
+                palette[name] = colour
+                taken.add(colour)
+                break
+        else:
+            # More unnamed languages than spare colours: reuse in order rather than crash, and
+            # the key still names every language it drew.
+            palette[name] = EXTRA_COLOURS[sorted(counts).index(name) % len(EXTRA_COLOURS)]
+    return palette
 
 
 def font(size, bold=False):
@@ -103,13 +129,28 @@ def languages_of(get, owner, repo, cache):
     return langs
 
 
-def slices(langs):
-    """The pie: (colour, fraction) for each language, largest first."""
+def language_key(counts, palette, with_no_data=False):
+    """The key: every language in the data, biggest first, with the colour it is drawn in."""
+    key = [(name, palette[name]) for name in sorted(counts, key=lambda n: -counts[n])]
+    if with_no_data:
+        key = key + [("no language data", OTHER)]
+    return key
+
+
+def slices(langs, palette=None):
+    """The pie: (colour, fraction) for each language, largest first.
+
+    The colour comes from the palette, which is one fixed colour per language, so a slice and
+    its key entry can never disagree. Without a palette the GitHub table is used, which is what
+    a caller with no key to match is asking for.
+    """
     total = sum(v for v in langs.values() if isinstance(v, (int, float)) and v > 0)
     if not total:
         return [(OTHER, 1.0)]
     parts = sorted(((k, v) for k, v in langs.items() if v > 0), key=lambda kv: -kv[1])
-    return [(LINGUIST.get(name, OTHER), value / total) for name, value in parts]
+    if palette is None:
+        return [(LINGUIST.get(name, OTHER), value / total) for name, value in parts]
+    return [(palette.get(name, OTHER), value / total) for name, value in parts]
 
 
 def radius(lines_total, biggest):
@@ -308,6 +349,22 @@ def cluster_box(left, bottom, caption_width):
     return (left + 14, bottom - 20, left + 14 + 18 + int(caption_width) + 4, bottom - 2)
 
 
+def legend_rows(d, legend, fnt, width):
+    """The language key, wrapped into rows that fit the width, every language in it."""
+    rows, current = [], []
+    x = 8 + 12 + int(d.textlength("languages:", font=fnt))
+    for name, colour in legend:
+        item = 11 + int(d.textlength(name, font=fnt)) + 10
+        if current and x + item > width:
+            rows.append(current)
+            current, x = [], 8
+        current.append((name, colour, x))
+        x += item
+    if current:
+        rows.append(current)
+    return rows
+
+
 def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
@@ -324,8 +381,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     zero_h = 16 + 11 * max(1, len(zero_lines)) + 4
     band = (46, LEGEND_Y - 6 - band_h, 392, LEGEND_Y - 6)
     zero = (46, band[1] - 4 - zero_h, 392, band[1] - 4)
+    key_rows = legend_rows(d, legend, small, W - 8)
+    legend_top = H - 8 - 11 * len(key_rows)
     left, top, right = PLOT[0], PLOT[1], PLOT[2]
-    bottom = zero[1] - 32
+    # The rank ticks and their caption sit under the plot, above the language key, and the plot
+    # gives the key as many rows as it needs.
+    bottom = min(zero[1] - 32, legend_top - 30)
     d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
     d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
            font=small, fill="#555")
@@ -487,14 +548,15 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         for i, line in enumerate(lines):
             text = line if i < len(lines) - 1 else line
             d.text((box[0] + 6, box[1] + 16 + 11 * i), text, font=small, fill="#666")
-    # The language legend: only the colours on this chart, on its own row.
-    lx = 8
-    d.text((lx, LEGEND_Y + 1), "languages:", font=small, fill="#444")
-    lx += 12 + int(d.textlength("languages:", font=small))
-    for name, colour in legend[:6]:
-        d.rectangle([lx, LEGEND_Y, lx + 8, LEGEND_Y + 8], fill=colour)
-        d.text((lx + 11, LEGEND_Y - 1), name, font=small, fill="#444")
-        lx += 15 + int(d.textlength(name, font=small))
+    # The language key: every language in the data, one fixed colour each, wrapped into as many
+    # rows as it takes. Six of twelve used to be named, so half the pie colours had no entry
+    # (Irvan, app chat 2026-12-27 00:13).
+    d.text((8, legend_top + 1), "languages:", font=small, fill="#444")
+    for i, row in enumerate(key_rows):
+        y = legend_top + 11 * i
+        for name, colour, x in row:
+            d.rectangle([x, y, x + 8, y + 8], fill=colour)
+            d.text((x + 11, y - 1), name, font=small, fill="#444")
     img.named = named
     return img
 
@@ -517,6 +579,11 @@ def main(argv=None):
             latest[p["repo"]] = p
     activity = history.setdefault("activity", {})
     languages = history.setdefault("languages", {})
+    counts = {}
+    for repo in latest:
+        for name, n in (((languages.get(repo) or {}).get("bytes")) or {}).items():
+            counts[name] = counts.get(name, 0) + n
+    palette = palette_for(counts)
     rows, unread = [], []
     for repo, p in sorted(latest.items()):
         commits, capped = activity_of(get, args.owner, repo, activity)
@@ -533,7 +600,7 @@ def main(argv=None):
             continue
         rows.append({"repo": repo, "commits": commits, "capped": capped,
                      "coverage": p["lines"], "lines_total": total,
-                     "uncovered": max(0, total - covered), "parts": slices(langs)})
+                     "uncovered": max(0, total - covered), "parts": slices(langs, palette)})
     badges = history.setdefault("badges", {})
     for repo in latest:
         if repo not in badges:
@@ -552,13 +619,11 @@ def main(argv=None):
             return FAILING
         return NO_POINT
 
-    counts = {}
-    for repo in latest:
-        langs = (languages.get(repo) or {}).get("bytes") or {}
-        for name in langs:
-            counts[name] = counts.get(name, 0) + langs[name]
-    legend = [(name, LINGUIST.get(name, OTHER))
-              for name in sorted(counts, key=lambda n: -counts[n])[:7]]
+    # Every language in the data, biggest first, plus a grey entry when a repository has no
+    # language data at all: a pie is never a colour the key does not name.
+    legend = language_key(counts, palette,
+                          with_no_data=any(not r["parts"] or r["parts"] == [(OTHER, 1.0)]
+                                           for r in rows))
     unmeasured = sorted(set(history.get("pending", [])))
     # The animation walks the point index, not the calendar: frame one is every repository at
     # its earliest point, and each later frame moves each repository to its next point, holding

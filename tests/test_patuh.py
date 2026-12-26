@@ -3490,6 +3490,51 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertLess(small, large)
         self.assertGreaterEqual(small, 3.5, "a bubble stays visible")
 
+    # The language colours (Irvan, app chat 2026-12-27 00:13): one fixed colour per language,
+    # the same in every pie and in the key, and the key names every language in the data.
+    def test_every_language_gets_one_fixed_colour(self):
+        counts = {"HTML": 900, "Kotlin": 500, "Pkl": 40, "Nim": 20}
+        palette = self.mod.palette_for(counts)
+        self.assertEqual({"HTML", "Kotlin", "Pkl", "Nim"}, set(palette))
+        self.assertEqual("#e34c26", palette["HTML"], "GitHub's colour is kept where it has one")
+        self.assertEqual(self.mod.EXTRA_COLOURS[0], palette["Nim"],
+                         "an unnamed language takes the stated order, by name")
+        self.assertNotEqual(palette["Pkl"], palette["Nim"],
+                            "two unnamed languages are not one shared grey")
+        self.assertNotIn(self.mod.OTHER, palette.values(),
+                         "the grey is kept for a repository with no language data")
+        parts = self.mod.slices({"Pkl": 1, "Nim": 1, "HTML": 2}, palette)
+        self.assertEqual({palette["Pkl"], palette["Nim"], palette["HTML"]},
+                         {colour for colour, _ in parts})
+
+    def test_a_language_is_the_same_colour_in_every_pie(self):
+        palette = self.mod.palette_for({"Pkl": 1, "Kotlin": 2})
+        first = self.mod.slices({"Pkl": 3, "Kotlin": 1}, palette)
+        second = self.mod.slices({"Kotlin": 9, "Pkl": 1}, palette)
+        self.assertEqual(dict((c, 1) for c, _ in first), dict((c, 1) for c, _ in second),
+                         "the same two languages, the same two colours, in either order")
+
+    def test_the_languages_key_names_every_language_not_six(self):
+        counts = {"HTML": 900, "JavaScript": 400, "Java": 300, "Python": 200, "Kotlin": 100,
+                  "Shell": 90, "C": 80, "CSS": 70, "TypeScript": 60, "Pkl": 50,
+                  "CMake": 40, "Dockerfile": 30}
+        palette = self.mod.palette_for(counts)
+        key = self.mod.language_key(counts, palette, with_no_data=True)
+        self.assertEqual(13, len(key), "twelve languages and the no-data entry")
+        self.assertEqual("HTML", key[0][0], "biggest first")
+        self.assertEqual("no language data", key[-1][0])
+        drawn = {colour for colour, _ in self.mod.slices({"HTML": 1, "Pkl": 1}, palette)}
+        self.assertTrue(drawn <= {colour for _, colour in key},
+                        "every colour a pie can draw is named in the key")
+
+    def test_the_key_wraps_into_rows_instead_of_dropping_names(self):
+        from PIL import ImageDraw, Image
+        d = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+        legend = [("Language%d" % i, "#000000") for i in range(14)]
+        rows = self.mod.legend_rows(d, legend, self.mod.font(9), self.mod.W - 8)
+        self.assertGreater(len(rows), 1, "fourteen names do not fit one row")
+        self.assertEqual(14, sum(len(r) for r in rows), "and none is dropped")
+
     def test_each_frame_shows_the_coverage_of_that_sample(self):
         points = [{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 90.0},
                   {"repo": "a", "run_at": "2026-12-26T12:00:00Z", "lines": 100.0}]
@@ -4641,6 +4686,46 @@ class CoverageHistoryTests(unittest.TestCase):
                          open("tools/coverage_history.py").read())
         self.assertEqual(["tumpuk", "denting"], self.history["no_gate"],
                          "the fact stays in the file")
+
+    def test_the_key_draws_the_ring_colours_the_chart_draws(self):
+        # Irvan, app chat 2026-12-27 00:12: the ring's colours are shown, not described, and
+        # they are read from the drawing code rather than assumed.
+        import re as _re
+        drawing = open("tools/coverage_bubbles.py").read()
+        passing, failing, no_point = _re.search(
+            r'PASSING, FAILING, NO_POINT = "([^"]+)", "([^"]+)", "([^"]+)"', drawing).groups()
+        self.assertEqual((passing, failing, no_point),
+                         tuple(colour for _, colour in self.mod.RING_STATES),
+                         "the page's ring key and the chart's rings are the same three colours")
+        self.history["points"] = [self.point(run_id=1, when="2026-12-26T09:38:00Z")]
+        page = self.mod.render(self.history)
+        keys = page[page.index('<ul class="key">', page.index('<ul class="key">') + 1):]
+        keys = keys[:keys.index("</ul>")]
+        for label, colour in self.mod.RING_STATES:
+            self.assertIn(colour, keys, "the ring colour is drawn, not named: %s" % label)
+            self.assertIn(label, keys)
+        self.assertEqual(3, keys.count("stroke="), "three rings, one per state")
+        self.assertEqual(6, keys.count("<circle"), "each ring is a disc and its stroke")
+
+    def test_the_key_draws_bubbles_at_the_charts_own_sizes(self):
+        # A bigger bubble has to read as more lines, so each sample carries the count its size
+        # stands for, at the radius the chart would draw for it.
+        self.history["points"] = [
+            self.point(repo="besar", run_id=1, lines=50.0,
+                       ) | {"lines_total": 10400, "lines_covered": 5200},
+            self.point(repo="kecil", run_id=1, lines=100.0,
+                       ) | {"lines_total": 300, "lines_covered": 300}]
+        key = self.mod.bubble_key(self.history["points"])
+        self.assertEqual(3, len(key))
+        self.assertEqual("10.4k lines", key[-1][0], "the biggest sample is the biggest plotted")
+        self.assertAlmostEqual(17.0, key[-1][1], places=1)
+        self.assertLess(key[0][1], key[-1][1], "a smaller count is a smaller bubble")
+        page = self.mod.render(self.history)
+        self.assertIn("10.4k lines", page)
+        self.assertIn('r="17.0"', page)
+
+    def test_a_page_with_no_points_draws_no_shape_key(self):
+        self.assertNotIn("gate passing", self.mod.render(self.history))
 
     def test_the_key_under_the_chart_is_three_short_items(self):
         # Irvan, app chat 2026-12-27 00:08: what the shapes mean comes back as short items,
