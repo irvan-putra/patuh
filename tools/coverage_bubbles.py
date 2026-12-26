@@ -28,8 +28,8 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 # 400 wide on purpose: that is the width a phone gives it, so the type is drawn at the
 # size it is read at instead of being scaled down (Irvan's 411 by 891 view, 2026-12-26 20:27).
 W, H = 400, 452
-PLOT = (46, 58, 392, 330)          # left, top, right, bottom of the plot area
-BAND = (46, 352, 392, 404)         # the grey band for the unmeasured
+PLOT = (46, 58, 384, 330)          # left, top, right, bottom of the plot area
+BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
 LEGEND_Y = 428
 ACTIVITY_DAYS = 30
 
@@ -171,6 +171,18 @@ def label_candidates(x, y, r, gap=5, rows=5, step=13):
     return spots
 
 
+def _segment_hits_circle(a, b, circle, pad=1.0):
+    """Whether a line from a to b passes through a bubble."""
+    cx, cy, cr = circle
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    length = dx * dx + dy * dy
+    t = 0.0 if not length else max(0.0, min(1.0, ((cx - ax) * dx + (cy - ay) * dy) / length))
+    nx, ny = ax + t * dx, ay + t * dy
+    return math.hypot(nx - cx, ny - cy) <= cr + pad
+
+
 def leader(x, y, r, box):
     """A short line from a bubble to a name placed further away, so it stays attached."""
     cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
@@ -254,13 +266,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
            font=small, fill="#555")
     d.text((left + 26, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
-    d.text((left + 26, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
     if when:
         stamp = when.replace("T", " ").replace("Z", " UTC")
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
     if counts_on:
         note = "commits read %s" % counts_on
-        d.text((W - 8 - d.textlength(note, font=small), 26), note, font=small, fill="#777")
+        d.text((W - 8 - d.textlength(note, font=small), 40), note, font=small, fill="#777")
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
@@ -278,8 +289,17 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # The horizontal axis is each repository's rank by activity, evenly spaced, so the
     # hundred-commit cap no longer piles bubbles on the right (Irvan, app chat 2026-12-26 20:28).
     count = max(1, len(rows))
-    d.text((left, bottom + 6), "1 busiest", font=small, fill="#666")
-    d.text((right - 44, bottom + 6), "rank %d" % count, font=small, fill="#666")
+    # Ticks across the range, so every bubble has a mark under it, and one caption for
+    # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
+    # in between).
+    tick_ranks = sorted({1, max(1, (count + 1) // 2), count})
+    for rank in tick_ranks:
+        x = left + (right - left) * ((rank - 1) / float(max(1, count - 1)))
+        d.line([x, bottom, x, bottom + 3], fill="#c9c9c9")
+        label = str(rank)
+        d.text((x - d.textlength(label, font=small) / 2.0, bottom + 6), label,
+               font=small, fill="#666")
+    d.text((left, bottom + 18), "rank by commits, busiest at the left", font=small, fill="#666")
 
     # Ranked on the same thirty-day commit count, ties by name, so a bubble does not
     # move between frames for no reason.
@@ -314,6 +334,12 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
         if math.hypot(cx - x, cy - y) > r + 8:
             a, b = leader(x, y, r, box)
+            # A leader that would cross another bubble is not drawn, and the name goes with
+            # it: a line through a pie reads as a slice (Irvan, app chat 2026-12-26 21:19).
+            if any(_segment_hits_circle(a, b, other) for other in circles
+                   if other[:2] != (x, y)):
+                boxes.pop()
+                continue
             d.line([a, b], fill="#b9b9b9")
         d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
         named += 1

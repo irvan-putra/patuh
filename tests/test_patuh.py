@@ -3560,6 +3560,11 @@ class CoverageBubbleTests(unittest.TestCase):
             [{"repo": "a", "run_at": "2026-12-26T09:00:00Z", "lines": 100.0}],
             "2026-12-26T10:00:00Z")["a"].get("lines_covered") or 0)
 
+    def test_a_leader_that_would_cross_another_bubble_is_refused(self):
+        # A line through a pie reads as a slice (found 2026-12-26 21:19).
+        self.assertTrue(self.mod._segment_hits_circle((0, 0), (100, 0), (50, 0, 10)))
+        self.assertFalse(self.mod._segment_hits_circle((0, 0), (100, 0), (50, 40, 10)))
+
     def test_the_chart_says_which_day_its_commit_counts_were_read(self):
         cache = {"kemas": {"commits": 5, "on": "2026-12-26"}, "kapan": {"commits": 2, "on": "2026-12-25"}}
         self.assertEqual("2026-12-26", self.mod.activity_read_date(cache, ["kemas", "kapan"]))
