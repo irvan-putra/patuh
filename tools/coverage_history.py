@@ -344,10 +344,10 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'across with the busiest at the left (ranked on commits in the last thirty '
                    'days, ties by name), bubble size is lines of code, the bubble is a pie of the '
                    'repository\'s languages and the ring is its gate. Repositories with nothing '
-                   'uncovered are counted in the marked cluster on the baseline rather than '
-                   'plotted, so one large debt cannot flatten the rest; the table names them. '
-                   'The frames are every recorded sample in time order; the still is the first '
-                   'frame.</figcaption>'
+                   'uncovered are not plotted at all: they are named in the box under the chart, '
+                   'with the count, so one large debt cannot flatten the rest. '
+                   'The frames are every recorded sample in time order and then play back in '
+                   'reverse, so the loop has no jump.</figcaption>'
                    '</figure>'
                    % {"q": "'"}),
        "nogate": ("No coverage gate, so no line: %s." %
