@@ -3085,5 +3085,46 @@ class IssueProvenanceTests(unittest.TestCase):
         self.assertEqual(["PASS"], self.severities(rep))
 
 
+class RoadmapBudgetTests(unittest.TestCase):
+    """20 open items, growing from 21, fail at 41 (Irvan, app chat 2026-12-26 10:53 and 10:54)."""
+
+    RULE = {"owner": "irvan-putra", "budget": 20, "buffer": 20, "fail_at": 41}
+
+    def run_check(self, count, has_board=False):
+        issues = [{"number": n, "title": "Issue %d" % n,
+                   "createdAt": "2026-12-%02dT10:00:00+07:00" % (1 + n % 25)} for n in range(1, count + 1)]
+        projects = [{"id": "P", "title": "Board", "fields": {"nodes": [{"name": "Status"}]}}] if has_board else []
+
+        def post(query, variables):
+            return {"data": {"repository": {"issues": {"nodes": issues}, "projectsV2": {"nodes": projects}}}}
+
+        rep = patuh.Report()
+        patuh.check_roadmap_budget(rep, [{"name": "daya"}], self.RULE, post=post)
+        return rep
+
+    def severities(self, rep, cid="roadmap-budget"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_at_the_budget_it_passes(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(20)))
+
+    def test_inside_the_band_it_warns_and_moves_nothing(self):
+        rep = self.run_check(25)
+        self.assertEqual(["WARN", "PASS"], self.severities(rep))
+        self.assertIn("growing", " ".join(m for _, _, c, m in rep.rows if c == "roadmap-budget"))
+
+    def test_the_top_of_the_band_still_only_warns(self):
+        self.assertEqual(["WARN", "PASS"], self.severities(self.run_check(40)))
+
+    def test_past_the_fail_line_it_fails_and_lists_the_oldest(self):
+        rep = self.run_check(41)
+        self.assertIn("FAIL", self.severities(rep))
+        text = " ".join(m for _, _, c, m in rep.rows if c == "roadmap-budget")
+        self.assertIn("move 21 to the project board", text)
+
+    def test_a_repository_with_a_board_is_not_counted(self):
+        self.assertEqual(["PASS"], self.severities(self.run_check(40, has_board=True)))
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)

@@ -220,5 +220,12 @@
       "Why later:"
     ],
     "source": "Irvan, app chat 2026-12-26 10:50: every new issue opens with two lines, where it came from (the conversation or the ask) and why it can be done later, so work is not avoided by filing it. patuh reads that both lines are present and filled; it cannot read the conversation, so it cannot tell whether either is true. From the minute he said it, so no issue already open is judged."
+  },
+  "roadmap_budget": {
+    "owner": "irvan-putra",
+    "budget": 20,
+    "buffer": 20,
+    "fail_at": 41,
+    "source": "Irvan, app chat 2026-12-26 10:53 and 10:54: a roadmap stays an overview, so a size budget of 20 open items. From 21 to 40 it is reported as growing and nothing moves; at 41 or more it fails and lists the items to move to the project board, oldest first. He raised the fail line from 31 to 41 minutes after first naming it. Nothing moves itself: the move needs his word first, and a repository with a board is not judged here because the board is where the items go."
   }
 }

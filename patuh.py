@@ -2535,6 +2535,75 @@ _PROVENANCE_Q = """query($o:String!,$n:String!){
 }"""
 
 
+def check_roadmap_budget(rep, repositories, rule, post=None, owner=None):
+    """A roadmap stays an overview: 20 open items, growing from 21, failing at 41.
+
+    Irvan, app chat 2026-12-26 10:53 and 10:54: budget 20, and he raised the
+    fail line to more than forty minutes later. From 21 to 40 it is reported as
+    growing and nothing moves. At 41 or more the check lists the items to move
+    and moves nothing itself, because the move needs his word first.
+
+    A repository with a board is not judged here: the board is where the items
+    go, and its own check already reads it. The blind spot: this counts the
+    open items and names the oldest ones over the budget. It does not judge
+    whether any of them is worth keeping.
+    """
+    owner = owner or rule.get("owner") or "irvan-putra"
+    budget = int(rule.get("budget") or 20)
+    buffer = int(rule.get("buffer") or 20)
+    fail_at = int(rule.get("fail_at") or (budget + buffer + 1))
+    if post is None:
+        token = GH_TOKEN
+        if not token:
+            rep.add("(registry)", SKIP, "roadmap-budget", "no token, so no roadmap is counted")
+            return
+        post = lambda q, v: api_post(GH_API + "/graphql", {"query": q, "variables": v}, token)
+    judged = warned = 0
+    bad = []
+    for r in sorted(repositories, key=lambda x: x["name"]):
+        if r.get("fork"):
+            continue
+        name = r["name"]
+        try:
+            reply = post(_BOARDS_Q, {"o": owner, "n": name}) or {}
+            if reply.get("errors"):
+                raise RuntimeError(str((reply["errors"] or [{}])[0].get("message"))[:160])
+            data = (reply.get("data") or {}).get("repository") or {}
+        except Exception as e:
+            rep.add(name, FAIL, "roadmap-budget",
+                    "the issue list could not be read, so the roadmap size is not proven: %s" % e)
+            bad.append(name)
+            continue
+        if ((data.get("projectsV2") or {}).get("nodes")) or []:
+            continue
+        issues = ((data.get("issues") or {}).get("nodes")) or []
+        judged += 1
+        count = len(issues)
+        if count >= fail_at:
+            ordered = sorted(issues, key=lambda i: _parse_iso(i.get("createdAt")) or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc))
+            move = ordered[:count - budget]
+            bad.append(name)
+            rep.add(name, FAIL, "roadmap-budget",
+                    "%d open items in the roadmap, past the %d fail line (%d budget + %d buffer): "
+                    "move %d to the project board, oldest first - %s (nothing is moved here; the move "
+                    "needs his word)"
+                    % (count, fail_at, budget, buffer, len(move),
+                       ", ".join("#%d" % i["number"] for i in move[:12])
+                       + (" and %d more" % (len(move) - 12) if len(move) > 12 else "")))
+        elif count > budget:
+            warned += 1
+            rep.add(name, WARN, "roadmap-budget",
+                    "%d open items in the roadmap, growing: past the %d budget and inside the band "
+                    "that reports without moving, which fails at %d" % (count, budget, fail_at))
+    if bad:
+        rep.add("(registry)", FAIL, "roadmap-budget",
+                "%d of %d roadmap(s) are past the %d fail line" % (len(set(bad)), judged, fail_at))
+    else:
+        rep.add("(registry)", PASS, "roadmap-budget",
+                "no roadmap is past %d open items (%d counted, %d inside the buffer of %d over the "
+                "%d budget)" % (fail_at, judged, warned, buffer, budget))
+
+
 def check_issue_provenance(rep, repositories, rule, post=None, owner=None):
     """A new issue says where it came from, and why it can be done later.
 
@@ -3253,6 +3322,10 @@ def main(argv):
             check_issue_provenance(rep, scoped, conv.get("issue_provenance", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "issue-provenance", "issue origins not verified: %s" % e)
+        try:
+            check_roadmap_budget(rep, scoped, conv.get("roadmap_budget", {"owner": conv["owner"]}))
+        except Exception as e:
+            rep.add("(registry)", SKIP, "roadmap-budget", "roadmap sizes not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
