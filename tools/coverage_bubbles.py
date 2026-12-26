@@ -561,6 +561,12 @@ def main(argv=None):
               for name in sorted(counts, key=lambda n: -counts[n])[:7]]
     unmeasured = sorted(set(history.get("pending", [])))
     times = sample_times(points)[-args.frames:]
+    # One day of points is not a timeline: every frame would be the same picture with a
+    # different stamp, which reads as broken (Irvan, app chat 2026-12-26 23:59: "why no
+    # animation except time"). The animation starts when the points span more than one day.
+    days = sorted({p.get("run_at", "")[:10] for p in points if p.get("run_at")})
+    if len(days) < 2:
+        times = times[-1:] if times else []
     counts_on = activity_read_date(activity, [r["repo"] for r in rows])
     images = [frame(rows_for(rows, points, when), when, legend, unmeasured, ring_for, counts_on)
               for when in times] if times else []
@@ -591,6 +597,9 @@ def main(argv=None):
         json.dump(history, f, indent=1)
         f.write("\n")
     named = [getattr(i, "named", 0) for i in images]
+    if len(days) < 2:
+        print("bubbles: one frame (all %d point(s) are from %s, so there is no timeline to walk)"
+              % (len(points), days[0] if days else "an unknown day"))
     print("bubbles: %d frame(s) (%d forward, then back), %d repositories, %d unread, "
           "names %d first / %d last; "
           "%s is %d bytes"
