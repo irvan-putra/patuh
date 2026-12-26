@@ -65,6 +65,12 @@ class Report:
         self.rows = []  # (project, severity, check_id, message)
 
     def add(self, project, severity, check_id, message):
+        # A read refused for the run's rate limit is not drift: the check could
+        # not look. It reports SKIP with the reason, and the run says once that
+        # the limit is why.
+        if severity == FAIL and RATE_LIMIT["hit"] and "403" in str(message):
+            severity = SKIP
+            message = "%s (not judged: %s)" % (message, RATE_LIMIT["detail"])
         self.rows.append((project, severity, check_id, message))
 
     def counts(self):
@@ -91,23 +97,76 @@ class Report:
 
 
 # ---------------------------------------------------------------- helpers
+# One read per URL per run. Every check that reads the same issues, tree or
+# file pays for it once: on 2026-12-26 the audit added several per-repository
+# checks that ask the same questions, and the run's own token ran out of
+# requests eight minutes in, after which every check failed closed with 403.
+# Caching the reads keeps the call count near the number of distinct questions.
+_API_CACHE = {}
+
+# Set when GitHub refuses a read because the run's token has spent its limit.
+# A refused read is not drift: on 2026-12-26 the audit hit the limit eight
+# minutes in and reported 540 FAILs, every one of them "403: Forbidden" from a
+# check that simply could not look. Those rows become SKIP, and the run says
+# once, loudly, that the limit was the reason.
+RATE_LIMIT = {"hit": False, "detail": ""}
+
+
+def _note_rate_limit(e):
+    """True when this HTTP error is GitHub's rate limit rather than a refusal."""
+    try:
+        headers = getattr(e, "headers", None) or {}
+        remaining = str(headers.get("x-ratelimit-remaining", "")).strip()
+        reset = str(headers.get("x-ratelimit-reset", "")).strip()
+    except Exception:
+        remaining, reset = "", ""
+    if remaining == "0" or getattr(e, "code", None) == 429:
+        RATE_LIMIT["hit"] = True
+        RATE_LIMIT["detail"] = ("this run's token spent its request limit"
+                                + (" (it resets at %s)" % reset if reset else ""))
+        return True
+    return False
+
+
+def _cached(key, read):
+    if key in _API_CACHE:
+        return _API_CACHE[key]
+    value = read()
+    _API_CACHE[key] = value
+    return value
+
+
 def api_get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "patuh",
-                                               "Accept": "application/vnd.github+json"})
-    if GH_TOKEN:
-        req.add_header("Authorization", "Bearer " + GH_TOKEN)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8"))
+    def read():
+        req = urllib.request.Request(url, headers={"User-Agent": "patuh",
+                                                   "Accept": "application/vnd.github+json"})
+        if GH_TOKEN:
+            req.add_header("Authorization", "Bearer " + GH_TOKEN)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            _note_rate_limit(e)
+            raise
+    return _cached(("get", url), read)
 
 
 def api_post(url, payload, token):
-    req = urllib.request.Request(
-        url, data=json.dumps(payload).encode(),
-        headers={"Authorization": "Bearer " + token,
-                 "Content-Type": "application/json",
-                 "User-Agent": "patuh-check"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    # A read sent as POST (GraphQL) is cached too; a mutation never is.
+    query = str((payload or {}).get("query") or "")
+    is_read = query.lstrip().startswith("query")
+
+    def read():
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode(),
+            headers={"Authorization": "Bearer " + token,
+                     "Content-Type": "application/json",
+                     "User-Agent": "patuh-check"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    if not is_read:
+        return read()
+    return _cached(("post", url, json.dumps(payload, sort_keys=True)), read)
 
 
 def api_get_public(url):
@@ -4131,6 +4190,11 @@ def main(argv):
         except Exception as e:
             rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
 
+    if RATE_LIMIT["hit"]:
+        rep.add("(registry)", WARN, "rate-limit",
+                "the run could not read everything: %s, so every row that says a read was refused "
+                "is a SKIP, not drift. Nothing in this run proves those repositories are clean; "
+                "re-run when the limit resets." % RATE_LIMIT["detail"])
     save_cache(args.cache, cache)
     print(rep.text())
     if args.json:
