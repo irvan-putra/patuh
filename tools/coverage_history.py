@@ -242,7 +242,18 @@ def render(history, generated_at=None):
  h1 { font-size: 1.3rem; margin: 0 0 4px; }
  p.lead { margin: 0 0 18px; font-size: 1.05rem; }
  table { border-collapse: collapse; width: 100%%; max-width: 780px; }
- th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400; }
+ th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400;
+          white-space: nowrap; }
+ .table-scroll { overflow-x: auto; max-width: 780px; }
+ @media (max-width: 520px) {
+   body { padding: 14px; }
+   th, td { padding: 5px 5px; font-size: .85rem; }
+   th { white-space: normal; }
+   .spark-cell { width: 84px; }
+   /* The point count is the one column a phone can do without: the sparkline already
+     shows the shape and the notes name anything unread. */
+   thead th:nth-child(5), tbody td:nth-child(5) { display: none; }
+ }
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 128px; }
@@ -256,11 +267,13 @@ def render(history, generated_at=None):
 <h1>Coverage over time</h1>
 %(bubbles)s
 <p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
+<div class="table-scroll">
 <table>
 <thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Points</th></tr></thead>
 <tbody>
 %(rows)s
 </tbody></table>
+</div>
 <p class="note">The history starts on <strong>%(started)s</strong>. Each repository with a coverage
 gate writes one point per run into its own <code>coverage-history.json</code>, and this page reads
 those files; nothing before that date can be drawn, because no run recorded it. A gap in a line is
