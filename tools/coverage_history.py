@@ -442,10 +442,12 @@ a run that recorded nothing, not a straight segment through it.</p>
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" width="400" height="452" '
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
-                   '<figcaption>Coverage up, commits in the last thirty days across, bubble size '
-                   'is lines of code, the bubble is a pie of the repository\'s languages and the '
-                   'ring is its gate. The frames are every recorded sample in time order; the '
-                   'still below the chart is the first frame.</figcaption></figure>'
+                   '<figcaption>Uncovered lines up the side on a square-root scale, activity rank '
+                   'across with the busiest at the left (ranked on commits in the last thirty '
+                   'days, ties by name), bubble size is lines of code, the bubble is a pie of the '
+                   'repository\'s languages and the ring is its gate. The frames are every '
+                   'recorded sample in time order; the still is the first frame.</figcaption>'
+                   '</figure>'
                    % {"q": "'"}),
        "flat": ("Every gated repository is at 100 percent tonight, so the lines lie on top of one "
                 "another; the names at the right are stacked with a leader to each line's last "
