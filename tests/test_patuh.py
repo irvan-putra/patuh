@@ -4224,13 +4224,31 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(0, self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])[0])
         self.assertEqual(1, len(self.history["points"]))
 
-    def test_a_repository_that_could_not_be_read_is_named_not_dropped(self):
+    def test_a_repository_that_could_not_be_read_stops_the_build(self):
+        # A build that cannot read a repository must not publish a page that quietly counts it
+        # as absent: the previous page stays served (Irvan, app chat 2026-12-26 22:24).
         get = self.fake_get({"kemas": urllib.error.HTTPError("u", 500, "Server Error", {}, None)})
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
         self.assertEqual([], no_gate, "a failed read is not the same as having no gate")
         self.assertEqual(["kemas (HTTP 500)"], self.history["unread"])
-        self.assertIn("Could not be read, so not drawn: kemas (HTTP 500).",
-                      self.mod.render(self.history))
+        self.assertNotIn("Could not be read", self.mod.render(self.history),
+                         "the unread list belongs in the log, not on the page")
+        # and the command itself fails, so the deploy step never runs
+        import io, contextlib, tempfile, os as _os
+        path = _os.path.join(tempfile.mkdtemp(), "h.json")
+        real_read_public, real_raw = self.mod._read_public, self.mod._read_raw
+        self.mod._read_public = lambda url, token=None: (
+            json.dumps([{"name": "kemas"}]) if "repos?" in url
+            else (_ for _ in ()).throw(urllib.error.HTTPError(url, 500, "no", {}, None)))
+        self.mod._read_raw = lambda owner, name, p: (_ for _ in ()).throw(
+            urllib.error.HTTPError(p, 500, "no", {}, None))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = self.mod.main(["--history", path, "--collect"])
+        finally:
+            self.mod._read_public, self.mod._read_raw = real_read_public, real_raw
+        self.assertEqual(1, code, "an incomplete read fails the build")
+        self.assertIn("cannot count the set", out.getvalue())
 
     def test_an_empty_scan_does_not_clear_the_no_gate_list(self):
         self.history["no_gate"] = ["tumpuk"]
@@ -4359,7 +4377,8 @@ class CoverageHistoryTests(unittest.TestCase):
         def get(url):
             raise urllib.error.HTTPError(url, 403, "no", {}, None)
         self.assertIsNone(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
-        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}])
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}],
+                                                  check_gates=True)
         self.assertEqual([], self.history["gate_disagreements"],
                          "an unread repository is not a disagreement")
 

@@ -292,7 +292,7 @@ those files; nothing before that date can be drawn, because no run recorded it. 
 a run that recorded nothing, not a straight segment through it.</p>
 <p class="note">%(hand)s</p>
 <p class="note">%(pending)s</p>
-<p class="note">%(unread)s</p>
+
 <p class="note">%(activity)s</p>
 <p class="note">%(nogate)s</p>
 <p class="note">%(tests_nogate)s</p>
@@ -331,7 +331,6 @@ a run that recorded nothing, not a straight segment through it.</p>
                 "records its own." % (len(by_hand), started)) if by_hand else "",
        "pending": ("Gated and no point recorded yet, so there is nothing to draw for it: %s." %
                    ", ".join("%s (%s)" % (r, GATES.get(r, "")) for r in pending)) if pending else "",
-       "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.
@@ -653,7 +652,7 @@ def gate_of(get, owner, name, cache, raw=None):
     return gated
 
 
-def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
+def collect(history, owner="irvan-putra", get=None, repos=None, token=None, check_gates=False):
     """Read each repository's own coverage-history.json and merge it in.
 
     Irvan, app chat 2026-12-26 18:52: the history lives where the work does. A
@@ -702,9 +701,21 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
         name = r["name"]
         if name == AGGREGATOR:
             continue
+        # Raw first: every public repository serves it without spending the installation's
+        # hourly API budget, and a page build shares that budget with the audit beside it
+        # (2026-12-26 21:52: the build ran out mid-collect and fourteen repositories took no
+        # label). The contents API answers only when raw says 404.
+        text = None
         try:
+            text = _read_raw(owner, name, "coverage-history.json")
+        except Exception:
+            text = None
+        if text is not None:
+            pass
+        else:
+          try:
             text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
-        except urllib.error.HTTPError as e:
+          except urllib.error.HTTPError as e:
             if e.code == 404:
                 # A gated repository with no file is waiting for its first point; one
                 # without a gate is gateless. The gate list decides, not the missing file
@@ -719,7 +730,7 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
             else:
                 unread.append((name, "HTTP %d" % e.code))
             continue
-        except Exception as e:
+          except Exception as e:
             unread.append((name, str(e)[:120])); continue
         no_gate.discard(name)
         pending.discard(name)
@@ -741,7 +752,11 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
     history["pending"] = sorted(pending)
     # The check on the gate list: probe every repository (an answer is cached for a week) and
     # name any repository where the probe and the list disagree. The count stays the list's;
-    # a disagreement is a finding, not a silent edit (Irvan, 2026-12-26 21:26).
+    # a disagreement is a finding, not a silent edit (Irvan, 2026-12-26 21:26). It runs only
+    # when asked: a probe reads a file tree per repository, and the page build shares the
+    # installation's hourly API budget with the audit beside it.
+    if not check_gates:
+        return added, unread, sorted(no_gate)
     cache = history.setdefault("gates", {})
     disagreements = []
     for name in sorted({r["name"] for r in repos} - {AGGREGATOR}):
@@ -759,6 +774,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="record coverage over time and render it")
     ap.add_argument("--history", default=HISTORY)
     ap.add_argument("--collect", action="store_true")
+    ap.add_argument("--check-gates", action="store_true",
+                    help="re-probe every repository's gate and record disagreements (spends API reads)")
     ap.add_argument("--render", default=None, help="write the page here")
     ap.add_argument("--owner", default="irvan-putra")
     ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN"),
@@ -769,12 +786,19 @@ def main(argv=None):
         "note": "One point per measured run. Started here; nothing before this date exists.",
         "points": [], "no_gate": []}
     if args.collect:
-        added, skipped, no_gate = collect(history, args.owner, token=args.token)
-        save(history, args.history)
+        added, skipped, no_gate = collect(history, args.owner, token=args.token,
+                                          check_gates=args.check_gates)
         print("coverage: %d point(s) added, %d repositories with no gate, %d unread"
               % (added, len(no_gate), len(skipped)))
         for name, why in skipped:
             print("  %s: %s" % (name, why))
+        if skipped:
+            # A build that could not read a repository must not publish a page that quietly
+            # counts it as absent: the number would look authoritative and be wrong (Irvan,
+            # app chat 2026-12-26 22:24). The previous page stays served instead.
+            print("coverage: stopping: %d repository file(s) could not be read, so this build "
+                  "cannot count the set" % len(skipped))
+            return 1
     if args.render:
         os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
         # No badge reads: the strip is gone (Irvan, app chat 2026-12-26 20:56), so a page
