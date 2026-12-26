@@ -2508,7 +2508,16 @@ def issue_is_recorded(issue, text):
     return bool(title) and title in body
 
 
-def _repo_file(fetch, owner, repo, path):
+def _repo_file(get, fetch, owner, repo, path):
+    """The file's text, read through the API first: raw.githubusercontent.com
+    serves a cached copy for minutes, and a roadmap line pushed a minute ago
+    must be the one judged. The raw URL stays as the fallback."""
+    try:
+        blob = get("%s/repos/%s/%s/contents/%s" % (GH_API, owner, repo, path))
+        if blob.get("content"):
+            return base64.b64decode(blob["content"]).decode("utf-8", "replace")
+    except Exception:
+        pass
     for branch in ("main", "master"):
         try:
             return fetch("https://raw.githubusercontent.com/%s/%s/%s/%s"
@@ -2518,7 +2527,7 @@ def _repo_file(fetch, owner, repo, path):
     return None
 
 
-def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=None):
+def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=None, get=None):
     """Every open issue is recorded: on its repository's board, or in its roadmap.
 
     Irvan, app chat 2026-12-26 10:40 and 10:43: new issues are fine. What
@@ -2540,6 +2549,7 @@ def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=N
     owner = owner or rule.get("owner") or "irvan-putra"
     status_field = rule.get("status_field") or "Status"
     fetch = fetch or fetch_bytes
+    get = get or api_get
     if post is None:
         token = GH_TOKEN
         if not token:
@@ -2618,9 +2628,10 @@ def check_issue_recorded(rep, repositories, rule, post=None, owner=None, fetch=N
             rep.add(name, INFO, "issue-recorded",
                     "no board and no open issue, so there is nothing to record and nothing to create")
             continue
-        readme = _repo_file(fetch, owner, name, "README.md") or _repo_file(fetch, owner, name, "README")
+        readme = (_repo_file(get, fetch, owner, name, "README.md")
+                  or _repo_file(get, fetch, owner, name, "README"))
         text = roadmap_section(readme)
-        file_text = _repo_file(fetch, owner, name, "ROADMAP.md")
+        file_text = _repo_file(get, fetch, owner, name, "ROADMAP.md")
         combined = "\n".join(t for t in (text, file_text) if t)
         if not combined.strip():
             bad.append(name)

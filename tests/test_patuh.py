@@ -2967,9 +2967,12 @@ class IssueRecordedTests(unittest.TestCase):
                     return body.encode()
             raise RuntimeError("404")
 
+        def get(url):
+            raise RuntimeError("no API in this test, the raw fallback is the one under test")
+
         rep = patuh.Report()
         patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE,
-                                   post=post, fetch=fetch)
+                                   post=post, fetch=fetch, get=get)
         return rep
 
     def severities(self, rep, cid="issue-recorded"):
