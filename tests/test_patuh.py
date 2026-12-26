@@ -4008,3 +4008,78 @@ class CoverageHistoryTests(unittest.TestCase):
     def test_the_page_says_when_the_history_starts(self):
         page = self.mod.render(self.history)
         self.assertIn("The history starts on <strong>2026-12-26</strong>", page)
+
+    # Each repository writes its own file in its own run; the collector only
+    # reads them (Irvan, app chat 2026-12-26 18:52).
+    def fake_get(self, files):
+        def get(url):
+            for name, value in files.items():
+                if url.endswith("/%s/contents/coverage-history.json" % name):
+                    if isinstance(value, Exception):
+                        raise value
+                    return json.dumps(value)
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return get
+
+    def test_a_repository_whose_file_is_missing_is_named_not_skipped(self):
+        get = self.fake_get({"kemas": {"points": [self.point()]}})
+        added, unread, no_gate = self.mod.collect(
+            self.history, get=get, repos=[{"name": "kemas"}, {"name": "tumpuk"}])
+        self.assertEqual(1, added)
+        self.assertEqual(["tumpuk"], no_gate, "a missing file is named as having no gate")
+        page = self.mod.render(self.history)
+        self.assertIn("No coverage gate, so no line: tumpuk.", page)
+
+    def test_the_collector_does_not_read_its_own_merged_file(self):
+        # patuh's own coverage-history.json holds every repository's points; reading it as
+        # one repository's record attributed all of them to patuh (found 2026-12-26).
+        doc = {"points": [{"run_id": 1, "run_at": "2026-12-26T11:00:00Z", "lines": 100.0}]}
+        get = self.fake_get({"patuh": doc, "kemas": doc})
+        added, unread, no_gate = self.mod.collect(
+            self.history, get=get, repos=[{"name": "patuh"}, {"name": "kemas"}])
+        self.assertEqual(["kemas"], [p["repo"] for p in self.history["points"]])
+        self.assertNotIn("patuh", no_gate, "it is not a repository with no gate either")
+
+    def test_a_repository_that_writes_its_own_file_is_read(self):
+        doc = {"points": [{"run_id": 7, "run_at": "2026-12-26T12:00:00Z",
+                           "statements": 100.0, "branches": 100.0,
+                           "functions": 100.0, "lines": 100.0}]}
+        get = self.fake_get({"kemas": doc})
+        self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
+        self.assertEqual(1, len(self.history["points"]))
+        self.assertEqual("repo", self.history["points"][0]["source"])
+        self.assertEqual(100.0, self.history["points"][0]["lines"])
+
+    def test_reading_the_same_files_twice_adds_one_point(self):
+        doc = {"points": [{"run_id": 7, "run_at": "2026-12-26T12:00:00Z", "lines": 99.0}]}
+        get = self.fake_get({"kemas": doc})
+        self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
+        self.assertEqual(0, self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])[0])
+        self.assertEqual(1, len(self.history["points"]))
+
+    def test_a_repository_that_could_not_be_read_is_named_not_dropped(self):
+        get = self.fake_get({"kemas": urllib.error.HTTPError("u", 500, "Server Error", {}, None)})
+        added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
+        self.assertEqual([], no_gate, "a failed read is not the same as having no gate")
+        self.assertEqual(["kemas (HTTP 500)"], self.history["unread"])
+        self.assertIn("Could not be read, so not drawn: kemas (HTTP 500).",
+                      self.mod.render(self.history))
+
+    def test_an_empty_scan_does_not_clear_the_no_gate_list(self):
+        self.history["no_gate"] = ["tumpuk"]
+        self.mod.collect(self.history, get=self.fake_get({}), repos=[])
+        self.assertEqual(["tumpuk"], self.history["no_gate"])
+        self.assertTrue(self.history["unread"])
+
+    def test_a_repository_with_a_hand_point_and_no_file_yet_is_named_as_pending(self):
+        self.history["points"] = [dict(self.point(repo="kemas"), artifact="coverage-report")]
+        added, unread, no_gate = self.mod.collect(
+            self.history, get=self.fake_get({}), repos=[{"name": "kemas"}])
+        self.assertEqual([], no_gate, "it has a gate, so it is not named as having none")
+        self.assertEqual(["kemas"], self.history["pending"])
+        self.assertIn("has not written its own file yet: kemas", self.mod.render(self.history))
+
+    def test_a_point_collected_by_hand_is_said_to_be_collected_by_hand(self):
+        hand = dict(self.point(), artifact="coverage-report")
+        self.history["points"] = [hand]
+        self.assertIn("collected by hand", self.mod.render(self.history))

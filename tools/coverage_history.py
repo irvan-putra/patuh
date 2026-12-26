@@ -37,6 +37,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 HISTORY = os.path.join(ROOT, "coverage-history.json")
 GH_API = "https://api.github.com"
+# The repository this collector lives in. Its own coverage-history.json is the
+# merged page data, not one repository's record: reading it would attribute
+# every repository's points to it.
+AGGREGATOR = "patuh"
 
 # How far apart two points can be before the line breaks. Runs are daily; a
 # week with no measurement is a gap, not a slope.
@@ -188,6 +192,11 @@ def render(history, generated_at=None):
     at_hundred = sorted(r for r, p in latest.items() if p["lines"] >= 100)
     gated = sorted(latest)
     no_gate = sorted(history.get("no_gate", []))
+    # A repository whose file could not be read is named, never dropped: a
+    # silent skip on this page reads as a clean line (Irvan, 2026-12-26).
+    unread = sorted(history.get("unread", []))
+    pending = sorted(history.get("pending", []))
+    by_hand = [p for p in points if p.get("source") != "repo"]
     started = history.get("started", "unknown")
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
@@ -220,107 +229,107 @@ def render(history, generated_at=None):
 <tbody>
 %(rows)s
 </tbody></table>
-<p class="note">The history starts on <strong>%(started)s</strong>. It is recorded run by run from the
-coverage artifacts each repository publishes, so nothing before that date can be drawn: those
-artifacts no longer exist. A gap in a line is a run that recorded nothing, not a straight segment
-through it.</p>
+<p class="note">The history starts on <strong>%(started)s</strong>. Each repository with a coverage
+gate writes one point per run into its own <code>coverage-history.json</code>, and this page reads
+those files; nothing before that date can be drawn, because no run recorded it. A gap in a line is
+a run that recorded nothing, not a straight segment through it.</p>
+<p class="note">%(hand)s</p>
+<p class="note">%(pending)s</p>
+<p class="note">%(unread)s</p>
 <p class="note">%(nogate)s</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
        '<tr><td colspan="4">no measurement recorded yet</td></tr>',
        "started": started, "stamp": stamp,
-       "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else ""}
+       "nogate": ("No coverage gate, so no line: %s." % ", ".join(no_gate)) if no_gate else "",
+       "hand": ("The %d point(s) dated %s were collected by hand from the reports those repositories "
+                "published before they started writing their own file; from then on each repository "
+                "records its own." % (len(by_hand), started)) if by_hand else "",
+       "pending": ("A gate, and a point recorded by hand, but the repository has not written its "
+                   "own file yet: %s." % ", ".join(pending)) if pending else "",
+       "unread": ("Could not be read, so not drawn: %s." % "; ".join(unread)) if unread else ""}
     return html
 
 
 # ------------------------------------------------------------------ collect
-def _get(url, token, raw=False):
-    """A GitHub read, and an artifact download that must not carry the token.
+def _read_public(url, token=None):
+    """A public file. The token is optional and only buys rate-limit headroom:
+    the files are public, so the page builds with no credential at all."""
+    headers = {"User-Agent": "patuh-coverage", "Accept": "application/vnd.github.raw"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
 
-    The artifact archive redirects to a signed URL on another host, and that
-    host refuses a request carrying an Authorization header (401). curl drops
-    the header across hosts and works; urllib keeps it, so the redirect is
-    followed here by hand and the second request goes without the credential.
+
+def collect(history, owner="irvan-putra", get=None, repos=None, token=None):
+    """Read each repository's own coverage-history.json and merge it in.
+
+    Irvan, app chat 2026-12-26 18:52: the history lives where the work does. A
+    repository with a gate writes its own summary in its own run; this only
+    reads those files, so it needs no credential and nothing expires.
+
+    A repository whose file is missing is named as having no gate - never
+    skipped silently, because a silent skip reads as a clean line.
     """
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            return None
-    opener = urllib.request.build_opener(NoRedirect)
-    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
-                                               "User-Agent": "patuh-coverage",
-                                               "Accept": "application/vnd.github+json"})
-    try:
-        with opener.open(req, timeout=60) as r:
-            body = r.read()
-    except urllib.error.HTTPError as e:
-        if e.code not in (301, 302, 303, 307, 308):
-            raise
-        target = e.headers.get("Location")
-        if not target:
-            raise
-        plain = urllib.request.Request(target, headers={"User-Agent": "patuh-coverage"})
-        with urllib.request.urlopen(plain, timeout=120) as r:
-            body = r.read()
-    return body if raw else json.loads(body.decode("utf-8"))
-
-
-def collect(history, token, owner="irvan-putra"):
-    """One point per repository whose latest run published a coverage report."""
-    added, skipped, no_gate = 0, [], []
-    repos = []
-    for page in (1, 2):
-        repos += _get("%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token)
+    get = get or (lambda url: _read_public(url, token))
+    added, unread = 0, []
+    # A repository whose file could not be read keeps the name it already had:
+    # a partial scan must not drop it from "no gate" and read as a clean line.
+    no_gate = set(history.get("no_gate", []))
+    pending = set(history.get("pending", []))
+    if repos is None:
+        repos = []
+        for page in (1, 2):
+            batch = json.loads(_read_public(
+                "%s/users/%s/repos?type=owner&per_page=100&page=%d" % (GH_API, owner, page), token))
+            repos += [{"name": r["name"], "fork": r.get("fork")} for r in batch]
+    if not repos:
+        # A scan that read nothing must not read as "no repository has a gate".
+        history["unread"] = ["the repository list could not be read, so nothing was collected"]
+        return added, unread, sorted(history.get("no_gate", []))
     for r in sorted(repos, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
         name = r["name"]
+        if name == AGGREGATOR:
+            continue
         try:
-            # Every completed run, not only the green ones: a gate that failed
-            # because coverage is under 100 is exactly the point worth drawing.
-            runs = _get("%s/repos/%s/%s/actions/runs?per_page=20" % (GH_API, owner, name), token)
+            text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                # A point already recorded here but no file yet: the repository
+                # has a gate and has not written its own point. Naming it "no
+                # gate" would be false; dropping it would be silent.
+                if any(p.get("repo") == name for p in history.get("points", [])):
+                    pending.add(name)
+                else:
+                    no_gate.add(name)
+                    pending.discard(name)
+            else:
+                unread.append((name, "HTTP %d" % e.code))
+            continue
         except Exception as e:
-            skipped.append((name, "runs not read: %s" % e)); continue
-        picked = None
-        for run in runs.get("workflow_runs", []):
-            if run.get("status") != "completed":
-                continue
-            if "cover" not in (run.get("name") or "").lower() and "cover" not in (run.get("path") or "").lower():
-                continue
-            try:
-                arts = _get("%s/repos/%s/%s/actions/runs/%d/artifacts" % (GH_API, owner, name, run["id"]), token)
-            except Exception as e:
-                continue
-            # Try each candidate: a repository can publish more than one
-            # archive, and the instrumented one may carry no readable report.
-            cand = [a for a in arts.get("artifacts", []) if "cover" in a["name"].lower()]
-            cand.sort(key=lambda a: (0 if "report" in a["name"].lower() else 1, a["name"]))
-            if not cand:
-                continue
-            picked = (run, cand)
-            break
-        if not picked:
-            no_gate.append(name); continue
-        run, arts = picked
-        counts, art, why = None, None, []
-        for candidate in arts:
-            try:
-                blob = _get(candidate["archive_download_url"], token, raw=True)
-                got = parse_artifact(blob)
-            except Exception as e:
-                why.append("%s: %s" % (candidate["name"], e)); continue
-            if got and any(v is not None for v in got.values()):
-                counts, art = got, candidate
-                break
-            why.append("%s: no known coverage format" % candidate["name"])
-        if not counts:
-            skipped.append((name, "; ".join(why)[:160])); continue
-        point = {"repo": name, "run_id": run["id"], "run_at": run["updated_at"],
-                 "artifact": art["name"], **counts}
-        if append(history, point):
-            added += 1
-    history["no_gate"] = sorted(set(no_gate))
-    return added, skipped, no_gate
+            unread.append((name, str(e)[:120])); continue
+        no_gate.discard(name)
+        pending.discard(name)
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            unread.append((name, "coverage-history.json is not JSON")); continue
+        for p in doc.get("points") or []:
+            point = {"repo": name, "run_id": p.get("run_id"), "run_at": p.get("run_at"),
+                     "statements": p.get("statements"), "branches": p.get("branches"),
+                     "functions": p.get("functions"), "lines": p.get("lines"),
+                     "source": "repo"}
+            if append(history, point):
+                added += 1
+    history["no_gate"] = sorted(no_gate)
+    history["unread"] = ["%s (%s)" % (name, why) for name, why in unread]
+    history["pending"] = sorted(pending)
+    return added, unread, no_gate
 
 
 def main(argv=None):
@@ -329,17 +338,15 @@ def main(argv=None):
     ap.add_argument("--collect", action="store_true")
     ap.add_argument("--render", default=None, help="write the page here")
     ap.add_argument("--owner", default="irvan-putra")
-    ap.add_argument("--token", default=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
+    ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN"),
+                    help="optional: the files are public, this only raises the rate limit")
     args = ap.parse_args(argv)
     history = load(args.history) if os.path.exists(args.history) else {
         "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
         "note": "One point per measured run. Started here; nothing before this date exists.",
         "points": [], "no_gate": []}
     if args.collect:
-        if not args.token:
-            print("coverage: no token, so nothing was collected", file=sys.stderr)
-            return 0
-        added, skipped, no_gate = collect(history, args.token, args.owner)
+        added, skipped, no_gate = collect(history, args.owner, token=args.token)
         save(history, args.history)
         print("coverage: %d point(s) added, %d repositories with no gate, %d unread"
               % (added, len(no_gate), len(skipped)))
