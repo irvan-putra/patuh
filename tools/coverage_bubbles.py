@@ -500,12 +500,14 @@ def main(argv=None):
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
     images[0].save(still)
-    # The whole loop plays in about three seconds (Irvan, app chat 2026-12-26 22:38): every
-    # frame is kept and the delay is what comes down, so the picture does not lose a sample to
-    # gain speed.
-    per_frame = max(200, int(round(3000.0 / max(1, len(images)))))
-    images[0].save(gif, save_all=True, append_images=images[1:], duration=per_frame, loop=0,
-                   optimize=True, disposal=2)
+    # There and back: the timeline plays forward and then the same frames play in reverse, so
+    # the last frame flows into the first instead of jumping (Irvan, app chat 2026-12-26 23:03).
+    # The endpoints are not repeated, so eight samples make fourteen frames.
+    cycle = list(images) + list(reversed(images[1:-1]))
+    # The whole cycle stays near three seconds: every frame is kept and the delay comes down.
+    per_frame = max(150, int(round(3000.0 / max(1, len(cycle)))))
+    cycle[0].save(gif, save_all=True, append_images=cycle[1:], duration=per_frame, loop=0,
+                  optimize=True, disposal=2)
     # The rank is written down beside the commit count it came from, so the table and the
     # chart read one source instead of each deciding for itself (2026-12-26 20:58: the
     # table said "unread" for repositories the chart had ranked).
@@ -520,9 +522,10 @@ def main(argv=None):
         json.dump(history, f, indent=1)
         f.write("\n")
     named = [getattr(i, "named", 0) for i in images]
-    print("bubbles: %d frame(s), %d repositories, %d unread, names %d first / %d last; "
+    print("bubbles: %d frame(s) (%d forward, then back), %d repositories, %d unread, "
+          "names %d first / %d last; "
           "%s is %d bytes"
-          % (len(images), len(rows), len(unread), named[0], named[-1], gif,
+          % (len(cycle), len(images), len(rows), len(unread), named[0], named[-1], gif,
              os.path.getsize(gif)))
     return 0
 
