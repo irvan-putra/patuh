@@ -46,6 +46,17 @@
   },
   "rules": [
     {
+      "id": "outside-owner-read-only",
+      "rule": "Never write to a repository outside irvan-putra: a push, a workflow dispatch and a pin all stay inside the account, and another owner's repository is read-only. The two writes that already happened are named exceptions with the date he said so.",
+      "kind": "check",
+      "check": "patuh:write-owner",
+      "where": [
+        "weekly"
+      ],
+      "repos": "this repository's workflows, tools and guard scripts, where patuh's own writes start",
+      "source": "Irvan, app chat 2026-12-26 09:44: 'yea', after asking how about the rule don't touch organization repos. Exceptions live in conventions.json repo_writes: buat-club/buat-club.github.io (2026-10-24) and python/python-docs-id (2026-11)."
+    },
+    {
       "id": "default-branch",
       "rule": "Every repository's default branch is main, forks included, with no exceptions.",
       "kind": "check",

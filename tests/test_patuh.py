@@ -2585,5 +2585,107 @@ class WorkflowTokenTests(unittest.TestCase):
         self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
 
 
+class RepoWriteTests(unittest.TestCase):
+    """Never write to a repository outside irvan-putra (Irvan, app chat 2026-12-26).
+
+    Reads are left alone: patuh reads other people's public repositories by
+    design. What fails is a write shape that carries another owner - a commit
+    pin, a checkout, a dispatch, an API write or a push - unless the repository
+    is one of the two named exceptions with the date he said so.
+    """
+
+    CONV = {"repo_writes": {"owner": "irvan-putra", "exceptions": [
+        {"repo": "buat-club/buat-club.github.io", "what": "pushed the club site",
+         "approved": "2026-10-24"}]}}
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        os.makedirs(os.path.join(self.root, ".github", "workflows"))
+        os.makedirs(os.path.join(self.root, "tools"))
+        os.makedirs(os.path.join(self.root, "ci"))
+        self.write("ci/push.sh", "git push origin main\n")
+
+    def write(self, rel, text):
+        with open(os.path.join(self.root, rel), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def run_check(self, conv=None):
+        rep = patuh.Report()
+        patuh.check_repo_writes(rep, conv or self.CONV, root=self.root)
+        return rep
+
+    def severities(self, rep, cid="write-owner"):
+        return [s for _, s, c, _ in rep.rows if c == cid]
+
+    def test_a_pin_of_another_owners_workflow_fails(self):
+        self.write(".github/workflows/a.yml",
+                   "      - uses: someone/other/.github/workflows/gate.yml@%s\n" % ("a" * 40))
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_a_pin_inside_the_account_passes(self):
+        self.write(".github/workflows/a.yml",
+                   "      - uses: irvan-putra/patuh/.github/workflows/release-gate.yml@%s\n" % ("a" * 40))
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_tag_pinned_action_is_not_a_write(self):
+        self.write(".github/workflows/a.yml", "      - uses: actions/checkout@v4\n")
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_checkout_of_another_repository_fails(self):
+        self.write(".github/workflows/a.yml",
+                   "        with: { repository: someone/other, path: x }\n")
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_a_named_exception_passes(self):
+        self.write(".github/workflows/a.yml",
+                   "        with: { repository: buat-club/buat-club.github.io, path: x }\n")
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_an_exception_without_a_date_fails(self):
+        conv = {"repo_writes": {"exceptions": [{"repo": "buat-club/buat-club.github.io"}]}}
+        self.write(".github/workflows/a.yml", "      - uses: actions/checkout@v4\n")
+        self.assertIn("FAIL", self.severities(self.run_check(conv)))
+        self.assertNotIn("PASS", self.severities(self.run_check(conv)))
+
+    def test_a_dispatch_to_another_owner_fails(self):
+        self.write(".github/workflows/a.yml",
+                   "        run: gh workflow run deploy.yml --repo someone/other\n")
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_an_api_write_to_another_owner_fails(self):
+        self.write(".github/workflows/a.yml",
+                   "        run: curl -X POST https://api.github.com/repos/someone/other/dispatches\n")
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_a_write_split_over_a_continuation_fails(self):
+        self.write(".github/workflows/a.yml",
+                   "        run: curl -X POST \\\n          https://api.github.com/repos/someone/other/issues\n")
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_a_read_of_another_repository_passes(self):
+        self.write(".github/workflows/a.yml",
+                   "        run: curl -s https://api.github.com/repos/someone/other/contents/x\n")
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_commented_out_write_is_not_a_write(self):
+        self.write(".github/workflows/a.yml",
+                   "#   git push https://github.com/someone/other.git main\n")
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_no_files_fails_rather_than_passing_on_nothing(self):
+        shutil.rmtree(os.path.join(self.root, ".github"))
+        shutil.rmtree(os.path.join(self.root, "tools"))
+        shutil.rmtree(os.path.join(self.root, "ci"))
+        self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_this_repository_writes_only_inside_the_account(self):
+        rep = patuh.Report()
+        with open(os.path.join(patuh.REPO_DIR, "conventions.json"), encoding="utf-8") as f:
+            conv = json.load(f)
+        patuh.check_repo_writes(rep, conv, root=patuh.REPO_DIR)
+        self.assertEqual([], [(c, m) for _, s, c, m in rep.rows if s == "FAIL"])
+
+
 if __name__ == "__main__":
         unittest.main(verbosity=2)
