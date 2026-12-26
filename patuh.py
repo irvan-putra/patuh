@@ -1084,6 +1084,7 @@ def check_registry_coverage(rep, projects, repositories, repo_state=None):
     for name in sorted(current - registered):
         rep.add(name, FAIL, "registry-missing", "owner repository absent from registry")
     absent_unexplained = []
+    gone = []
     for name in sorted(registered - current):
         if by_repo[name].get("visibility") == "private":
             # The listing patuh runs against is public-only; a registered
@@ -1096,6 +1097,8 @@ def check_registry_coverage(rep, projects, repositories, repo_state=None):
             state, detail = "unknown", "no repository lookup available"
         else:
             state, detail = repo_state(name)
+        if state == "gone":
+            gone.append(name)
         if state == "present":
             rep.add(name, INFO, "registry-unlisted",
                     "registered repository exists on GitHub but not in the owner "
@@ -1108,8 +1111,23 @@ def check_registry_coverage(rep, projects, repositories, repo_state=None):
             rep.add(name, REVIEW, "registry-unconfirmed",
                     "could not confirm the registered repository still exists (%s), "
                     "so a deleted entry would not be caught" % detail)
-    if current <= registered and not absent_unexplained:
-        rep.add("(registry)", PASS, "registry-coverage", "%d owner repositories represented; presence is not qualification" % len(current))
+    # The summary row is emitted on every path. On 2026-12-26 it was emitted
+    # only when the registry and the listing agreed, so a run that found a
+    # difference said nothing under this id at all - and the registry read that
+    # silence as a rule whose check never ran (rule-not-run). A check that goes
+    # quiet when it finds something is the same failure as one that skips.
+    missing = current - registered
+    if missing or absent_unexplained:
+        sev = FAIL if missing or gone else WARN
+        rep.add("(registry)", sev, "registry-coverage",
+                "%d owner repositories, %d registered: %d unregistered on GitHub (%s) and %d "
+                "registered but absent from the listing (%s); each is named above"
+                % (len(current), len(registered), len(missing),
+                   ", ".join(sorted(missing)[:6]) or "none",
+                   len(absent_unexplained), ", ".join(absent_unexplained[:6]) or "none"))
+    else:
+        rep.add("(registry)", PASS, "registry-coverage",
+                "%d owner repositories represented; presence is not qualification" % len(current))
 
 
 def check_default_branch(rep, repositories, rule):

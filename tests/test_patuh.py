@@ -757,8 +757,12 @@ class RegistryCoverageTests(unittest.TestCase):
         patuh.check_registry_coverage(r, [{"repo": "removed-repo"}], [],
                                       lambda name: ("gone", ""))
         self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-gone") for row in r.rows))
-        # a deleted entry must not also be reported as covered
-        self.assertFalse(any(row[2] == "registry-coverage" for row in r.rows))
+        # a deleted entry must not be reported as covered, and the summary must
+        # still be there: a check that goes quiet when it finds something reads
+        # as a check that never ran (found 2026-12-26 16:30, rule-not-run).
+        summary = [row for row in r.rows if row[2] == "registry-coverage"]
+        self.assertEqual(1, len(summary))
+        self.assertEqual(patuh.FAIL, summary[0][1])
 
     def test_registered_repo_alive_but_unlisted_is_info(self):
         r = patuh.Report()
