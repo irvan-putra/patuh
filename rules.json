@@ -273,6 +273,17 @@
       "source": "Decided 2026-11-17: one page listing every APK with icons and links (conventions.json gallery)."
     },
     {
+      "id": "workflow-token",
+      "rule": "patuh holds no personal access token: every workflow uses only the run's own token, so no private repository is read and no secret of his is stored here.",
+      "kind": "check",
+      "check": "patuh:workflow-token",
+      "where": [
+        "weekly"
+      ],
+      "repos": "this repository",
+      "source": "Irvan, app chat 2026-12-13: yeah patuh should be about public repositories only... and why need Github token then? - then: yes remove dead secret (patuh-public-only)."
+    },
+    {
       "id": "rules-registry",
       "rule": "Every rule this family agreed on is in this file with the check that enforces it, or with a written reason it is judgement.",
       "kind": "check",

@@ -2191,6 +2191,44 @@ def check_source_tree(rep, proj, conv, workdir, offline):
 
 
 # ---------------------------------------------------------------- rules registry
+def check_workflow_tokens(rep, root=REPO_DIR):
+    """patuh holds no personal token: every workflow uses only the run's own.
+
+    Irvan, app chat 2026-12-13: "yeah patuh should be about public repositories
+    only... and why need Github token then?", then "yes remove dead secret".
+    The run's own GITHUB_TOKEN reads the public listing, and nothing else is
+    stored here, so a second secret name is either a token nobody should have
+    left behind or one that should have been deleted with the private-repo
+    scope it was for.
+
+    Every workflow file is read, not one by name: a secret can be reached from
+    any of them, and the one that was deleted lived in a workflow nobody was
+    looking at. The run's token is spelled secrets.GITHUB_TOKEN, and it is the
+    only secret allowed.
+    """
+    wdir = os.path.join(root, ".github", "workflows")
+    if not os.path.isdir(wdir):
+        rep.add("(patuh)", FAIL, "workflow-token", "no .github/workflows in this repository")
+        return
+    files = sorted(f for f in os.listdir(wdir) if f.endswith((".yml", ".yaml")))
+    if not files:
+        rep.add("(patuh)", FAIL, "workflow-token", "no workflow files, so no token can be checked")
+        return
+    found = []
+    for name in files:
+        text = read(os.path.join(wdir, name))
+        for m in re.finditer(r"secrets\.([A-Za-z_][A-Za-z0-9_]*)", text):
+            if m.group(1) != "GITHUB_TOKEN":
+                found.append("%s reads secrets.%s" % (name, m.group(1)))
+    if found:
+        rep.add("(patuh)", FAIL, "workflow-token",
+                "%d workflow secret(s) that are not the run's own token: %s"
+                % (len(found), "; ".join(sorted(set(found)))))
+    else:
+        rep.add("(patuh)", PASS, "workflow-token",
+                "%d workflows, every one uses only the run's own token" % len(files))
+
+
 RULES_PATH = os.path.join(REPO_DIR, "rules.json")
 _CHECK_REF = re.compile(r"^(patuh:[a-z0-9-]+|script:[A-Za-z0-9._/-]+)$")
 _TRIGGERS = {
@@ -2449,6 +2487,12 @@ def main(argv):
             check_idle_workflows(rep, all_projects, repositories, conv.get("idle_workflows", {"owner": conv["owner"]}))
         except Exception as e:
             rep.add("(registry)", SKIP, "registry-coverage", "live owner inventory not verified: %s" % e)
+        # Its own try: a listing that fails must not hide the token check, and
+        # the registry would read a hidden check as a rule nothing enforces.
+        try:
+            check_workflow_tokens(rep)
+        except Exception as e:
+            rep.add("(patuh)", SKIP, "workflow-token", "workflow tokens not verified: %s" % e)
         rule = conv.get("commit_identity", DEFAULT_COMMIT_IDENTITY)
         if args.only:
             # A scoped run (the release gate's --only app) judges one app, so it
