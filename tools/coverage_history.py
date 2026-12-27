@@ -567,7 +567,7 @@ GATES = {
     "tampung": "tools/coverage-gate.py",
     # A threshold script that fails below 100.
     "bayang": "ci/check-coverage.py", "cacah": "ci/check-coverage.py",
-    "mini-pycon-jkt-site": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
+    "suguh": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
     "pantau": "ci/check-coverage.py", "senyap": "scripts/check-coverage.py",
     "tembung": "ci/check-coverage.py", "unggun": "ci/check-coverage.py",
     # tools/check.sh with the threshold inside it.

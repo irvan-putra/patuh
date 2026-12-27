@@ -1056,8 +1056,8 @@
       "archived": false
     },
     {
-      "app": "mini-pycon-jkt-site",
-      "repo": "mini-pycon-jkt-site",
+      "app": "suguh",
+      "repo": "suguh",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
@@ -1086,8 +1086,8 @@
       "archived": false
     },
     {
-      "app": "mini-pycon-jkt-site",
-      "repo": "mini-pycon-jkt-site",
+      "app": "suguh",
+      "repo": "suguh",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
