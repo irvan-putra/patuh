@@ -725,31 +725,58 @@ def probe_gate(owner, name, raw=None, get=None):
         unknown = True
     else:
         unknown = False
-    # What a workflow actually runs.
+    # What a workflow actually runs, and where it runs it. A run: line names its file relative to
+    # the step's working-directory, and to the job's or workflow's defaults.run.working-directory
+    # when the step sets none. Six repositories keep the app under android/ and say so only there
+    # (nada, sambung, sanggup, semestanya, tagih and tampung, found 2026-12-27: the probe read all
+    # six as ungated while each has a Coverage gate step running coverage-gate.py).
     commands = []
     for path in workflows:
         text = texts.get(path)
         if not isinstance(text, str):
             continue
+        default_wd = ""
+        m = re.search(r"^[ \t]+defaults:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+run:[ \t]*\n"
+                      r"[ \t]+working-directory:[ \t]*(\S+)", text, re.M)
+        if m:
+            default_wd = m.group(1).strip("'\"")
+        step_wd = default_wd
         for line in text.splitlines():
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
+            if stripped.startswith("- "):
+                step_wd = default_wd
+            wd = re.match(r"-?[ \t]*working-directory:[ \t]*(\S+)", stripped)
+            if wd:
+                step_wd = wd.group(1).strip("'\"")
+                continue
             if re.search(r"(^|[-\s])(run|script|command):\s*\S", stripped) or re.search(
                     r"^(?:- )?(?:bash|sh|python3?|node|npx|npm|mise|\$\(|\{|cd |chmod |test |\./)", stripped):
-                commands.append((path, stripped))
+                commands.append((path, stripped, step_wd))
     manual_only = {p: _on_is_dispatch_only(texts.get(p)) for p in workflows}
     manual = False
-    def check_command(path, line):
+    def check_command(path, line, wd=""):
         for script in _RUNS.findall(line):
             script = script.lstrip("./")
             base = script.rsplit("/", 1)[-1]
             if _RATCHET in script:
                 return (path, line, script + " fails a file below its recorded count")
-            body = texts.get(script)
-            if body is None and script in tree:
+            # The file the line names, read where the workflow says it runs: as written, then
+            # under the working-directory, then anywhere in the tree that ends the same way.
+            body = None
+            resolved = script
+            candidates = [script]
+            if wd:
+                candidates.append(wd.rstrip("/") + "/" + script)
+            candidates.extend(p for p in tree if p.endswith("/" + script))
+            for candidate in candidates:
+                if isinstance(texts.get(candidate), str):
+                    resolved, body = candidate, texts[candidate]
+                    break
+            if body is None and resolved in tree:
                 try:
-                    body = read(script)
+                    body = read(resolved)
                 except Exception:
                     body = _UNREAD
             if body is _UNREAD:
@@ -757,9 +784,9 @@ def probe_gate(owner, name, raw=None, get=None):
             if _RECORDER.search(base):
                 continue
             if isinstance(body, str) and _COVER_NAME.search(base) and _reads_like_a_gate(body, base):
-                return (path, line, script)
+                return (path, line, resolved)
             if isinstance(body, str) and base == "check.sh" and _reads_like_a_gate(body, base):
-                return (path, line, script)
+                return (path, line, resolved)
         for group in _GROUP.findall(line) + _MISE.findall(line) + _NPM.findall(line):
             # A group is a gate when the scripts it runs include one that fails on coverage.
             for cfg_path in groups + configs:
@@ -787,8 +814,8 @@ def probe_gate(owner, name, raw=None, get=None):
         return None
 
     gate_workflows = []
-    for path, line in commands:
-        found = check_command(path, line)
+    for path, line, wd in commands:
+        found = check_command(path, line, wd)
         if found:
             gate_workflows.append(path)
             if not all(manual_only.get(p, False) for p in gate_workflows):

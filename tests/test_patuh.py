@@ -4523,6 +4523,69 @@ class CoverageHistoryTests(unittest.TestCase):
         get = self.tree_get([".github/workflows/deploy.yml", "package.json"])
         self.assertFalse(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
 
+    def test_a_gate_under_a_step_working_directory_is_found(self):
+        # nada, sambung, sanggup, semestanya, tagih and tampung keep the app under android/ and
+        # say so in the step, not in the path (found 2026-12-27: the probe read all six as
+        # ungated while each has a Coverage gate step running coverage-gate.py).
+        self.raw_files({
+            ".github/workflows/coverage.yml":
+                "jobs:\n  coverage:\n    steps:\n"
+                "      - name: Coverage gate\n        working-directory: android\n"
+                "        run: python3 tools/coverage-gate.py\n",
+            "android/tools/coverage-gate.py":
+                "import sys\nif short:\n    print('not covered')\n    sys.exit(1)\n",
+        })
+        get = self.tree_get([".github/workflows/coverage.yml", "android/tools/coverage-gate.py"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "nada"),
+                        "the gate is where the step says it runs, not where the path starts")
+
+    def test_a_gate_under_a_job_default_working_directory_is_found(self):
+        self.raw_files({
+            ".github/workflows/coverage.yml":
+                "jobs:\n  coverage:\n    defaults:\n      run:\n"
+                "        working-directory: android\n    steps:\n"
+                "      - run: python3 tools/coverage-gate.py\n",
+            "android/tools/coverage-gate.py":
+                "import sys\nif short:\n    print('not covered')\n    sys.exit(1)\n",
+        })
+        get = self.tree_get([".github/workflows/coverage.yml", "android/tools/coverage-gate.py"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "sambung"),
+                        "a defaults.run working-directory counts for the steps under it")
+
+    def test_a_working_directory_does_not_invent_a_gate(self):
+        self.raw_files({
+            ".github/workflows/coverage.yml":
+                "jobs:\n  coverage:\n    steps:\n      - working-directory: android\n"
+                "        run: python3 tools/coverage-gate.py\n",
+            "android/tools/coverage-gate.py": "print('coverage report written')\n",
+        })
+        get = self.tree_get([".github/workflows/coverage.yml", "android/tools/coverage-gate.py"])
+        self.assertFalse(self.mod.has_gate(get, "irvan-putra", "tumpuk"),
+                         "a file found through the working-directory is still read for an exit")
+
+    def test_an_unreadable_workflow_does_not_hide_the_gate_in_another(self):
+        files = {
+            ".github/workflows/coverage.yml":
+                "jobs:\n  coverage:\n    steps:\n      - working-directory: android\n"
+                "        run: python3 tools/coverage-gate.py\n",
+            "android/tools/coverage-gate.py":
+                "import sys\nif short:\n    print('not covered')\n    sys.exit(1)\n",
+        }
+        real = self.mod._read_raw
+
+        def reader(owner, name, path):
+            if path.endswith("broken.yml"):
+                raise OSError("the read failed")
+            return files.get(path)
+
+        self.mod._read_raw = reader
+        self.addCleanup(setattr, self.mod, "_read_raw", real)
+        get = self.tree_get([".github/workflows/coverage.yml",
+                             ".github/workflows/broken.yml",
+                             "android/tools/coverage-gate.py"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "tagih"),
+                        "one unread file is not an answer about the others")
+
     def test_a_gate_answer_is_cached_and_re_probed_after_a_week(self):
         cache = {}
         calls = []
