@@ -4302,6 +4302,33 @@ class CoverageHistoryTests(unittest.TestCase):
         svg = self.mod._sparkline(pts)
         self.assertEqual(2, svg.count("<polyline"), "a four-day gap must break the line")
 
+    def test_a_repository_the_audit_missed_keeps_its_row(self):
+        # Irvan, 2026-12-27 14:34: an audit that did not list a repository must not shrink the
+        # page, so the set to probe is the fresh list plus what the history already answered.
+        self.history["gated"] = {"kemas": True, "tumpuk": False}
+        self.mod.collect(self.history, get=self.gate_get({}), repos=[{"name": "kemas"}],
+                         check_gates=True)
+        self.assertIn("tumpuk", self.history["gated"],
+                      "the repository the fresh list missed keeps its answer")
+        page = self.mod.render(self.history)
+        self.assertIn('href="https://github.com/irvan-putra/tumpuk"', page)
+
+    def test_a_read_that_fails_keeps_the_last_answer_and_says_so(self):
+        # An API failure shows the last recorded figure rather than dropping the row, and the row
+        # says which it is (Irvan, 2026-12-27 14:34).
+        def get(url):
+            raise urllib.error.HTTPError(url, 503, "no", {}, None)
+        self.history["gated"] = {"kemas": True}
+        self.history["points"] = [self.point(repo="kemas", lines=99.0)]
+        self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}], check_gates=True)
+        self.assertIs(True, self.history["gated"]["kemas"], "the last answer stands")
+        self.assertIn("kemas", self.history["gate_stale"])
+        page = self.mod.render(self.history)
+        start = page.index('href="https://github.com/irvan-putra/kemas"')
+        row = page[start:page.index("</tr>", start)]
+        self.assertIn("last recorded", row, "the row says the figure is not this run's")
+        self.assertIn("99.0%", row, "and still shows the figure")
+
     def test_the_count_at_the_top_is_against_every_repository_not_only_the_gated_ones(self):
         # Irvan, 2026-12-27 14:05: the headline reads against everything he owns, so a repository
         # with no gate is in the denominator and one the probe could not read is not.

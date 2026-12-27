@@ -359,6 +359,7 @@ def render(history, generated_at=None):
     # repository, and the page says which those are.
     measured = history.get("gated") or {}
     gate_unread = sorted(history.get("gate_unread") or [])
+    stale = set(history.get("gate_stale") or [])
     # Every repository the probe answered is a row and a denominator, gated or not: the page is a
     # list of what he owns, not of the ones that happen to have a gate (Irvan, 2026-12-27 14:05).
     # A repository the probe could not read keeps its row and says unknown; it is not counted in
@@ -420,6 +421,12 @@ def render(history, generated_at=None):
                 if repo in pending and why_clause(repo):
                     return '<span class="muted">%s</span>' % why_clause(repo)
                 return '<span class="muted">-</span>'
+            if repo in stale:
+                # The read failed this run, so the figure is the last one recorded. Say so in the
+                # cell rather than letting the page look fresher than it is (Irvan, 2026-12-27 14:34).
+                if p.get("lines") is not None:
+                    return '%s%% <span class="muted">last recorded; this run could not read it</span>' % p["lines"]
+                return '<span class="muted">last recorded; this run could not read it</span>'
             if not p.get("lines_total"):
                 # A percentage of nothing is not a measurement: a point with no measurable lines
                 # must not read as zero (Irvan, app chat 2026-12-27 00:42).
@@ -1237,11 +1244,15 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     cache = history.setdefault("gates", {})
     gated_now = {}
     gate_unread = []
+    stale = []
     has_tests = {}
+    # The set to probe is the fresh list plus everything the committed history already answered:
+    # an audit that missed a repository must not shrink the page (Irvan, 2026-12-27 14:34).
+    known_gated = dict(history.get("gated") or {})
     # patuh itself is probed like the rest: the page lists what he owns, and its own gate is one
     # of them. It stays out of the points loop above, where a point would be the page measuring
     # itself (Irvan, 2026-12-27 14:05).
-    for name in sorted({r["name"] for r in repos}):
+    for name in sorted({r["name"] for r in repos} | set(known_gated)):
         # One tree read per repository, used twice: the probe reads it for the gate, and
         # tree_has_tests reads it for whether there are tests to gate.
         try:
@@ -1253,16 +1264,26 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             tree = None
         has_tests[name] = tree_has_tests(tree or [])
         if tree is None:
-            gate_unread.append(name)
+            # A read that failed keeps the answer the committed history already had, and the row
+            # says the figure is last recorded rather than this run's. A repository with no
+            # earlier answer says unknown; nothing is invented either way.
+            if name in known_gated:
+                gated_now[name] = known_gated[name]
+                stale.append(name)
+            else:
+                gate_unread.append(name)
             continue
         answer = gate_of(get, owner, name, cache, tree=tree)
         if answer is None:
-            # The probe could not tell. The row says unknown; nothing stands in for the answer,
-            # because a hand note presented as a measurement is what this page was fixed to stop.
-            gate_unread.append(name)
+            if name in known_gated:
+                gated_now[name] = known_gated[name]
+                stale.append(name)
+            else:
+                gate_unread.append(name)
             continue
         gated_now[name] = answer
     history["gated"] = gated_now
+    history["gate_stale"] = sorted(stale)
     history["gate_unread"] = gate_unread
     history["has_tests"] = has_tests
     # Why each gated repository with no point has none: a red gate records nothing, and the
