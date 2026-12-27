@@ -320,6 +320,20 @@ class ForkNameTests(unittest.TestCase):
         rows = self.run_check([], {"p": OSError("404")}, [{"repo": "p", "fork": True}])
         self.assertEqual([row[0:2] for row in rows], [("p", patuh.FAIL)])
 
+    def test_a_registered_entry_the_listing_already_carried_is_not_judged_twice(self):
+        """The registry loop only reaches forks the listing did not: a fork seen
+        in the listing, and a registered entry that is not a fork, are stepped
+        over rather than checked a second time."""
+        rows = self.run_check([{"name": "a", "fork": True}], {"a": "b"},
+                              projects=[{"repo": "a", "fork": True}, {"repo": "n", "fork": False}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_two_registered_forks_are_both_judged(self):
+        rows = self.run_check([], {"a": "z", "b": "y"},
+                              projects=[{"repo": "a", "fork": True}, {"repo": "b", "fork": True}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("2 public forks", rows[0][3])
+
     def test_registry_stores_no_upstream_names(self):
         path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "projects.json")
         with open(path, encoding="utf-8") as f:
@@ -1821,6 +1835,13 @@ class IdleWorkflowTests(unittest.TestCase):
             {("repo", "p"): OSError("would 404 without access")},
             projects=[{"repo": "p", "visibility": "private"}])
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
+
+    def test_a_registered_public_repo_is_not_an_exclusion(self):
+        """This loop names only the private repositories the listing cannot
+        carry: a public entry is not excluded and not read a second time."""
+        rows = self.run_check([], {}, projects=[{"repo": "q", "visibility": "public"}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("0 private excluded", rows[0][3])
 
 
 class BranchDriftTests(unittest.TestCase):
@@ -4444,6 +4465,16 @@ class CrossRunCacheTests(unittest.TestCase):
         self.read("patuh")
         self.assertEqual(1, len(self.calls), "the reloaded cache did not answer the read")
 
+    def test_a_cache_file_that_is_not_a_document_is_left_alone(self):
+        """The cache file is whatever a previous run or a hand edit left behind:
+        a value that is not a dict has nowhere to hold the reads, so it is not
+        written into and nothing raises."""
+        patuh._FILE_CACHE[("https://api.github.com/x", None)] = b"body"
+        patuh.save_file_cache(None)
+        patuh.save_file_cache(["not", "a", "dict"])
+        self.assertIn(("https://api.github.com/x", None), patuh._FILE_CACHE,
+                      "a save into a non-dict must not disturb the in-memory reads")
+
     def test_an_issue_read_is_not_cached_across_runs(self):
         patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
         patuh.api_get("https://api.github.com/repos/irvan-putra/patuh/issues?state=open")
@@ -6628,6 +6659,18 @@ class PackagedIcon(unittest.TestCase):
     def test_an_entry_that_is_not_an_image_is_passed_over(self):
         apk = self.apk({"res/aB.png": b"not a png at all", "res/cD.png": self.png(192)})
         rows = self.rows(apk)
+        self.assertIn("192px", rows["apk-icon"][1])
+
+    def test_a_small_or_oblong_png_is_not_a_launcher_candidate(self):
+        """The obfuscated-path fallback takes square PNGs of at least 144px: a
+        small square and an oblong one are stepped over, and the real icon is
+        still the one that gets measured."""
+        oblong = io.BytesIO()
+        self.Image.new("RGBA", (200, 100), (58, 140, 100, 255)).save(oblong, "PNG")
+        apk = self.apk({"res/aB.png": self.png(96), "res/eF.png": oblong.getvalue(),
+                        "res/cD.png": self.png(192)})
+        rows = self.rows(apk)
+        self.assertEqual(rows["apk-icon"][0], patuh.INFO)
         self.assertIn("192px", rows["apk-icon"][1])
 
     def test_an_apk_with_no_icon_at_all_fails(self):
