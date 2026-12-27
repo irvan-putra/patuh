@@ -6958,6 +6958,52 @@ class UpstreamContact(unittest.TestCase):
         text = self.run_check([{"repo": "alpha"}], items=[])
         self.assertIn("0 forks checked against 1 approved items", text)
 
+class IdentityRules(unittest.TestCase):
+    """_edits, _plain_local, maintainer_shaped_identity and unowned_identity: the
+    rules that decide whether a commit identity belongs to somebody."""
+
+    RULE = {"verified_emails": ["irvan@vanipy.com"], "maintainer_names": ["Irvan Putra"],
+            "bot_patterns": ["[bot]", "actions@github.com"]}
+
+    def test_the_edit_distance_is_the_plain_one(self):
+        self.assertEqual(patuh._edits("same", "same"), 0)
+        self.assertEqual(patuh._edits("", ""), 0)
+        self.assertEqual(patuh._edits("abc", ""), 3)
+        self.assertEqual(patuh._edits("", "abc"), 3)
+        self.assertEqual(patuh._edits("irvan", "irvn"), 1)
+        self.assertEqual(patuh._edits("irvan", "ivan"), 1)
+        self.assertEqual(patuh._edits("irvan", "xxxxx"), 5)
+
+    def test_a_local_part_is_compared_without_dots_or_a_tag(self):
+        self.assertEqual(patuh._plain_local("irvan.putra"), "irvanputra")
+        self.assertEqual(patuh._plain_local("irvan+github"), "irvan")
+        self.assertEqual(patuh._plain_local("irvan.putra+ci"), "irvanputra")
+
+    def test_a_near_miss_of_the_maintainers_address_is_refused(self):
+        self.assertIn("one or two edits from the maintainer's address",
+                      patuh.maintainer_shaped_identity("x", "irvan@vanipy.com".replace("irvan", "irvn"), self.RULE))
+        # four edits away, so the distance rule does not catch it: only the dots do
+        self.assertIn("with the dots or a tag changed",
+                      patuh.maintainer_shaped_identity("x", "i.r.v.a.n@vanipy.com", self.RULE))
+        self.assertIn("with the dots or a tag changed",
+                      patuh.maintainer_shaped_identity("x", "irvan+github@vanipy.com", self.RULE))
+        self.assertIn("the maintainer's own name",
+                      patuh.maintainer_shaped_identity("Irvan-Putra", "someone@example.com", self.RULE))
+        self.assertIsNone(patuh.maintainer_shaped_identity("Someone", "someone@example.com", self.RULE))
+
+    def test_an_identity_belongs_to_somebody_only_when_the_family_knows_it(self):
+        rule = self.RULE
+        self.assertIsNone(patuh.unowned_identity("Irvan", "irvan@vanipy.com", rule))
+        self.assertIn("not a contributor of his own repository",
+                      patuh.unowned_identity("Irvan", "i.r.v.a.n@vanipy.com", rule))
+        self.assertIsNone(patuh.unowned_identity("A Friend", "friend@example.com", rule,
+                                                 recorded=["friend@example.com"]))
+        self.assertIsNone(patuh.unowned_identity("dependabot[bot]", "bot@example.com", rule))
+        self.assertEqual(patuh.unowned_identity("Nobody", "", rule),
+                         "no address at all, so GitHub links the commit to nobody")
+        self.assertIn("an address nobody here owns",
+                      patuh.unowned_identity("Nobody", "nobody@example.com", rule))
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
