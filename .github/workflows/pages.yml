@@ -91,7 +91,28 @@ jobs:
         # numbers rather than the committed file's snapshot (2026-12-27 00:11).
         # --report: the audit's own rows are counted so a build that did not judge every
         # check says so on the page instead of looking clean (Irvan, 2026-12-27).
-        run: python3 tools/coverage_history.py --render site/coverage.html --collected --require-aggregate-fresh --report report.json
+        # No --require-aggregate-fresh here: a build that refuses to write the page because its
+        # input is old turns a delayed aggregate into a missing page, and a reader cannot tell
+        # "no data" from "the job did not run" (Irvan, 2026-12-27 21:41). The page states the
+        # moment its data was collected and the moment the gate answers were read, and the step
+        # below says how old the aggregate is, so staleness shows as staleness.
+        run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json
+      - name: say how old the aggregate is
+        # A warning rather than a failure: this build's own job is to publish, and a red build
+        # skips the deploy in this workflow's shape, which would put the page back to missing.
+        run: |
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          import coverage_history as ch
+          age = ch.aggregate_age_hours(ch.load("coverage-history.json"))
+          if age is None:
+              print("::warning::the aggregate records no moment, so the page states none")
+          elif age > 2:
+              print("::warning::the aggregate is %.1f hours old, so the page is that far behind" % age)
+          else:
+              print("aggregate is %.1f hours old" % age)
+          PY
       - name: The report page runs without throwing
         # Drives the rendered page in a real browser for a minute: a page whose own script throws
         # shows a reader a blank block and passes every other check here. The binary is pinned in

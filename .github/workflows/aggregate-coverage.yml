@@ -12,6 +12,14 @@
 name: aggregate coverage
 
 on:
+  # Discovery is the schedule that actually fires: it has run on its cron for weeks, while a
+  # workflow added today has produced no scheduled run at all (measured 2026-12-27 21:40: this
+  # workflow had total_count 1, its own hand dispatch, while discovery had 33). The aggregate
+  # reads the registry discovery writes, so it runs when discovery finishes rather than waiting
+  # for a scheduler that has not picked this file up. The cron stays for the day it does.
+  workflow_run:
+    workflows: ["patuh repo discovery"]
+    types: [completed]
   schedule:
     # Hourly, a few minutes past, so the page is at most an hour behind a repository's own record.
     - cron: "23 * * * *"
