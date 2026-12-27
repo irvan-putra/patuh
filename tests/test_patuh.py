@@ -7597,6 +7597,60 @@ class IsoTimestamps(unittest.TestCase):
         self.assertIsNone(patuh._parse_iso(None))
         self.assertIsNone(patuh._parse_iso("not a date"))
 
+class RoadmapSection(unittest.TestCase):
+    """roadmap_section, issue_is_recorded and _repo_file: reading a README's
+    Roadmap section, deciding whether an issue is in it, and reading the file
+    itself when the API will not serve it."""
+
+    def test_the_section_ends_at_the_next_heading_of_the_same_level(self):
+        text = ("# Project\n\n## Roadmap\n\n- #1 one\n- #2 two\n\n### detail\n\nmore\n"
+                "\n## Elsewhere\n\nnot this\n")
+        self.assertEqual(patuh.roadmap_section(text), "- #1 one\n- #2 two\n\n### detail\n\nmore")
+
+    def test_a_readme_with_no_roadmap_heading_has_no_section(self):
+        self.assertIsNone(patuh.roadmap_section("# Project\n\nnothing to see\n"))
+        self.assertIsNone(patuh.roadmap_section(""))
+        self.assertIsNone(patuh.roadmap_section(None))
+
+    def test_the_heading_is_matched_at_any_level_and_case(self):
+        for heading in ("# ROADMAP", "## roadmap", "### Roadmap"):
+            self.assertEqual(patuh.roadmap_section(heading + "\n- #1 one\n"), "- #1 one")
+
+    def test_an_issue_is_recorded_by_number_or_by_title(self):
+        issue = {"number": 7, "title": "the widget: it wobbles!"}
+        self.assertTrue(patuh.issue_is_recorded(issue, "- #7 the widget"))
+        self.assertTrue(patuh.issue_is_recorded(issue, "- the widget it wobbles"),
+                        "punctuation and case do not matter")
+        self.assertFalse(patuh.issue_is_recorded(issue, "- #8 something else"))
+        self.assertFalse(patuh.issue_is_recorded(issue, ""))
+        self.assertFalse(patuh.issue_is_recorded({"number": 7, "title": ""}, "- nothing"),
+                         "an issue with no title is only recorded by its number")
+
+    def test_the_file_is_read_through_the_api_first_and_raw_as_the_fallback(self):
+        calls = []
+
+        def get(url):
+            calls.append(("get", url))
+            return {"content": base64.b64encode(b"from the api\n").decode()}
+
+        def fetch(url):
+            calls.append(("fetch", url))
+            return b"from raw\n"
+
+        self.assertEqual(patuh._repo_file(get, fetch, "me", "a", "README.md"), "from the api\n")
+
+        def get_fails(url):
+            raise RuntimeError("403")
+
+        self.assertEqual(patuh._repo_file(get_fails, fetch, "me", "a", "README.md"), "from raw\n")
+        self.assertIn(("fetch", "https://raw.githubusercontent.com/me/a/main/README.md"), calls)
+
+        def fetch_fails(url):
+            raise RuntimeError("404")
+
+        self.assertIsNone(patuh._repo_file(get_fails, fetch_fails, "me", "a", "README.md"),
+                          "unreadable both ways is None, not an empty document")
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
