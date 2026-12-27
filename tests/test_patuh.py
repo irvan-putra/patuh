@@ -3421,6 +3421,47 @@ class RoadmapBudgetTests(unittest.TestCase):
     def test_a_repository_with_a_board_is_not_counted(self):
         self.assertEqual(["PASS"], self.severities(self.run_check(40, has_board=True)))
 
+    def test_no_post_and_no_token_is_a_skip(self):
+        saved = patuh.GH_TOKEN
+        patuh.GH_TOKEN = ""
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved)
+        rep = patuh.Report()
+        patuh.check_roadmap_budget(rep, [{"name": "daya"}], self.RULE)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.SKIP)])
+        self.assertIn("no token", rep.rows[0][3])
+
+    def test_no_post_with_a_token_asks_the_api(self):
+        saved_token, saved_post = patuh.GH_TOKEN, patuh.api_post
+        patuh.GH_TOKEN = "t"
+        calls = []
+
+        def fake_post(url, payload, token):
+            calls.append((url, payload, token))
+            return {"data": {"repository": {"issues": {"nodes": []}, "projectsV2": {"nodes": []}}}}
+
+        patuh.api_post = fake_post
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved_token)
+        self.addCleanup(setattr, patuh, "api_post", saved_post)
+        rep = patuh.Report()
+        patuh.check_roadmap_budget(rep, [{"name": "daya"}], self.RULE)
+        self.assertEqual(1, len(calls), "the built-in poster is used when none is passed")
+        self.assertTrue(calls[0][0].endswith("/graphql"))
+
+    def test_a_fork_is_outside_the_count(self):
+        def post(query, variables):
+            raise AssertionError("a fork is not read")
+        rep = patuh.Report()
+        patuh.check_roadmap_budget(rep, [{"name": "f", "fork": True}], self.RULE, post=post)
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_a_graphql_error_fails_closed(self):
+        def post(query, variables):
+            return {"errors": [{"message": "boom"}]}
+        rep = patuh.Report()
+        patuh.check_roadmap_budget(rep, [{"name": "daya"}], self.RULE, post=post)
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("not proven", rep.text())
+
 
 class IssueSourceTests(unittest.TestCase):
     """Two open issues from the same ask are shown together (Irvan, 2026-12-26 10:55)."""
@@ -3448,6 +3489,52 @@ class IssueSourceTests(unittest.TestCase):
         rep = self.run_check([self.issue(1, "From: one ask\n"), self.issue(2, "From: another ask\n")])
         self.assertEqual([], [m for _, s, c, m in rep.rows if s == "INFO"])
         self.assertIn("PASS", [s for _, s, c, _ in rep.rows if c == "issue-sources"])
+
+    def test_no_post_and_no_token_is_a_skip(self):
+        saved = patuh.GH_TOKEN
+        patuh.GH_TOKEN = ""
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved)
+        rep = patuh.Report()
+        patuh.check_issue_sources(rep, [{"name": "patuh"}], self.RULE)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.SKIP)])
+        self.assertIn("no token", rep.rows[0][3])
+
+    def test_no_post_with_a_token_asks_the_api(self):
+        saved_token, saved_post = patuh.GH_TOKEN, patuh.api_post
+        patuh.GH_TOKEN = "t"
+        calls = []
+
+        def fake_post(url, payload, token):
+            calls.append((url, payload, token))
+            return {"data": {"repository": {"issues": {"nodes": []}}}}
+
+        patuh.api_post = fake_post
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved_token)
+        self.addCleanup(setattr, patuh, "api_post", saved_post)
+        rep = patuh.Report()
+        patuh.check_issue_sources(rep, [{"name": "patuh"}], self.RULE)
+        self.assertEqual(1, len(calls), "the built-in poster is used when none is passed")
+        self.assertTrue(calls[0][0].endswith("/graphql"))
+        self.assertEqual("t", calls[0][2])
+
+    def test_a_fork_is_outside_the_grouping(self):
+        def post(query, variables):
+            raise AssertionError("a fork is not read")
+        rep = patuh.Report()
+        patuh.check_issue_sources(rep, [{"name": "f", "fork": True}], self.RULE, post=post)
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_a_graphql_error_is_reported_as_unread(self):
+        def post(query, variables):
+            return {"errors": [{"message": "rate limited"}]}
+        rep = patuh.Report()
+        patuh.check_issue_sources(rep, [{"name": "patuh"}], self.RULE, post=post)
+        self.assertEqual("SKIP", [s for _, s, c, _ in rep.rows if c == "issue-sources"][0])
+        self.assertIn("rate limited", rep.text())
+
+    def test_an_empty_source_after_the_from_line_is_not_grouped(self):
+        rep = self.run_check([self.issue(1, "From:   \n"), self.issue(2, "From:   \n")])
+        self.assertEqual([], [m for _, s, c, m in rep.rows if s == "INFO"])
 
     def test_an_issue_with_no_from_line_is_not_grouped(self):
         rep = self.run_check([self.issue(1, "no lines"), self.issue(2, "no lines either")])
@@ -3494,6 +3581,23 @@ class UnitTestsFirstTests(unittest.TestCase):
                                      get=lambda url: self.fail("read %s" % url))
         self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
         self.assertIn("names no start", rep.rows[0][3])
+
+    def test_a_push_that_touched_real_code_fails_it(self):
+        """A commit since the rule that touched something other than the roadmap
+        is the repository going back to work, so the rule fails it now."""
+        def get(url):
+            if "/git/trees/" in url:
+                return {"tree": [{"path": "tests/browser/a.test.cjs", "type": "blob"}]}
+            if "/commits?" in url:
+                return [{"sha": "abc"}]
+            if url.endswith("/commits/abc"):
+                return {"files": [{"filename": "README.md"}, {"filename": "core/engine.js"}]}
+            raise RuntimeError("404")
+
+        rep = patuh.Report()
+        patuh.check_unit_tests_first(rep, [{"name": "denting", "pushed_at": "2026-12-26T11:30:00+07:00"}],
+                                     self.RULE, get=get)
+        self.assertIn("FAIL", self.severities(rep))
 
     def test_a_fork_is_outside_the_classification(self):
         rep = patuh.Report()
