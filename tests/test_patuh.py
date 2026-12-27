@@ -6078,6 +6078,189 @@ class PackagedIcon(unittest.TestCase):
         rows = self.rows(self.apk({"res/values/strings.xml": b"<resources/>"}))
         self.assertEqual(rows["apk-icon"], (patuh.FAIL, "no launcher icon found inside APK"))
 
+class Plumbing(unittest.TestCase):
+    """The small pieces every check stands on: the rate-limit note, api_get,
+    ensure_clone, remote_head, source_key and the cache files."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.saved = {"urlopen": patuh.urllib.request.urlopen, "subprocess": patuh.subprocess,
+                      "GH_TOKEN": patuh.GH_TOKEN, "RATE_LIMIT": dict(patuh.RATE_LIMIT)}
+        self.addCleanup(self.restore)
+        patuh.RATE_LIMIT.update({"hit": False, "detail": ""})
+
+    def restore(self):
+        patuh.urllib.request.urlopen = self.saved["urlopen"]
+        patuh.subprocess = self.saved["subprocess"]
+        patuh.GH_TOKEN = self.saved["GH_TOKEN"]
+        patuh.RATE_LIMIT.update(self.saved["RATE_LIMIT"])
+
+    def http_error(self, code, headers=None):
+        import email.message
+        hdrs = email.message.Message()
+        for key, value in (headers or {}).items():
+            hdrs[key] = value
+        return urllib.error.HTTPError("https://api.github.com/x", code, "refused", hdrs, None)
+
+    def test_the_rate_limit_note_reads_the_headers_and_the_status(self):
+        patuh._note_rate_limit(self.http_error(403, {"x-ratelimit-remaining": "0",
+                                                     "x-ratelimit-reset": "1700000000"}))
+        self.assertTrue(patuh.RATE_LIMIT["hit"])
+        self.assertIn("resets at 1700000000", patuh.RATE_LIMIT["detail"])
+
+        patuh.RATE_LIMIT.update({"hit": False, "detail": ""})
+        patuh._note_rate_limit(self.http_error(429))
+        self.assertTrue(patuh.RATE_LIMIT["hit"])
+        self.assertNotIn("resets", patuh.RATE_LIMIT["detail"])
+
+        patuh.RATE_LIMIT.update({"hit": False, "detail": ""})
+        patuh._note_rate_limit(self.http_error(500))
+        self.assertFalse(patuh.RATE_LIMIT["hit"], "a server error is not a spent budget")
+
+    def test_a_refusal_with_unreadable_headers_is_not_a_rate_limit(self):
+        class BadHeaders:
+            def get(self, key, default=None):
+                raise RuntimeError("no headers here")
+
+        class Refusal:
+            headers = BadHeaders()
+            code = None
+
+        patuh._note_rate_limit(Refusal())
+        self.assertFalse(patuh.RATE_LIMIT["hit"])
+
+    def test_api_get_returns_json_and_raises_a_rate_limit(self):
+        seen = {}
+
+        class Response:
+            def read(self):
+                return b'{"ok": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            seen["req"] = req
+            return Response()
+
+        patuh.GH_TOKEN = "a-token"
+        patuh.urllib.request.urlopen = fake
+        self.assertEqual(patuh.api_get("https://api.github.com/plumbing-one"), {"ok": True})
+        self.assertEqual(seen["req"].get_header("Authorization"), "Bearer a-token")
+
+        patuh.GH_TOKEN = ""
+        patuh.api_get("https://api.github.com/plumbing-two")
+        self.assertIsNone(seen["req"].get_header("Authorization"),
+                          "no token, no authorization header")
+
+        def refused(req, timeout=None):
+            raise self.http_error(403, {"x-ratelimit-remaining": "0"})
+
+        patuh.urllib.request.urlopen = refused
+        with self.assertRaises(urllib.error.HTTPError):
+            patuh.api_get("https://api.github.com/plumbing-three")
+        self.assertTrue(patuh.RATE_LIMIT["hit"], "the refusal is recorded as the rate limit it is")
+
+    def test_ensure_clone_reuses_then_clones_then_falls_back_to_the_cache(self):
+        workdir = os.path.join(self.dir, "work")
+        os.makedirs(os.path.join(workdir, "alpha", ".git"))
+        self.assertEqual(patuh.ensure_clone("vanipy", "alpha", workdir, True),
+                         os.path.join(workdir, "alpha"))
+
+        calls = []
+
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(args, **k):
+                calls.append(args)
+                os.makedirs(os.path.join(workdir, "beta", ".git"))
+
+        patuh.subprocess = Fake
+        self.assertEqual(patuh.ensure_clone("vanipy", "beta", workdir, False),
+                         os.path.join(workdir, "beta"))
+        self.assertIn("https://github.com/vanipy/beta", calls[0])
+
+        cached = os.path.join(self.dir, "already-here")
+        os.makedirs(cached)
+        self.assertEqual(patuh.ensure_clone("vanipy", "gamma", workdir, True, cache_repo=cached), cached)
+
+    def test_remote_head_reads_ls_remote_and_says_nothing_when_it_cannot(self):
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(args, **k):
+                class Out:
+                    stdout = "abc1234def\tHEAD\n"
+                return Out()
+
+        patuh.subprocess = Fake
+        self.assertEqual(patuh.remote_head("vanipy", "alpha"), "abc1234def")
+
+        class Empty:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(args, **k):
+                class Out:
+                    stdout = ""
+                return Out()
+
+        patuh.subprocess = Empty
+        self.assertIsNone(patuh.remote_head("vanipy", "alpha"))
+
+        class Broken:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(args, **k):
+                raise subprocess.CalledProcessError(128, "git")
+
+        patuh.subprocess = Broken
+        self.assertIsNone(patuh.remote_head("vanipy", "alpha"))
+
+    def test_the_source_key_covers_the_commit_the_rules_and_the_checker(self):
+        conv = {"owner": "vanipy"}
+        proj = {"app": "alpha", "repo": "alpha"}
+        self.assertIsNone(patuh.source_key(conv, proj, None), "no commit, no key")
+        key = patuh.source_key(conv, proj, "abc1234")
+        self.assertEqual(len(key), 64)
+        self.assertEqual(key, patuh.source_key(conv, proj, "abc1234"))
+        self.assertNotEqual(key, patuh.source_key(conv, proj, "def5678"))
+        self.assertNotEqual(key, patuh.source_key(conv, dict(proj, module="wear"), "abc1234"))
+        self.assertNotEqual(key, patuh.source_key(dict(conv, owner="other"), proj, "abc1234"))
+
+    def test_the_cache_file_is_read_leniently_and_written_atomically_enough(self):
+        self.assertIsNone(patuh.load_cache(None))
+        missing = os.path.join(self.dir, "nothing.json")
+        self.assertEqual(patuh.load_cache(missing), {})
+        not_a_dict = os.path.join(self.dir, "list.json")
+        with open(not_a_dict, "w", encoding="utf-8") as f:
+            f.write("[1, 2, 3]")
+        self.assertEqual(patuh.load_cache(not_a_dict), {})
+        good = os.path.join(self.dir, "cache.json")
+        patuh.save_cache(good, {"repos": {}})
+        with open(good, encoding="utf-8") as f:
+            written = f.read()
+        self.assertEqual(json.loads(written), {"repos": {}})
+        self.assertTrue(written.endswith("\n"))
+        patuh.save_cache(None, {"repos": {}})
+        patuh.save_cache(good, None)
+
+        blocker = os.path.join(self.dir, "blocker")
+        with open(blocker, "w", encoding="utf-8") as f:
+            f.write("a file where a directory would go")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            patuh.save_cache(os.path.join(blocker, "cache.json"), {"repos": {}})
+        self.assertIn("cache not saved", err.getvalue())
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
