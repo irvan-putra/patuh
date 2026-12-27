@@ -153,6 +153,13 @@ class Parsing(unittest.TestCase):
             'val appVersionName = "0.1.1"\ndefaultConfig { versionName = appVersionName }'),
             (None, "0.1.1"))
 
+    def test_a_version_indirection_with_no_definition_reads_as_nothing(self):
+        # versionName = someProperty, and no val/def for someProperty anywhere:
+        # the file states no version this reader can prove
+        with tempfile.NamedTemporaryFile("w", suffix=".gradle", delete=False) as f:
+            f.write('applicationId "com.vanipy.x"\nversionName = missingProperty\n')
+        self.assertEqual(patuh.parse_gradle(f.name), ("com.vanipy.x", None))
+
     def test_manifest(self):
         with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as f:
             f.write('<manifest><uses-permission android:name="android.permission.CAMERA"/>'
@@ -6824,6 +6831,14 @@ class SmallHelpers(unittest.TestCase):
         self.assertEqual(patuh.resolve_string(self.dir, "app", "@drawable/ic_launcher"),
                          "@drawable/ic_launcher")
 
+    def test_a_non_xml_file_in_values_is_passed_over(self):
+        vals = os.path.join(self.dir, "app", "src", "main", "res", "values")
+        os.makedirs(vals, exist_ok=True)
+        with open(os.path.join(vals, "notes.txt"), "w", encoding="utf-8") as f:
+            f.write("not a resource file")
+        self.values("<resources><string name=\"app_name\">alpha</string></resources>")
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "alpha")
+
     def test_a_string_reference_resolves_or_stays_a_reference(self):
         self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "@string/app_name",
                          "no values directory yet")
@@ -6977,6 +6992,13 @@ class TestPaths(unittest.TestCase):
         rows = self.rows()
         self.assertEqual(rows["test-paths"][0], patuh.SKIP)
         self.assertIn("no test sources", rows["test-paths"][1])
+
+    def test_a_resource_file_in_a_test_directory_is_not_a_test_source(self):
+        self.write("app/src/test/A.kt", "val x = 1\n")
+        self.write("app/src/test/notes.txt", "a resource, not a test\n")
+        rows = self.rows()
+        self.assertEqual(rows["test-paths"][0], patuh.PASS)
+        self.assertIn("1 test source file(s)", rows["test-paths"][1])
 
     def test_a_clean_test_source_passes_with_its_count(self):
         self.write("app/src/test/A.kt", "val x = 1\n")
