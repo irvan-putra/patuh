@@ -591,6 +591,7 @@ def render(history, generated_at=None, judged=None):
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
 <p class="stamp">%(probe)s</p>
+<p class="stamp">%(aggregated)s</p>
 <div class="table-scroll">
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Repository</th><th scope="col" role="columnheader">Lines over time</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Commits</th></tr></thead>
@@ -611,6 +612,9 @@ def render(history, generated_at=None, judged=None):
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
+       "aggregated": ("the points were collected from the repositories %s"
+                      % _probe_stamp(history.get("aggregated_at")))
+                     if history.get("aggregated_at") else "",
        "probe": ("the gate answers this table lists were recorded %s"
                  % _probe_stamp(history.get("gate_probe_on"))) if history.get("gate_probe_on") else "",
        "shapes": ('<ul class="key">%s%s</ul>' % (

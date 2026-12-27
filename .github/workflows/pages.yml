@@ -75,23 +75,10 @@ jobs:
         # || true: FAIL findings must still publish - the page is how they are seen.
       - name: render the table page
         run: python3 tools/render_report.py report.json site/index.html projects.json
-      - name: read each repository's own coverage file
-        # The history lives where the work does (Irvan, app chat 2026-12-26 18:52): each
-        # repository with a gate writes its own point in its own run, and this only reads
-        # those public files. The run's own token is rate-limit headroom, not access.
-        #
-        # --check-gates probes every repository for a gate, which is what makes the page's
-        # gate column a measurement rather than a remembered list. It costs a tree read per
-        # repository, so it runs on the schedule and on demand; every other build reads the
-        # cached answer, which the probe refreshes when it is a week old.
-        env:
-          CHECK_GATES: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-        run: |
-          if [ "$CHECK_GATES" = "true" ]; then
-            python3 tools/coverage_history.py --collect --check-gates
-          else
-            python3 tools/coverage_history.py --collect
-          fi
+      # The fan-out is not here any more. One scheduled job (aggregate-coverage.yml) reads each
+      # repository's own coverage-history.json and commits the aggregate; this build renders that
+      # file and makes no per-repository read at all, which is what makes a page build cheap and
+      # what keeps one unreadable repository from stopping a publish (Irvan, 2026-12-27 19:37).
       - name: draw the bubble chart, still and animated
         # Coverage against activity, sized by lines of code, pie by language, ring by gate
         # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.

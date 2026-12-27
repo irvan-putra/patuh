@@ -1,0 +1,66 @@
+# The page's aggregate, built once on a schedule instead of on every build.
+#
+# Reading ninety repositories' own coverage-history.json on every page build is the read-side cost
+# that kept the page fragile: it spent the installation's budget, and one unreadable file stopped
+# the publish. This job does that fan-out once, merges what it read into one file in this
+# repository, and commits it. The page build then renders that file and reads no repository at all
+# (Irvan, 2026-12-27 19:37).
+#
+# The write is merge-on-write: read the file with its sha, merge this run's points in, write it
+# back with that sha, and on a lost race read again and merge again. A point already in the file is
+# not written twice, because the merge is by run id.
+name: aggregate coverage
+
+on:
+  schedule:
+    # Hourly, a few minutes past, so the page is at most an hour behind a repository's own record.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Also probe every repository for a gate (a tree read each, the expensive half)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aggregate-coverage
+  cancel-in-progress: false
+
+jobs:
+  aggregate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install the one dependency the readers need
+        run: python3 -m pip install --quiet pyyaml
+      - name: read every repository's own record, and write the aggregate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROBE: ${{ inputs.probe || (github.event_name == 'schedule' && github.event.schedule == '23 3 * * *') }}
+        run: |
+          if [ "$PROBE" = "true" ]; then
+            python3 tools/aggregate_coverage.py --check-gates
+          else
+            python3 tools/aggregate_coverage.py
+          fi
+      - name: the aggregate carries what the repositories carry
+        run: |
+          python3 - <<'PY'
+          import json
+          doc = json.load(open("coverage-history.json"))
+          points = doc.get("points") or []
+          sources = doc.get("sources") or {}
+          failed = sorted(n for n, s in sources.items() if s.get("read") == "failed")
+          print("aggregate: %d points over %d repositories, %d with a failed read, collected %s"
+                % (len(points), len({p["repo"] for p in points}), len(failed),
+                   doc.get("aggregated_at")))
+          for name in failed:
+              print("  not read this run, keeping its last points: %s" % name)
+          PY
