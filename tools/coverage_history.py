@@ -29,6 +29,7 @@ import base64
 import datetime
 import io
 import json
+import time
 import math
 import os
 import re
@@ -611,15 +612,36 @@ def render(history, generated_at=None, judged=None):
 
 
 # ------------------------------------------------------------------ collect
-def _read_public(url, token=None):
+def _read_public(url, token=None, attempts=3, pause=1.5):
     """A public file. The token is optional and only buys rate-limit headroom:
-    the files are public, so the page builds with no credential at all."""
+    the files are public, so the page builds with no credential at all.
+
+    A 5xx here is GitHub being briefly unavailable, not a repository that has no file. On
+    2026-12-27 a build read 89 files, got HTTP 503 on 42 of them, and stopped the publish
+    because it could not count the set; the same reads succeed a moment later. So a 5xx or
+    a 429 is retried a couple of times with a pause before it is believed. A 404 is not
+    retried: that one is an answer.
+    """
     headers = {"User-Agent": "patuh-coverage", "Accept": "application/vnd.github.raw"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+    last = None
+    for attempt in range(attempts):
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code < 500 and e.code != 429:
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(pause * (attempt + 1))
+        except urllib.error.URLError as e:
+            last = e
+            if attempt + 1 < attempts:
+                time.sleep(pause * (attempt + 1))
+    raise last
 
 
 # A gate is something in the repository that exits non-zero when coverage is below its

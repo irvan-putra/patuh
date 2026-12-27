@@ -4317,6 +4317,60 @@ class ConventionsLintTests(unittest.TestCase):
                              "a bare URL would fail MD034: %r" % line[:60])
 
 
+class PublicReadRetryTests(unittest.TestCase):
+    """A 5xx on a public read is GitHub being briefly unavailable, not a missing file.
+
+    On 2026-12-27 a build got HTTP 503 on 42 of 89 coverage files and stopped the publish
+    because it could not count the set; the same reads succeed a moment later.
+    """
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "coverage_history.py")
+        spec = importlib.util.spec_from_file_location("patuh_coverage_history_retry", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.real = self.mod.urllib.request.urlopen
+        self.sleeps = []
+        self.real_sleep = self.mod.time.sleep
+        self.mod.time.sleep = lambda s: self.sleeps.append(s)
+        self.addCleanup(setattr, self.mod.urllib.request, "urlopen", self.real)
+        self.addCleanup(setattr, self.mod.time, "sleep", self.real_sleep)
+
+    def run_with(self, codes):
+        calls = []
+        def fake(req, timeout=None):
+            code = codes[min(len(calls), len(codes) - 1)]
+            calls.append(code)
+            if code == 200:
+                class R:
+                    def read(self): return b'{"ok": 1}'
+                    def __enter__(self): return self
+                    def __exit__(self, *a): return False
+                return R()
+            raise urllib.error.HTTPError(req.full_url, code, "boom", {}, None)
+        self.mod.urllib.request.urlopen = fake
+        return calls
+
+    def test_a_503_is_retried_and_then_read(self):
+        calls = self.run_with([503, 200])
+        self.assertEqual('{"ok": 1}', self.mod._read_public("https://x/y"))
+        self.assertEqual([503, 200], calls)
+        self.assertEqual([1.5], self.sleeps, "one pause before the retry")
+
+    def test_a_404_is_not_retried(self):
+        calls = self.run_with([404, 200])
+        with self.assertRaises(urllib.error.HTTPError):
+            self.mod._read_public("https://x/y")
+        self.assertEqual([404], calls)
+
+    def test_a_5xx_that_never_clears_is_raised_after_the_attempts(self):
+        calls = self.run_with([503])
+        with self.assertRaises(urllib.error.HTTPError):
+            self.mod._read_public("https://x/y", attempts=3)
+        self.assertEqual([503, 503, 503], calls)
+
+
 class CoverageHistoryTests(unittest.TestCase):
     """Coverage over time: recorded, not derived; gaps stay gaps; no gate is
     named rather than drawn at zero (Irvan, app chat 2026-12-26 18:44)."""
