@@ -4519,6 +4519,115 @@ class BoardTokenTests(unittest.TestCase):
         self.assertIn("1 roadmap(s)", summary[0])
         self.assertIn("0 repositories with neither", summary[0])
 
+    def test_a_secret_lets_the_board_half_read(self):
+        """With the repository secret set and no poster passed, the check builds
+        its own poster and asks the API with that token."""
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+        saved_post = patuh.api_post
+        calls = []
+
+        def fake_post(url, payload, token):
+            calls.append((url, payload, token))
+            return {"data": {"repository": {"issues": {"nodes": []}, "projectsV2": {"nodes": []}}}}
+
+        patuh.api_post = fake_post
+        self.addCleanup(setattr, patuh, "api_post", saved_post)
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "denyut"}], self.RULE, get=self.fake_get([]))
+        self.assertEqual(1, len(calls), "the built-in poster is used when none is passed")
+        self.assertEqual("t", calls[0][2], "it asks with the project token, not the run token")
+
+    def test_a_fork_is_outside_the_check(self):
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "f", "fork": True}], self.RULE,
+                                   get=lambda url: self.fail("a fork is not read: %s" % url),
+                                   fetch=lambda url: self.fail("a fork is not read: %s" % url))
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_an_unreadable_issue_list_fails_closed_without_the_secret(self):
+        def get(url):
+            raise OSError("rate limited")
+
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "denyut"}], self.RULE, get=get)
+        fails = [m for _, s, c, m in rep.rows if s == "FAIL" and c == "issue-recorded"]
+        self.assertTrue(fails, "no FAIL row for an unread issue list: %r" % (rep.rows,))
+        self.assertIn("rate limited", " ".join(fails))
+
+    def test_a_board_whose_items_cannot_be_read_fails_closed(self):
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+
+        def post(query, variables):
+            if "id" in variables:
+                raise RuntimeError("HTTP 502")
+            return {"data": {"repository": {
+                "issues": {"nodes": [], "pageInfo": {"hasNextPage": False}},
+                "projectsV2": {"nodes": [{"id": "P", "title": "Board",
+                                          "fields": {"nodes": [{"name": "Status"}]}}]}}}}
+
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE, post=post,
+                                   get=self.fake_get([]))
+        fails = [m for _, s, c, m in rep.rows if s == "FAIL" and c == "issue-recorded"]
+        self.assertTrue(fails)
+        self.assertIn("could not be read", " ".join(fails))
+
+    def test_an_item_with_a_status_and_an_age_is_reported(self):
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+
+        def post(query, variables):
+            if "id" in variables:
+                return {"data": {"node": {"items": {"nodes": [
+                    {"content": {"__typename": "Issue", "number": 7},
+                     "fieldValues": {"nodes": [{"field": {"name": "Priority"}, "name": "High"},
+                                               {"field": {"name": "Status"}, "name": "Idea"}]},
+                     "updatedAt": "2026-12-20T00:00:00+00:00"}],
+                    "pageInfo": {"hasNextPage": False}}}}}
+            return {"data": {"repository": {
+                "issues": {"nodes": [{"number": 7}], "pageInfo": {"hasNextPage": False}},
+                "projectsV2": {"nodes": [{"id": "P", "title": "Board",
+                                          "fields": {"nodes": [{"name": "Status"}]}}]}}}}
+
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE, post=post,
+                                   get=self.fake_get([]))
+        info = [m for _, s, c, m in rep.rows if c == "issue-age"]
+        self.assertTrue(info, "no issue-age row: %r" % (rep.rows,))
+        self.assertIn("#7", info[0])
+        self.assertIn("Idea", info[0])
+
+    def test_a_truncated_issue_list_on_the_board_path_is_a_skip(self):
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+
+        def post(query, variables):
+            if "id" in variables:
+                return {"data": {"node": {"items": {"nodes": [], "pageInfo": {"hasNextPage": False}}}}}
+            return {"data": {"repository": {
+                "issues": {"nodes": [{"number": 7}], "pageInfo": {"hasNextPage": True}},
+                "projectsV2": {"nodes": [{"id": "P", "title": "Board",
+                                          "fields": {"nodes": [{"name": "Status"}]}}]}}}}
+
+        rep = patuh.Report()
+        patuh.check_issue_recorded(rep, [{"name": "bendang"}], self.RULE, post=post,
+                                   get=self.fake_get([]))
+        skips = [m for _, s, c, m in rep.rows if s == "SKIP" and c == "issue-recorded"]
+        self.assertTrue(any("more than 100 open issues" in m for m in skips), rep.rows)
+
+    def test_a_truncated_issue_list_on_the_roadmap_path_is_a_skip(self):
+        os.environ["PATUH_PROJECT_TOKEN"] = "t"
+
+        def post(query, variables):
+            return {"data": {"repository": {
+                "issues": {"nodes": [{"number": 7}], "pageInfo": {"hasNextPage": True}},
+                "projectsV2": {"nodes": []}}}}
+
+        rep = patuh.Report()
+        patuh.check_issue_recorded(
+            rep, [{"name": "bendang"}], self.RULE, post=post,
+            get=self.fake_get([7], {"README.md": "# P\n\n## Roadmap\n\n- [#7 Do it](u)\n"}))
+        skips = [m for _, s, c, m in rep.rows if s == "SKIP" and c == "issue-recorded"]
+        self.assertTrue(any("compared with the roadmap" in m for m in skips), rep.rows)
+
     def test_a_failed_board_read_is_a_fail_with_the_reason(self):
         os.environ["PATUH_PROJECT_TOKEN"] = "t"
         def post(query, variables):
