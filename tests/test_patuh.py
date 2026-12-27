@@ -1191,7 +1191,7 @@ class CallerChainValidator(unittest.TestCase):
 
     def good(self):
         gate = ("irvan-putra/patuh/.github/workflows/release-gate.yml@"
-                "6f4b1eec2a8f73348725b7e3698d3e7bca93b890")
+                "bf8240db4905516bcbbb67c3d41798f4869d7fbe")
         return {"on": {"workflow_dispatch": None}, "jobs": {
             "consistency": {"uses": gate, "with": {"app": "x", "published": False}},
             "build": {"needs": "consistency", "steps": [{"run": "./gradlew assembleRelease"}]},
