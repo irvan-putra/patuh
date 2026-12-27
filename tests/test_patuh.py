@@ -5608,6 +5608,95 @@ class SourceTree(unittest.TestCase):
         patuh.check_gallery_coverage(rep, projects, cards)
         self.assertEqual(len(rep.rows), 1)
 
+class CommitLogs(unittest.TestCase):
+    """repo_commit_log and local_commit_log: the two ways patuh reads history."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def repo(self, name="origin", commits=1):
+        path = os.path.join(self.dir, name)
+        os.makedirs(path, exist_ok=True)
+        def run(*args):
+            return subprocess.run(["git", "-C", path] + list(args),
+                                  capture_output=True, text=True, check=True)
+        run("init", "-q")
+        for i in range(commits):
+            with open(os.path.join(path, "f.txt"), "w", encoding="utf-8") as f:
+                f.write("x%d" % i)
+            run("add", "f.txt")
+            run("-c", "user.name=Irvan", "-c", "user.email=irvan@vanipy.com",
+                "commit", "-q", "-m", "commit %d" % i,
+                "--author=Irvan <irvan@vanipy.com>")
+        return path
+
+    def test_repo_commit_log_clones_once_and_reads_both_identities(self):
+        origin = self.repo(commits=2)
+        workdir = os.path.join(self.dir, "work")
+        commits = patuh.repo_commit_log("vanipy", "alpha", workdir, url="file://" + origin)
+        self.assertEqual(len(commits), 2)
+        self.assertEqual(commits[0]["author"], ("Irvan", "irvan@vanipy.com"))
+        self.assertEqual(commits[0]["committer"], ("Irvan", "irvan@vanipy.com"))
+        self.assertTrue(commits[0]["sha"])
+        self.assertTrue(commits[0]["date"])
+        # a second read reuses the clone it made rather than cloning again
+        again = patuh.repo_commit_log("vanipy", "alpha", workdir, url="file:///nowhere")
+        self.assertEqual(len(again), 2)
+
+    def test_a_repository_with_no_commits_reads_as_no_commits(self):
+        empty = os.path.join(self.dir, "empty")
+        os.makedirs(empty)
+        subprocess.run(["git", "-C", empty, "init", "-q"], check=True)
+        commits = patuh.repo_commit_log("vanipy", "empty", os.path.join(self.dir, "work2"),
+                                        url="file://" + empty)
+        self.assertEqual(commits, [])
+
+    def test_a_clone_directory_that_is_not_a_repository_raises_with_gits_own_words(self):
+        dest = os.path.join(self.dir, "work3", "identities-broken")
+        os.makedirs(os.path.join(dest, ".git"))
+        with self.assertRaises(RuntimeError) as caught:
+            patuh.repo_commit_log("vanipy", "broken", os.path.join(self.dir, "work3"))
+        self.assertIn("git", str(caught.exception))
+
+    def test_local_commit_log_reads_the_checkout_in_front_of_it(self):
+        # local_commit_log returns the reader, which main passes as check_commit_identity's log=
+        path = self.repo("local", commits=2)
+        commits = patuh.local_commit_log(path)("vanipy", "local", self.dir)
+        self.assertEqual(len(commits), 2)
+        self.assertEqual(commits[1]["author"], ("Irvan", "irvan@vanipy.com"))
+
+    def test_a_checkout_that_cannot_be_read_raises(self):
+        read = patuh.local_commit_log(self.dir)
+        with self.assertRaises(RuntimeError):
+            read("vanipy", "alpha", self.dir)
+
+    def test_a_short_or_blank_log_line_is_tolerated(self):
+        real = patuh.subprocess
+
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(*a, **k):
+                class Result:
+                    returncode = 0
+                    stderr = ""
+                    stdout = ("\n"
+                              "sha1\x1fIrvan\x1firvan@vanipy.com\x1fIrvan\x1firvan@vanipy.com"
+                              "\x1f2026-01-01T00:00:00Z\n"
+                              "\n"
+                              "sha2\n")
+                return Result()
+
+        patuh.subprocess = Fake
+        self.addCleanup(lambda: setattr(patuh, "subprocess", real))
+        commits = patuh.local_commit_log(self.dir)("vanipy", "alpha", self.dir)
+        self.assertEqual(len(commits), 2)
+        self.assertEqual(commits[0]["author"], ("Irvan", "irvan@vanipy.com"))
+        self.assertEqual(commits[1]["sha"], "sha2")
+        self.assertEqual(commits[1]["author"], ("", ""), "a line with no identities is padded, not dropped")
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
