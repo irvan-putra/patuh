@@ -7249,6 +7249,100 @@ class CommitTitles(unittest.TestCase):
                          ("up/proj", 9))
         self.assertIsNone(patuh.named_issue(self.commit("a" * 40, "fix"), "alpha"))
 
+class IssueFirst(unittest.TestCase):
+    """check_issue_first: the issue existed before the commit that does the work.
+
+    Every state is here: a rule with no start, history that cannot be read, an
+    issue opened before the commit and one opened after it, an issue that cannot
+    be read or whose reply carries no creation time, a commit with no issue
+    named, a commit with no readable author date, a merge commit, a fork, and a
+    commit older than the rule.
+    """
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-01T00:00:00Z"}
+
+    def commit(self, sha, subject, date="2026-12-20T00:00:00Z", body=""):
+        return {"sha": sha, "subject": subject, "body": body, "date": date, "author_date": date,
+                "author": ("Irvan", "irvan@vanipy.com")}
+
+    def run_check(self, repositories, commits, rule=None, opened=None, get=None, fail=False):
+        def log(owner, name, workdir):
+            if fail:
+                raise RuntimeError("history not readable")
+            return commits
+        calls = []
+
+        def default_get(url):
+            calls.append(url)
+            if isinstance(opened, Exception):
+                raise opened
+            return {"created_at": opened}
+
+        rep = patuh.Report()
+        patuh.check_issue_first(rep, repositories, dict(self.RULE, **(rule or {})), "/tmp",
+                                log=log, get=get or default_get)
+        return rep.text(), calls
+
+    def test_a_rule_with_no_start_and_unreadable_history_both_fail(self):
+        rep = patuh.Report()
+        patuh.check_issue_first(rep, [], {"owner": "x"}, "/tmp", log=lambda *a: [])
+        self.assertIn("the rule names no start", rep.text())
+
+        text, _ = self.run_check([{"name": "alpha"}], [], fail=True)
+        self.assertIn("history not read, so its issues are not proven either way", text)
+
+    def test_an_issue_opened_before_the_commit_passes(self):
+        text, calls = self.run_check([{"name": "alpha"}],
+                                     [self.commit("a" * 40, "fix: the thing (#6)")],
+                                     opened="2026-12-10T00:00:00Z")
+        self.assertIn("every one of 1 commits since", text)
+        self.assertEqual(len(calls), 1)
+
+    def test_an_issue_opened_after_the_commit_fails_with_the_order(self):
+        text, _ = self.run_check([{"name": "alpha"}],
+                                 [self.commit("b" * 40, "fix: the thing (#6)")],
+                                 opened="2026-12-25T00:00:00Z")
+        self.assertIn("whose issue was opened after them", text)
+        self.assertIn("was opened later at", text)
+
+    def test_an_issue_that_cannot_be_read_fails_the_commit_that_names_it(self):
+        text, _ = self.run_check([{"name": "alpha"}],
+                                 [self.commit("c" * 40, "fix (#6)")],
+                                 opened=RuntimeError("403"))
+        self.assertIn("which could not be read: 403", text)
+
+    def test_a_reply_with_no_creation_time_is_a_failure_not_a_pass(self):
+        text, _ = self.run_check([{"name": "alpha"}],
+                                 [self.commit("d" * 40, "fix (#6)")],
+                                 get=lambda url: {"number": 6})
+        self.assertIn("no created_at in the reply", text)
+
+    def test_a_commit_with_no_readable_author_date_is_unproven(self):
+        commit = self.commit("e" * 40, "fix (#6)")
+        commit["author_date"] = None
+        commit["date"] = None
+        text, _ = self.run_check([{"name": "alpha"}], [commit], opened="2026-12-10T00:00:00Z")
+        self.assertIn("has no readable author date", text)
+
+    def test_unnamed_merges_forks_and_old_commits_are_left_to_other_rules(self):
+        text, calls = self.run_check(
+            [{"name": "forked", "fork": True}, {"name": "alpha"}],
+            [self.commit("f" * 40, "no issue named here"),
+             self.commit("2" * 40, "Merge pull request #12 from o/b"),
+             self.commit("3" * 40, "old work (#6)", date="2026-11-01T00:00:00Z")],
+            opened="2026-12-10T00:00:00Z")
+        self.assertEqual(calls, [], "nothing named an issue since the start, so nothing was read")
+        self.assertIn("1 with no issue named and left to commit-title", text)
+        self.assertIn("every one of 0 commits since", text)
+
+    def test_the_same_issue_is_read_once_for_two_commits(self):
+        text, calls = self.run_check([{"name": "alpha"}],
+                                     [self.commit("4" * 40, "fix (#6)"),
+                                      self.commit("5" * 40, "fix again (#6)")],
+                                     opened="2026-12-10T00:00:00Z")
+        self.assertEqual(len(calls), 1, "the answer is remembered for the run")
+        self.assertIn("every one of 2 commits since", text)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
