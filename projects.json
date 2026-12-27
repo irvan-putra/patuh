@@ -337,6 +337,16 @@
       "archived": false
     },
     {
+      "app": "kawung",
+      "repo": "kawung",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
+      "fork": false,
+      "archived": false
+    },
+    {
       "app": "kapan",
       "repo": "kapan",
       "kind": "android-app",
