@@ -633,6 +633,15 @@ class HookPinTests(unittest.TestCase):
         self.assertEqual(rows[0][1], patuh.FAIL)
         self.assertIn("does not name a ref", rows[0][3])
 
+    def test_a_rule_naming_the_wrong_number_of_hooks_is_a_skip(self):
+        # the check reads one pre-commit and one pre-push hook; a rule that names
+        # another number is not something it can compare, and it says so
+        rule = dict(self.RULE, hook_paths=["ci/hooks/pre-commit"])
+        r = patuh.Report()
+        patuh.check_hook_pins(r, [{"name": "a"}], rule, get=lambda url: self.contents(b""))
+        self.assertEqual([row[1] for row in r.rows], [patuh.SKIP])
+        self.assertIn("the rule names 1", r.rows[0][3])
+
     def test_a_fork_is_outside_the_check(self):
         rows = self.run_check([{"name": "cetakan"}, {"name": "f", "fork": True}], self.files())
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
@@ -1432,6 +1441,10 @@ class UnchangedWorkCacheTests(unittest.TestCase):
         self.assertNotEqual(key, patuh.source_key(dict(conv, owner="someone"), proj, head))
         self.assertNotEqual(key, patuh.source_key(conv, dict(proj, module="app"), head))
         self.assertIsNone(patuh.source_key(conv, proj, None))
+        import unittest.mock as mock
+        with mock.patch("builtins.open", side_effect=OSError("no such file")):
+            self.assertIsNone(patuh.source_key(conv, proj, head),
+                              "without the checker's own bytes the key cannot cover it")
 
     def test_unchanged_digest_skips_the_download(self):
         digest = hashlib.sha256(b"already verified bytes").hexdigest()
@@ -7343,6 +7356,61 @@ class IssueFirst(unittest.TestCase):
         self.assertEqual(len(calls), 1, "the answer is remembered for the run")
         self.assertIn("every one of 2 commits since", text)
 
+class PublicRouteAndBytes(unittest.TestCase):
+    """api_get_public, fetch_bytes and the checker-file arm of source_key: the
+    three small readers a check uses when the token is the wrong tool for it."""
+
+    def setUp(self):
+        self.saved = {"urlopen": patuh.urllib.request.urlopen, "GH_TOKEN": patuh.GH_TOKEN}
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        patuh.urllib.request.urlopen = self.saved["urlopen"]
+        patuh.GH_TOKEN = self.saved["GH_TOKEN"]
+
+    def capture(self, body=b'{"ok": true}'):
+        seen = {}
+
+        class Response:
+            def read(self):
+                return body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            seen["req"] = req
+            seen["timeout"] = timeout
+            return Response()
+
+        patuh.urllib.request.urlopen = fake
+        return seen
+
+    def test_the_public_route_reads_json_without_a_token(self):
+        seen = self.capture()
+        patuh.GH_TOKEN = "a-token"
+        self.assertEqual(patuh.api_get_public("https://api.github.com/x"), {"ok": True})
+        self.assertIsNone(seen["req"].get_header("Authorization"),
+                          "the public route is anonymous on purpose: a scoped token answers 403")
+        self.assertEqual(seen["timeout"], 30)
+
+    def test_fetch_bytes_sends_the_token_only_to_the_api(self):
+        seen = self.capture(b"bytes")
+        patuh.GH_TOKEN = "a-token"
+        self.assertEqual(patuh.fetch_bytes("https://api.github.com/repos/x"), b"bytes")
+        self.assertEqual(seen["req"].get_header("Authorization"), "Bearer a-token")
+        self.assertEqual(seen["timeout"], 120)
+
+        patuh.fetch_bytes("https://example.invalid/asset.apk")
+        self.assertIsNone(seen["req"].get_header("Authorization"),
+                          "a download host never sees the token")
+
+        patuh.GH_TOKEN = ""
+        patuh.fetch_bytes("https://api.github.com/repos/x")
+        self.assertIsNone(seen["req"].get_header("Authorization"))
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
