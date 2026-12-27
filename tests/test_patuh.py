@@ -3486,6 +3486,31 @@ class UnitTestsFirstTests(unittest.TestCase):
         rep = self.run_check(["README.md"])
         self.assertEqual(["PASS"], self.severities(rep))
 
+    def test_a_rule_with_no_start_fails_before_reading_anything(self):
+        """Without a start there is no repository the rule can be said to apply
+        to, so the check says that instead of guessing one."""
+        rep = patuh.Report()
+        patuh.check_unit_tests_first(rep, [{"name": "a"}], {"owner": "irvan-putra"},
+                                     get=lambda url: self.fail("read %s" % url))
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("names no start", rep.rows[0][3])
+
+    def test_a_fork_is_outside_the_classification(self):
+        rep = patuh.Report()
+        patuh.check_unit_tests_first(rep, [{"name": "f", "fork": True}], self.RULE,
+                                     get=lambda url: self.fail("a fork is not read: %s" % url))
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_an_unreadable_file_list_is_a_skip_not_a_pass(self):
+        def get(url):
+            raise OSError("rate limited")
+        rep = patuh.Report()
+        patuh.check_unit_tests_first(rep, [{"name": "denting", "pushed_at": "2026-12-26T11:30:00+07:00"}],
+                                     self.RULE, get=get)
+        self.assertEqual("SKIP", self.severities(rep)[0],
+                         "an unread list is a skip for that repository, never a pass")
+        self.assertIn("could not be read", rep.text())
+
 
 class FakeLineTests(unittest.TestCase):
     """A browser or device test says what a fake would miss (Irvan, 2026-12-26 10:55)."""
@@ -3535,6 +3560,39 @@ class FakeLineTests(unittest.TestCase):
         rep = self.run_check({"core/engine.test.js": "code\n"},
                              pushed="2026-12-26T11:30:00+07:00")
         self.assertEqual(["PASS"], self.severities(rep))
+
+    def test_a_rule_with_no_start_fails_before_reading_anything(self):
+        rep = patuh.Report()
+        patuh.check_fake_line(rep, [{"name": "a"}], {"owner": "irvan-putra"},
+                              get=lambda url: self.fail("read %s" % url))
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("names no start", rep.rows[0][3])
+
+    def test_a_fork_is_outside_the_check(self):
+        rep = patuh.Report()
+        patuh.check_fake_line(rep, [{"name": "f", "fork": True}], self.RULE,
+                              get=lambda url: self.fail("a fork is not read: %s" % url))
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_an_unreadable_file_list_is_a_skip_not_a_pass(self):
+        def get(url):
+            raise OSError("rate limited")
+        rep = patuh.Report()
+        patuh.check_fake_line(rep, [{"name": "denting"}], self.RULE, get=get)
+        self.assertEqual("SKIP", self.severities(rep)[0],
+                         "an unread list is a skip for that repository, never a pass")
+        self.assertIn("could not be read", rep.text())
+
+    def test_a_test_file_that_cannot_be_read_is_named_unreadable(self):
+        """A test file the API will not serve is reported as unread, never as a
+        file that has its line."""
+        def get(url):
+            if "/git/trees/" in url:
+                return {"tree": [{"path": "tests/browser/a.cjs", "type": "blob"}]}
+            raise OSError("404")
+        rep = patuh.Report()
+        patuh.check_fake_line(rep, [{"name": "denting"}], self.RULE, get=get)
+        self.assertIn("tests/browser/a.cjs (unreadable)", rep.text())
 
 
 
@@ -7933,6 +7991,17 @@ class RoadmapSection(unittest.TestCase):
 
         self.assertIsNone(patuh._repo_file(get_fails, fetch_fails, "me", "a", "README.md"),
                           "unreadable both ways is None, not an empty document")
+
+    def test_an_api_answer_with_no_content_falls_through_to_raw(self):
+        """A directory, a submodule or a truncated reply comes back with a path
+        and no content: that is not the file, so the raw URL is read instead."""
+        def get(url):
+            return {"path": "README.md", "encoding": "none"}
+
+        def fetch(url):
+            return b"from raw\n"
+
+        self.assertEqual(patuh._repo_file(get, fetch, "me", "a", "README.md"), "from raw\n")
 
 class PushedWithWork(unittest.TestCase):
     """_pushed_with_work: whether a repository has a commit since a date that is
