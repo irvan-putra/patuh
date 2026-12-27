@@ -4203,6 +4203,49 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual([], only_clean.boxes,
                          "the box counting the ones at 0 uncovered is gone (Irvan, 2026-12-27 21:46)")
 
+    def test_the_widest_bounds_cover_every_frame(self):
+        # Irvan, app chat 2026-12-27 22:28: the axes take the widest range across all frames and
+        # every frame uses it.
+        first = [{"repo": "kemas", "uncovered": 40, "lines_total": 400, "commits": 9},
+                 {"repo": "bidik", "uncovered": 120, "lines_total": 300, "commits": 3}]
+        later = [{"repo": "kemas", "uncovered": 900, "lines_total": 400, "commits": 9},
+                 {"repo": "bidik", "uncovered": 120, "lines_total": 300, "commits": 3},
+                 {"repo": "cacah", "uncovered": 5000, "lines_total": 900, "commits": 2},
+                 {"repo": "saku", "uncovered": 7, "lines_total": 90, "commits": 1}]
+        got = self.mod.widest_bounds([first, later])
+        self.assertEqual(7, got["low"], "the lowest value any frame plots")
+        self.assertEqual(5000, got["top"], "the highest value any frame plots")
+        self.assertEqual(4, got["count"], "the widest rank any frame plots")
+
+    def test_a_frame_keeps_the_axis_it_is_given(self):
+        rows_a = [{"repo": "kemas", "uncovered": 100, "lines_total": 400, "commits": 9,
+                   "lines": 75.0, "parts": [("#3572A5", 1.0)]}]
+        rows_b = [{"repo": "kemas", "uncovered": 100, "lines_total": 400, "commits": 9,
+                   "lines": 75.0, "parts": [("#3572A5", 1.0)]},
+                  {"repo": "cacah", "uncovered": 4000, "lines_total": 900, "commits": 2,
+                   "lines": 10.0, "parts": [("#3572A5", 1.0)]}]
+        bounds = self.mod.widest_bounds([rows_a, rows_b])
+        a = self.mod.frame(rows_a, "", [], [], lambda repo: None, bounds=bounds)
+        b = self.mod.frame(rows_b, "", [], [], lambda repo: None, bounds=bounds)
+        y_a = a.placed[0][1]
+        y_b = [p[1] for p in b.placed if p[0] == "kemas"][0]
+        self.assertEqual(y_a, y_b,
+                         "the same value sits at the same height in both frames")
+
+    def test_no_bubble_falls_outside_a_fixed_axis(self):
+        frames = [[{"repo": "kemas", "uncovered": 1, "lines_total": 400, "commits": 9,
+                    "lines": 99.0, "parts": [("#3572A5", 1.0)]}],
+                  [{"repo": "cacah", "uncovered": 9000, "lines_total": 20000, "commits": 2,
+                    "lines": 55.0, "parts": [("#3572A5", 1.0)]},
+                   {"repo": "kemas", "uncovered": 400, "lines_total": 400, "commits": 9,
+                    "lines": 0.0, "parts": [("#3572A5", 1.0)]}]]
+        bounds = self.mod.widest_bounds(frames)
+        for rows in frames:
+            img = self.mod.frame(rows, "", [], [], lambda repo: None, bounds=bounds)
+            self.assertIsNotNone(img.margin)
+            self.assertGreaterEqual(img.margin, 0,
+                                    "a bubble inside the plot in every frame: %r" % (img.margin,))
+
     def test_the_x_axis_shows_no_numbers(self):
         # Irvan, app chat 2026-12-27 22:00: "let's don't show x-axis any number". The marks and
         # the caption stay; every numeric label under the axis goes.

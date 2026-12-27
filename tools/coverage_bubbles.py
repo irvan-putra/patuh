@@ -443,7 +443,30 @@ def legend_rows(d, legend, fnt, width):
     return rows
 
 
-def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
+def widest_bounds(frames):
+    """The widest y range and the widest rank across every frame of the chart.
+
+    One pair of axes for the whole animation, so a frame cannot change scale under the reader and
+    two frames can be compared by eye (Irvan, app chat 2026-12-27 22:28). The y axis is drawn on a
+    square root of the uncovered count, and that transform only ever moves a value monotonically,
+    so the widest range in the space actually drawn is the range between the smallest and the
+    largest value any frame puts on the plot - which is what this returns. The x axis is a rank, so
+    its widest range is the largest number of bubbles any one frame plots.
+    """
+    lows, tops, counts = [], [], []
+    for rows in frames:
+        plotted, _at_zero = split_zero(rows)
+        if not plotted:
+            continue
+        lows.append(min(r["uncovered"] for r in plotted))
+        tops.append(max(r["uncovered"] for r in plotted))
+        counts.append(len(plotted))
+    return {"low": min(lows) if lows else 0,
+            "top": max(tops) if tops else 1,
+            "count": max(counts) if counts else 1}
+
+
+def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
@@ -481,12 +504,19 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # Repositories with nothing uncovered are not plotted at all: they are named in their own
     # box under the chart, with the count, because a bubble at zero says nothing and twenty of
     # them flattened the plot (Irvan, app chat 2026-12-26 21:21 and 22:37).
-    top_uncovered = max([r["uncovered"] for r in plotted] + [1])
-    # The axis starts at the lowest plotted value, not at zero: since the repositories with
-    # nothing uncovered left the plot, nothing is drawn at zero and a zero tick labels empty
-    # space (Irvan, app chat 2026-12-26 23:59). A zero comes back if a repository with nothing
-    # uncovered is ever plotted again.
-    low_uncovered = min([r["uncovered"] for r in plotted]) if plotted else 0
+    # One range for every frame when the caller gives one: the widest across the animation, so
+    # the axis cannot rescale under the reader (Irvan, app chat 2026-12-27 22:28). Without it the
+    # range is this frame's own, which is what a single still picture wants.
+    if bounds:
+        top_uncovered = max(1, bounds["top"])
+        low_uncovered = bounds["low"]
+    else:
+        top_uncovered = max([r["uncovered"] for r in plotted] + [1])
+        # The axis starts at the lowest plotted value, not at zero: since the repositories with
+        # nothing uncovered left the plot, nothing is drawn at zero and a zero tick labels empty
+        # space (Irvan, app chat 2026-12-26 23:59). A zero comes back if a repository with nothing
+        # uncovered is ever plotted again.
+        low_uncovered = min([r["uncovered"] for r in plotted]) if plotted else 0
     span_uncovered = float(top_uncovered - low_uncovered) or 1.0
 
     def y_uncovered(value):
@@ -507,7 +537,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # The axis is re-ranked across the repositories that are plotted: with the clean ones gone
     # there are few enough points that a rank over all of them left the chart mostly empty
     # (Irvan, app chat 2026-12-26 22:37).
-    count = max(1, len(plotted))
+    count = max(1, bounds["count"] if bounds else len(plotted))
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).
@@ -620,6 +650,11 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         for name, colour, x in row:
             d.rectangle([x, y, x + 8, y + 8], fill=colour)
             d.text((x + 11, y - 1), name, font=small, fill="#444")
+    # How close the tightest bubble in this frame comes to the edge of the plot: a point clipped
+    # at the edge is worse than an axis that rescales, so the build says the number.
+    margins = [min(x - r - left, right - (x + r), y - r - top, bottom - (y + r))
+               for x, y, r in (row["xy"] for row in plotted if "xy" in row)]
+    img.margin = min(margins) if margins else None
     img.named = named
     img.unnamed = unnamed
     img.names = [(name, size) for name, size, _box, _anchor, _line in placed]
@@ -708,11 +743,15 @@ def main(argv=None):
     else:
         times = list(range(longest))
     counts_on = activity_read_date(activity, [r["repo"] for r in rows])
-    images = [frame(rows_at_index(rows, by_repo, k), stamp_at(by_repo, k),
-                    legend, unmeasured, ring_for, counts_on)
-              for k in times] if times else []
+    # Every frame is laid out on one pair of axes, the widest the animation needs, so the picture
+    # cannot rescale between frames (Irvan, app chat 2026-12-27 22:28).
+    frame_rows = ([rows_at_index(rows, by_repo, k) for k in times] if times else [rows])
+    bounds = widest_bounds(frame_rows)
+    images = [frame(r, stamp_at(by_repo, k), legend, unmeasured, ring_for, counts_on,
+                    bounds=bounds)
+              for k, r in zip(times, frame_rows)] if times else []
     if not images:
-        images = [frame(rows, "", legend, unmeasured, ring_for, counts_on)]
+        images = [frame(rows, "", legend, unmeasured, ring_for, counts_on, bounds=bounds)]
     images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
@@ -744,11 +783,14 @@ def main(argv=None):
     if longest < 2:
         print("bubbles: one frame (no repository has more than one point yet, so there is no "
               "trend to walk)")
+    margins = [getattr(i, "margin", None) for i in images]
+    margins = [m for m in margins if m is not None]
     print("bubbles: %d frame(s) (%d forward, then back), %d repositories, %d unread, "
-          "names %d first / %d last; "
-          "%s is %d bytes"
-          % (len(cycle), len(images), len(rows), len(unread), named[0], named[-1], gif,
-             os.path.getsize(gif)))
+          "names %d first / %d last; one axis for every frame, y %s..%s over %d rank(s), "
+          "tightest margin %.1fpx; %s is %d bytes"
+          % (len(cycle), len(images), len(rows), len(unread), named[0], named[-1],
+             bounds["low"], bounds["top"], bounds["count"],
+             min(margins) if margins else float("nan"), gif, os.path.getsize(gif)))
     if unnamed:
         print("bubbles: no free spot in the plot for %d name(s): %s"
               % (len(unnamed), ", ".join(unnamed)))
