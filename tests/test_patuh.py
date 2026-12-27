@@ -6879,6 +6879,55 @@ class IdleWorkflows(unittest.TestCase):
         self.assertIn("private repository, excluded from the idle-workflows check", text)
         self.assertIn("1 private excluded", text)
 
+class UpstreamContact(unittest.TestCase):
+    """check_upstream_contact: nothing goes upstream unless the owner approved
+    that exact item, and an upstream that cannot be read is reported, not failed."""
+
+    RULE = {"owner": "irvan-putra", "allow": [{"upstream": "up/proj", "number": 7}],
+            "gap": "issues and pull requests only"}
+
+    def run_check(self, projects, items=None, fail=False):
+        def get(url):
+            if fail:
+                raise RuntimeError("private upstream")
+            if items is None:
+                raise ValueError("unexpected response")
+            return items
+        rep = patuh.Report()
+        patuh.check_upstream_contact(rep, projects, self.RULE, get)
+        return rep.text()
+
+    def test_an_approved_item_passes_with_the_count_of_approved_items(self):
+        text = self.run_check([{"repo": "alpha", "upstream": "up/proj"}],
+                              items=[{"number": 7, "title": "approved fix"}])
+        self.assertIn("nothing upstream up/proj beyond the 1 item(s) he approved", text)
+        self.assertIn("1 forks checked against 1 approved items", text)
+        self.assertIn("issues and pull requests only", text,
+                      "the report says what the check did not read")
+
+    def test_an_unapproved_item_fails_and_is_named(self):
+        text = self.run_check([{"repo": "alpha", "upstream": "up/proj"}],
+                              items=[{"number": 7, "title": "approved"},
+                                     {"number": 8, "title": "never asked",
+                                      "pull_request": {"url": "x"}}])
+        self.assertIn("contact upstream up/proj that the owner never approved", text)
+        self.assertIn("pull request #8 never asked", text)
+
+    def test_an_upstream_that_cannot_be_read_is_reported_not_failed(self):
+        text = self.run_check([{"repo": "alpha", "upstream": "up/proj"}], fail=True)
+        self.assertIn("upstream up/proj could not be read", text)
+        self.assertIn("private upstream", text)
+        self.assertNotIn("never approved", text)
+
+    def test_a_response_that_is_not_a_list_is_unverified(self):
+        text = self.run_check([{"repo": "alpha", "upstream": "up/proj"}], items={"message": "Not Found"})
+        self.assertIn("could not be read", text)
+        self.assertIn("unexpected response", text)
+
+    def test_a_project_with_no_upstream_is_not_counted(self):
+        text = self.run_check([{"repo": "alpha"}], items=[])
+        self.assertIn("0 forks checked against 1 approved items", text)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
