@@ -14,6 +14,7 @@ import io
 import hashlib
 import json
 import os
+import time
 import pathlib
 import shutil
 import subprocess
@@ -4356,7 +4357,13 @@ class PublicReadRetryTests(unittest.TestCase):
         calls = self.run_with([503, 200])
         self.assertEqual('{"ok": 1}', self.mod._read_public("https://x/y"))
         self.assertEqual([503, 200], calls)
-        self.assertEqual([1.5], self.sleeps, "one pause before the retry")
+        self.assertEqual([2.0], self.sleeps, "one pause before the retry")
+
+    def test_the_pause_doubles_with_each_try(self):
+        calls = self.run_with([503, 502, 200])
+        self.assertEqual('{"ok": 1}', self.mod._read_public("https://x/y"))
+        self.assertEqual([503, 502, 200], calls)
+        self.assertEqual([2.0, 4.0], self.sleeps)
 
     def test_a_404_is_not_retried(self):
         calls = self.run_with([404, 200])
@@ -4369,6 +4376,59 @@ class PublicReadRetryTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             self.mod._read_public("https://x/y", attempts=3)
         self.assertEqual([503, 503, 503], calls)
+
+    def test_a_spent_budget_waits_once_for_the_window_and_then_reads(self):
+        # 403 with nothing left in the window: the whole build is refused, not this file, so
+        # the wait is the window's and the read is tried again after it.
+        reset = int(time.time()) + 30
+        calls = []
+        def fake(req, timeout=None):
+            calls.append(1)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(req.full_url, 403, "rate limit", {
+                    "x-ratelimit-remaining": "0", "x-ratelimit-reset": str(reset)}, None)
+            class R:
+                def read(self): return b'{"ok": 1}'
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+            return R()
+        self.mod.urllib.request.urlopen = fake
+        self.assertEqual('{"ok": 1}', self.mod._read_public("https://x/y"))
+        self.assertEqual(2, len(calls))
+        self.assertEqual(1, len(self.sleeps))
+        self.assertAlmostEqual(30.0, self.sleeps[0], delta=2.0)
+
+    def test_a_spent_budget_that_resets_too_far_off_says_so_instead_of_waiting(self):
+        reset = int(time.time()) + 3600
+        def fake(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 403, "rate limit", {
+                "x-ratelimit-remaining": "0", "x-ratelimit-reset": str(reset)}, None)
+        self.mod.urllib.request.urlopen = fake
+        with self.assertRaises(self.mod.RateLimited):
+            self.mod._read_public("https://x/y")
+        self.assertEqual([], self.sleeps, "it does not sit on the runner for an hour")
+
+    def test_the_waiting_stops_at_the_build_budget(self):
+        self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
+            urllib.error.HTTPError(req.full_url, 503, "down", {}, None))
+        self.mod.RETRY_BUDGET = 5.0
+        with self.assertRaises(self.mod.RetryBudgetSpent):
+            for _ in range(10):
+                self.mod._read_public("https://x/y")
+        self.assertLessEqual(sum(self.sleeps), 5.0, "the budget is what it says it is")
+
+    def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
+        self.mod.RETRY_BUDGET = 5.0
+        self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
+            urllib.error.HTTPError(req.full_url, 503, "down", {}, None))
+        history = {"started": "2026-12-26", "points": [], "no_gate": []}
+        repos = [{"name": n} for n in ("bayang", "kemas", "saku", "tuju")]
+        added, unread, _ = self.mod.collect(history, repos=repos)
+        names = [n for n, _ in unread]
+        self.assertIn("bayang", names)
+        self.assertIn("the rest of the set", names)
+        self.assertNotIn("tuju", names, "the loop stops rather than naming every repository")
+        self.assertTrue(any("waited" in why for _, why in unread))
 
 
 class CoverageHistoryTests(unittest.TestCase):

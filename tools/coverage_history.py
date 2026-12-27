@@ -612,15 +612,64 @@ def render(history, generated_at=None, judged=None):
 
 
 # ------------------------------------------------------------------ collect
-def _read_public(url, token=None, attempts=3, pause=1.5):
+class RetryBudgetSpent(Exception):
+    """This build has spent the waiting it allows itself on one upstream outage."""
+
+
+class RateLimited(Exception):
+    """GitHub's hourly budget is spent and the window is too far off to sit on."""
+
+
+# The reads are public files, so an outage is GitHub's, not the repository's: a bounded
+# number of tries, each waiting longer than the last, and a ceiling on what the whole build
+# will spend waiting so a broken upstream fails in minutes rather than at the job timeout.
+RETRY_ATTEMPTS = 3      # the read, then two more
+RETRY_PAUSE = 2.0       # seconds; doubled each try, so 2 then 4
+RETRY_BUDGET = 240.0    # seconds of waiting for the whole build
+RATE_LIMIT_WAIT = 120.0  # the longest shared wait for GitHub's window to reset
+_retry_spent = [0.0]
+
+
+def _retry_wait(seconds, what="a read"):
+    """Wait, unless this build has already waited as long as it will."""
+    if _retry_spent[0] + seconds > RETRY_BUDGET:
+        raise RetryBudgetSpent(
+            "%s: the build has already waited %d seconds on GitHub, and waiting %d more would "
+            "pass its budget" % (what, int(_retry_spent[0]), int(seconds)))
+    time.sleep(seconds)
+    _retry_spent[0] += seconds
+
+
+def _reset_after(headers):
+    """Seconds until GitHub's hourly window resets, or None when it is not the budget.
+
+    A refused read says which of the two it is in the headers: a spent budget answers 403
+    (or 429) with nothing left in the window, and every other read in the build is about to
+    be refused the same way, so the wait belongs to the build rather than to one file.
+    """
+    try:
+        remaining = (headers or {}).get("x-ratelimit-remaining")
+        if remaining is None or int(remaining) > 0:
+            return None
+        reset = int((headers or {}).get("x-ratelimit-reset") or 0)
+    except (TypeError, ValueError):
+        return None
+    if not reset:
+        return None
+    return max(0.0, reset - time.time())
+
+
+def _read_public(url, token=None, attempts=RETRY_ATTEMPTS, pause=RETRY_PAUSE):
     """A public file. The token is optional and only buys rate-limit headroom:
     the files are public, so the page builds with no credential at all.
 
     A 5xx here is GitHub being briefly unavailable, not a repository that has no file. On
     2026-12-27 a build read 89 files, got HTTP 503 on 42 of them, and stopped the publish
-    because it could not count the set; the same reads succeed a moment later. So a 5xx or
-    a 429 is retried a couple of times with a pause before it is believed. A 404 is not
-    retried: that one is an answer.
+    because it could not count the set; the same reads succeed a moment later. So a 5xx, a
+    429 or a connection that never answered is retried with a doubling pause before it is
+    believed, and the waits are counted against one budget for the build. A 404 is not
+    retried: that one is an answer. A spent rate limit is not a per-file failure either: the
+    build waits once for the window if it is close, and says so if it is not.
     """
     headers = {"User-Agent": "patuh-coverage", "Accept": "application/vnd.github.raw"}
     if token:
@@ -633,14 +682,22 @@ def _read_public(url, token=None, attempts=3, pause=1.5):
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             last = e
+            reset_in = _reset_after(e.headers)
+            if reset_in is not None:
+                if reset_in > RATE_LIMIT_WAIT:
+                    raise RateLimited(
+                        "%s: GitHub's hourly budget is spent and does not reset for another "
+                        "%d seconds" % (url, int(reset_in)))
+                _retry_wait(reset_in, url)
+                continue
             if e.code < 500 and e.code != 429:
                 raise
             if attempt + 1 < attempts:
-                time.sleep(pause * (attempt + 1))
+                _retry_wait(pause * (2 ** attempt), url)
         except urllib.error.URLError as e:
             last = e
             if attempt + 1 < attempts:
-                time.sleep(pause * (attempt + 1))
+                _retry_wait(pause * (2 ** attempt), url)
     raise last
 
 
@@ -1276,6 +1333,15 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                 unread.append((name, "HTTP %d" % e.code))
                 continue
             text = None
+        except (RetryBudgetSpent, RateLimited) as e:
+            # The reads are not failing one at a time any more: GitHub is down, or the budget
+            # is spent, and every repository after this one would say the same thing. Name it
+            # once, say how far the set got, and let the build fail on the count.
+            unread.append((name, str(e)[:200]))
+            unread.append(("the rest of the set",
+                           "not read: %d of %d repositories were read before this"
+                           % (read_count - 1, len(repos))))
+            break
         except Exception as e:
             unread.append((name, str(e)[:120]))
             continue
