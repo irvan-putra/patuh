@@ -4269,6 +4269,15 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(100.0, got["functions"])
         self.assertEqual(75.0, got["lines"])
 
+    def test_long_repository_names_have_copy_safe_break_opportunities(self):
+        self.history["gated"] = {"hackathonmerdeka.id": True,
+                                 "irvan-putra.github.io": True}
+        page = self.mod.render(self.history)
+        self.assertIn('href="https://github.com/irvan-putra/hackathonmerdeka.id">'
+                      'hackathon<wbr>merdeka.id</a>', page)
+        self.assertIn('href="https://github.com/irvan-putra/irvan-putra.github.io">'
+                      'irvan-putra.<wbr>github.io</a>', page)
+
     def test_lcov_totals_are_read(self):
         got = self.mod.parse_lcov("LF:10\nLH:9\nBRF:4\nBRH:2\nFNF:5\nFNH:5\n")
         self.assertEqual(90.0, got["lines"])

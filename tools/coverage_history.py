@@ -401,6 +401,12 @@ def render(history, generated_at=None):
     no_activity = sorted(r for r in gated if not isinstance(
         (activity_cache.get(r) or {}).get("commits"), int))
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    # These breaks are HTML markup, not characters in the repository names. Copying
+    # either link's text therefore keeps the repository name byte-for-byte intact.
+    repo_labels = {
+        "hackathonmerdeka.id": "hackathon<wbr>merdeka.id",
+        "irvan-putra.github.io": "irvan-putra.<wbr>github.io",
+    }
     rows = []
     for repo in every + [n for n in gate_unread if n not in measured]:
         p = latest.get(repo)
@@ -437,7 +443,7 @@ def render(history, generated_at=None):
             '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
             '<td class="spark-cell">%s</td><td class="num">%s</td><td class="num">%s</td>'
             '<td class="num">%s</td><td class="num">%d</td></tr>'
-            % (repo, repo, _sparkline(by_repo.get(repo, [])) or
+            % (repo, repo_labels.get(repo, repo), _sparkline(by_repo.get(repo, [])) or
                '<span class="muted">no point recorded</span>',
                latest_cell(repo, p),
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
