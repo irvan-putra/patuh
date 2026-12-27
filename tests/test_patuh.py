@@ -6495,6 +6495,99 @@ class DamagedIcons(unittest.TestCase):
         self.assertIsNone(ok, "an unreadable badge is a skip, not a pass or a failure")
         self.assertIn("unreadable", message)
 
+class TestPaths(unittest.TestCase):
+    """check_test_paths and check_naming: a test that writes outside its project,
+    and a name that breaks the no-L/no-R rule."""
+
+    CONV = {"naming": {"forbid_chars": ["l", "r"], "forbid_first_chars": ["i"]}}
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clone = os.path.join(self.dir, "clone")
+        os.makedirs(self.clone)
+
+    def test_what_counts_as_a_hardcoded_path(self):
+        hard = patuh._hardcoded_test_path
+        self.assertFalse(hard("relative/path", ""), "not absolute")
+        self.assertFalse(hard("/", ""), "a bare slash is nothing to write to")
+        self.assertTrue(hard("/tmp", 'new File("/tmp")'), "a known root on its own")
+        self.assertTrue(hard("/tmp/x.txt", 'new File("/tmp/x.txt")'), "under a known root")
+        self.assertFalse(hard("/tmp/${name}", ""), "built from something, not hardcoded")
+        self.assertFalse(hard("/tmp/%s", ""))
+        self.assertFalse(hard("/tmp/{0}", ""))
+        self.assertTrue(hard("/srv/data.txt", 'new File("/srv/data.txt")'),
+                        "an absolute path with a file extension on a line that touches a file")
+        self.assertFalse(hard("/srv/data.txt", 'assertEquals("/srv/data.txt", x)'),
+                         "the same path on a line that touches no file")
+        self.assertFalse(hard("/srv/data", 'new File("/srv/data")'),
+                         "no extension, so nothing that looks like a file to write")
+
+    def write(self, rel, text):
+        path = os.path.join(self.clone, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def rows(self):
+        rep = patuh.Report()
+        patuh.check_test_paths(rep, {"app": "alpha"}, self.clone, self.CONV)
+        return {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_no_test_sources_is_a_skip_not_a_pass(self):
+        self.write("app/src/main/Main.kt", "class Main")
+        rows = self.rows()
+        self.assertEqual(rows["test-paths"][0], patuh.SKIP)
+        self.assertIn("no test sources", rows["test-paths"][1])
+
+    def test_a_clean_test_source_passes_with_its_count(self):
+        self.write("app/src/test/A.kt", "val x = 1\n")
+        self.write("app/src/androidTest/B.java", "class B {}\n")
+        rows = self.rows()
+        self.assertEqual(rows["test-paths"][0], patuh.PASS)
+        self.assertIn("2 test source file(s)", rows["test-paths"][1])
+
+    def test_offenders_are_listed_and_a_long_list_is_cut(self):
+        body = "".join('val p%d = new File("/tmp/x%d.txt")\n' % (i, i) for i in range(8))
+        self.write("app/src/test/Bad.kt", body)
+        rows = self.rows()
+        self.assertEqual(rows["test-paths"][0], patuh.FAIL)
+        self.assertIn("8 hardcoded absolute path(s)", rows["test-paths"][1])
+        self.assertIn("(+2 more)", rows["test-paths"][1])
+
+    def test_build_output_and_git_directories_are_not_read(self):
+        self.write("app/build/src/test/Generated.kt", 'val p = new File("/tmp/x.txt")\n')
+        self.write(".git/src/test/Odd.kt", 'val p = new File("/tmp/x.txt")\n')
+        rows = self.rows()
+        self.assertEqual(rows["test-paths"][0], patuh.SKIP, "nothing to read outside the sources")
+
+    def test_a_test_source_that_cannot_be_read_is_a_warning(self):
+        # a dangling symlink with a test suffix: listed by the walk, unreadable when opened
+        self.write("app/src/test/Real.kt", "val x = 1\n")
+        os.symlink(os.path.join(self.clone, "gone.kt"),
+                   os.path.join(self.clone, "app/src/test/Locked.kt"))
+        rep = patuh.Report()
+        patuh.check_test_paths(rep, {"app": "alpha"}, self.clone, self.CONV)
+        warnings = [row for row in rep.rows if row[1] == patuh.WARN]
+        self.assertEqual(len(warnings), 1, "the file is named, not silently skipped")
+        self.assertIn("could not read Locked.kt", warnings[0][3])
+        self.assertIn("2 test source file(s)", rep.text(), "the unreadable one is still counted")
+
+    def test_a_name_with_a_forbidden_letter_or_a_leading_i_warns(self):
+        rep = patuh.Report()
+        patuh.check_naming(rep, {"app": "lampu", "repo": "sorot"}, self.CONV)
+        text = rep.text()
+        self.assertIn("contains l", text)
+        self.assertIn("contains r", text)
+
+        rep = patuh.Report()
+        patuh.check_naming(rep, {"app": "ikan", "repo": "ikan"}, self.CONV)
+        self.assertIn("leading i", rep.text())
+
+        rep = patuh.Report()
+        patuh.check_naming(rep, {"app": "bendang", "repo": "bendang"}, self.CONV)
+        self.assertNotIn("WARN", rep.text())
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
