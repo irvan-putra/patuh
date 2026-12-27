@@ -5879,9 +5879,17 @@ class CommitLogs(unittest.TestCase):
     def repo(self, name="origin", commits=1):
         path = os.path.join(self.dir, name)
         os.makedirs(path, exist_ok=True)
+        # The identity is this fixture's, not the caller's. A push script that exports
+        # GIT_COMMITTER_NAME wins over `-c user.name`, so the commit below carried the caller's
+        # committer and the assertion read the environment instead of the repository. Found
+        # 2026-12-27 19:22: the suite failed in exactly the shells that export an identity and
+        # passed everywhere else, which is what looked like a flake.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME",
+                            "GIT_COMMITTER_EMAIL", "GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")}
         def run(*args):
             return subprocess.run(["git", "-C", path] + list(args),
-                                  capture_output=True, text=True, check=True)
+                                  capture_output=True, text=True, check=True, env=env)
         run("init", "-q")
         for i in range(commits):
             with open(os.path.join(path, "f.txt"), "w", encoding="utf-8") as f:
@@ -5904,6 +5912,26 @@ class CommitLogs(unittest.TestCase):
         # a second read reuses the clone it made rather than cloning again
         again = patuh.repo_commit_log("vanipy", "alpha", workdir, url="file:///nowhere")
         self.assertEqual(len(again), 2)
+
+    def test_the_fixture_ignores_an_identity_exported_in_the_environment(self):
+        # The check reads a repository's own commits, so the fixture has to own the identity:
+        # with a push script's GIT_COMMITTER_NAME exported, this used to read that name back and
+        # fail, which read as a flaky test rather than an environment leak (2026-12-27 19:22).
+        keys = ("GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+        saved = {k: os.environ.get(k) for k in keys}
+        os.environ["GIT_COMMITTER_NAME"] = "irvan-putra"
+        os.environ["GIT_COMMITTER_EMAIL"] = "irvan.putra@gmail.com"
+        try:
+            origin = self.repo(commits=1)
+            commits = patuh.repo_commit_log("vanipy", "alpha", os.path.join(self.dir, "w"),
+                                            url="file://" + origin)
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        self.assertEqual(commits[0]["committer"], ("Irvan", "irvan@vanipy.com"))
 
     def test_a_repository_with_no_commits_reads_as_no_commits(self):
         empty = os.path.join(self.dir, "empty")
