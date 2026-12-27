@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pillow==12.3.0 pyyaml==6.0.2
+      - run: pip install coverage==7.16.2 pillow==12.3.0 pyyaml==6.0.2
       - name: Restore the unchanged-work cache
         # Remembers the last checked commit per repository and the verified
         # release-asset digests, so a weekly run skips what provably has not
@@ -44,8 +44,11 @@ jobs:
           path: .patuh-cache
           key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: patuh-cache-
-      - name: tests (positive and known-bad cases)
-        run: python3 tests/test_patuh.py
+      - name: tests (positive and known-bad cases), with the coverage gate
+        # The gate went on while the figure is still short, on purpose: a gate
+        # that waits for a green number is not there. ci/coverage.sh holds the
+        # thresholds - 100 on statements and branches, nothing excluded.
+        run: sh ci/coverage.sh
       - name: the pinned checker ref carries HEAD's guard copies
         # The gate's inner pin, checked here too so the weekly audit reports it with the rest.
         run: python3 tools/check_inner_pin.py
