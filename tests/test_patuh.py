@@ -2508,6 +2508,20 @@ class RulesRegistryTests(unittest.TestCase):
         rep = self.run_rules([self.rule()], mode="weekly", emitted=())
         self.assertEqual(["FAIL"], self.severities(rep, "rule-not-run"))
 
+    def test_a_check_that_was_skipped_leaves_its_rule_not_judged(self):
+        # The budget floor skipped the release read on 2026-12-27 and two rules whose checks live
+        # inside it came back as "emitted nothing" - a rule nothing enforces - when the truth was
+        # that the run could not judge them (Irvan, 2026-12-27 19:23).
+        rep = patuh.Report()
+        patuh.check_rules(rep, {"runs": self.RUNS, "rules": [self.rule()]}, mode="weekly",
+                          emitted=(), skipped={"default-branch": "budget floor"},
+                          root=self.root, source='"default-branch"')
+        self.assertEqual([], self.severities(rep, "rule-not-run"))
+        self.assertEqual(["SKIP"], self.severities(rep, "rule-not-judged"))
+        reasons = [t for _, _, c, t in rep.rows if c == "rule-not-judged"]
+        self.assertIn("budget floor", reasons[0])
+        self.assertIn("not judged", reasons[0])
+
     def test_another_run_does_not_judge_presence(self):
         """The push run is not the weekly run: a weekly rule is not 'not run' there."""
         rep = self.run_rules([self.rule()], mode="push", emitted=())

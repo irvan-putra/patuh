@@ -3762,7 +3762,7 @@ _TRIGGERS = {
 }
 
 
-def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
+def check_rules(rep, doc, mode=None, emitted=(), skipped=None, root=REPO_DIR, source=None):
     """Read rules.json: every rule must name the check that enforces it.
 
     The file is the rule list; this is the reader. A rule is a promise rather
@@ -3774,7 +3774,8 @@ def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
       - the run it names no longer runs that check, or has lost the trigger
         that was supposed to make it run;
       - this run is the one that should have produced the check, and the
-        check emitted nothing.
+        check emitted nothing - unless the check was itself skipped, which is
+        a rule not judged rather than a rule nothing enforces.
 
     A judgement entry is not a gap left open: it carries the reason a checker
     cannot decide it, and it is reported on every run so the gap stays
@@ -3903,9 +3904,18 @@ def check_rules(rep, doc, mode=None, emitted=(), root=REPO_DIR, source=None):
                         "%s names the check %s, which patuh.py does not emit" % (rid, cid))
                 ok = False
             elif mode in where and cid not in ran:
-                rep.add("(rules)", FAIL, "rule-not-run",
-                        "%s: its run is %s and this is that run, but %s emitted nothing"
-                        % (rid, mode, cid))
+                # A check that was skipped this run did not fail and did not pass: it was not
+                # judged, and saying "emitted nothing" about it reads as a rule nothing enforces.
+                # On 2026-12-27 the budget floor skipped the release read and two rules came back
+                # as failures for it.
+                if cid in (skipped or {}):
+                    rep.add("(rules)", SKIP, "rule-not-judged",
+                            "%s: its check %s was skipped this run (%s), so the rule is not judged"
+                            % (rid, cid, (skipped or {}).get(cid) or "no reason given"))
+                else:
+                    rep.add("(rules)", FAIL, "rule-not-run",
+                            "%s: its run is %s and this is that run, but %s emitted nothing"
+                            % (rid, mode, cid))
                 ok = False
         if ok:
             enforced += 1
@@ -4279,7 +4289,9 @@ def main(argv):
         # whose check is missing from them is a rule nothing enforces.
         try:
             check_rules(rep, load_json(RULES_PATH), mode="weekly",
-                        emitted={cid for _, _, cid, _ in rep.rows})
+                        emitted={cid for _, _, cid, _ in rep.rows},
+                        skipped={cid: text for _, outcome, cid, text in rep.rows
+                                 if outcome == SKIP})
         except Exception as e:
             rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
 
