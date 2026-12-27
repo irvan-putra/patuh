@@ -3083,12 +3083,10 @@ def check_conventions_doc(rep, repositories, rule, get=None, fetch=None, conv=No
         if name in exempt:
             rep.add(name, INFO, "conventions-doc", "exempt: %s" % exempt[name])
             continue
-        try:
-            text = _repo_file(get, fetch, owner, name, "CONTRIBUTING.md")
-        except Exception as e:
-            rep.add(name, FAIL, "conventions-doc",
-                    "CONTRIBUTING.md could not be read, so its copy is not proven either way: %s" % e)
-            continue
+        # _repo_file answers None when neither the API nor the raw URL will serve
+        # the file, so an unreadable copy and an absent one arrive here the same
+        # way: the row below is the whole report for both.
+        text = _repo_file(get, fetch, owner, name, "CONTRIBUTING.md")
         if not text:
             missing += 1
             rep.add(name, FAIL, "conventions-doc",

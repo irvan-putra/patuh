@@ -3758,6 +3758,60 @@ class IssueTypeTests(unittest.TestCase):
         rep = self.run_check([self.issue(created="2026-12-26T10:30:00+07:00", body="no kind here\n")])
         self.assertEqual(["PASS"], self.severities(rep))
 
+    def test_a_rule_with_no_start_fails_before_reading_anything(self):
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], {"owner": "irvan-putra"},
+                               post=lambda q, v: self.fail("read an issue"),
+                               vocabulary=self.VOCAB)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("names no start", rep.rows[0][3])
+
+    def test_no_post_and_no_token_is_a_skip(self):
+        saved = patuh.GH_TOKEN
+        patuh.GH_TOKEN = ""
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved)
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE, vocabulary=self.VOCAB)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.SKIP)])
+        self.assertIn("no token", rep.rows[0][3])
+
+    def test_no_post_with_a_token_asks_the_api(self):
+        saved_token, saved_post = patuh.GH_TOKEN, patuh.api_post
+        patuh.GH_TOKEN = "t"
+        calls = []
+
+        def fake_post(url, payload, token):
+            calls.append((url, payload, token))
+            return {"data": {"repository": {"issues": {"nodes": []}}}}
+
+        patuh.api_post = fake_post
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved_token)
+        self.addCleanup(setattr, patuh, "api_post", saved_post)
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE, vocabulary=self.VOCAB)
+        self.assertEqual(1, len(calls), "the built-in poster is used when none is passed")
+        self.assertTrue(calls[0][0].endswith("/graphql"))
+
+    def test_a_fork_is_outside_the_judging(self):
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "f", "fork": True}], self.RULE,
+                               post=lambda q, v: self.fail("a fork is not read"),
+                               vocabulary=self.VOCAB)
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_a_graphql_error_fails_closed(self):
+        rep = patuh.Report()
+        patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE,
+                               post=lambda q, v: {"errors": [{"message": "boom"}]},
+                               vocabulary=self.VOCAB)
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("not proven", self.messages(rep))
+
+    def test_an_issue_with_a_kind_and_no_reasoning_label_fails(self):
+        rep = self.run_check([self.issue(body="Type: bug\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("no reasoning label", self.messages(rep))
+
     def test_an_empty_vocabulary_fails_rather_than_passing(self):
         rep = patuh.Report()
         patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE,
@@ -4425,6 +4479,36 @@ class ConventionsDocTests(unittest.TestCase):
         messages = " ".join(self.rows(rep))
         self.assertIn("drifted", messages)
         self.assertIn("line", messages)
+
+    def test_a_fork_is_outside_the_check(self):
+        rep = patuh.Report()
+        patuh.check_conventions_doc(rep, [{"name": "f", "fork": True}], self.RULE,
+                                    get=lambda url: self.fail("a fork is not read: %s" % url),
+                                    fetch=lambda url: self.fail("a fork is not read: %s" % url))
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_an_exempt_repository_says_why_it_is_exempt(self):
+        rule = dict(self.RULE, exempt={"legacy": "the old style, until it is rewritten"})
+        rep = patuh.Report()
+        patuh.check_conventions_doc(rep, [{"name": "legacy"}], rule,
+                                    get=lambda url: self.fail("an exempt repository is not read"),
+                                    fetch=lambda url: self.fail("an exempt repository is not read"))
+        self.assertEqual([(row[0], row[1]) for row in rep.rows if row[0] == "legacy"],
+                         [("legacy", patuh.INFO)])
+        self.assertIn("until it is rewritten", " ".join(self.rows(rep)))
+
+    def test_a_file_nobody_can_serve_is_a_missing_file_not_a_crash(self):
+        """_repo_file answers None when both the API and the raw URL refuse the
+        file, so the check reports it as missing. There is no separate arm for a
+        reader that raises, because the reader does not raise."""
+        def refuse(url):
+            raise OSError("403")
+
+        rep = patuh.Report()
+        patuh.check_conventions_doc(rep, [{"name": "patuh"}], self.RULE,
+                                    get=refuse, fetch=refuse)
+        self.assertTrue(any("no CONTRIBUTING.md" in m for m in self.rows(rep)),
+                        "an unreadable file is reported as missing, not as a crash")
 
     def test_the_append_keeps_what_was_there(self):
         import tempfile
