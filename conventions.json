@@ -180,7 +180,7 @@
         "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
       },
       {
-        "repo": "sapi",
+        "repo": "ajuk",
         "sha": "324d6aaa78686c640387c0ffc78ff96a5d4f94fb",
         "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
       },
