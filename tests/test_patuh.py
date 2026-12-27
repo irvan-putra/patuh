@@ -5504,6 +5504,110 @@ class RepoChecks(unittest.TestCase):
         self.assertEqual(rows["local-checks-range"][0], patuh.FAIL)
         self.assertIn("CHECKS_BASE/CHECKS_HEAD", rows["local-checks-range"][1])
 
+class SourceTree(unittest.TestCase):
+    """check_source_tree: which check runs, what a clone failure does, what the
+    repo's own patuh.json can override, and what a website skips."""
+
+    CONV = {"owner": "vanipy", "android": {"package_prefix": "com.vanipy.",
+                                           "version_regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}}
+    INNER = ["check_repo_hygiene", "check_local_checks", "check_naming",
+             "check_test_paths", "check_module", "check_icon", "ensure_clone"]
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clone = os.path.join(self.dir, "clone")
+        os.makedirs(self.clone)
+        self.saved = {name: getattr(patuh, name) for name in self.INNER}
+        self.addCleanup(self.restore)
+        self.calls = []
+        self.stub(ensure_clone=lambda owner, repo, workdir, offline, cache_repo=None: self.clone)
+
+    def restore(self):
+        for name, value in self.saved.items():
+            setattr(patuh, name, value)
+
+    def stub(self, **values):
+        for name, value in values.items():
+            setattr(patuh, name, value)
+
+    def quiet(self, **over):
+        base = {name: (lambda *a, **k: None) for name in
+                ["check_repo_hygiene", "check_local_checks", "check_naming", "check_test_paths"]}
+        base["check_module"] = lambda *a, **k: self.calls.append(a[4]) or "1.2.3"
+        base["check_icon"] = lambda *a, **k: None
+        base.update(over)
+        self.stub(**base)
+
+    def tree(self, projects_json=None):
+        if projects_json is not None:
+            with open(os.path.join(self.clone, "patuh.json"), "w", encoding="utf-8") as f:
+                f.write(projects_json)
+
+    def run_tree(self, proj, offline=True):
+        rep = patuh.Report()
+        merged, version = patuh.check_source_tree(rep, proj, self.CONV, self.dir, offline)
+        return rep, merged, version
+
+    def test_a_clone_that_fails_is_reported_and_stops_that_project(self):
+        def boom(*a, **k):
+            raise subprocess.CalledProcessError(128, "git clone")
+        self.stub(ensure_clone=boom)
+        rep, merged, version = self.run_tree({"app": "alpha", "repo": "alpha", "kind": "android-app"})
+        self.assertEqual(merged, None)
+        self.assertEqual(version, None)
+        self.assertIn("could not clone", rep.text())
+
+    def test_a_repository_patuh_json_overrides_the_registry_entry(self):
+        self.quiet()
+        self.tree('{"patuh_overrides": {"label_expected": "alpha", "module": "app"}}')
+        rep, merged, version = self.run_tree({"app": "alpha", "repo": "alpha", "kind": "android-app"})
+        self.assertEqual(merged["label_expected"], "alpha")
+        self.assertEqual(version, "1.2.3")
+        self.assertIn("patuh-json", rep.text())
+
+    def test_a_patuh_json_that_cannot_be_read_warns_and_the_registry_entry_stands(self):
+        self.quiet()
+        self.tree("not json")
+        rep, merged, version = self.run_tree({"app": "alpha", "repo": "alpha", "kind": "android-app",
+                                              "module": "app"})
+        self.assertIn("patuh.json unreadable", rep.text())
+        self.assertNotIn("label_expected", merged)
+
+    def test_a_website_is_checked_for_its_files_and_returns_no_version(self):
+        self.quiet()
+        rep, merged, version = self.run_tree({"app": "site", "repo": "site", "kind": "web-site"})
+        self.assertEqual(version, None)
+        self.assertEqual(self.calls, [], "a website has no module to check")
+
+    def test_extra_modules_are_checked_after_the_main_one_and_leniently(self):
+        self.quiet()
+        rep, merged, version = self.run_tree({"app": "alpha", "repo": "alpha", "kind": "android-app",
+                                              "module": "app",
+                                              "extra_modules": [{"path": "wear"}, {"path": "tv"}]})
+        self.assertEqual(self.calls, ["app", "wear", "tv"])
+        self.assertEqual(version, "1.2.3")
+
+    def test_the_gallery_card_is_required_only_for_a_published_android_app(self):
+        cards = [{"name": "beta", "state": "available"}]
+        projects = [{"app": "alpha", "kind": "android-app"}, {"app": "beta", "kind": "android-app"},
+                    {"app": "site", "kind": "web-site"}]
+        rep = patuh.Report()
+        patuh.check_gallery_coverage(rep, projects, cards, apps_with_release={"alpha", "beta"})
+        text = rep.text()
+        self.assertIn("alpha", text)
+        self.assertIn("no gallery card", text)
+        self.assertNotIn("beta", text)
+
+        # an app with no published release is not a defect, and with no release
+        # set given at all every android app is judged
+        rep = patuh.Report()
+        patuh.check_gallery_coverage(rep, projects, cards, apps_with_release=set())
+        self.assertEqual(rep.rows, [])
+        rep = patuh.Report()
+        patuh.check_gallery_coverage(rep, projects, cards)
+        self.assertEqual(len(rep.rows), 1)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
