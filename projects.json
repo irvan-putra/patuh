@@ -9,7 +9,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "gasing",
@@ -19,7 +20,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "bayang",
@@ -35,7 +37,8 @@
         "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "cth9191/animate"
+      "upstream": "cth9191/animate",
+      "public": true
     },
     {
       "app": "anyam",
@@ -45,7 +48,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "bedah",
@@ -55,7 +59,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "bidik",
@@ -73,7 +78,8 @@
         "android.permission.RECORD_AUDIO"
       ],
       "icon_mode": "family",
-      "permissions_note": "MediaProjection foreground-service permission required for the requested screen-recorder feature targeting API34; https://developer.android.com/media/grow/media-projection . RECORD_AUDIO authorized 2026-11-20 for optional game-sound and microphone recording options, merged in bidik 889745b. Android requires RECORD_AUDIO even for internal game-audio capture via AudioPlaybackCapture, and its consent prompt labels the microphone."
+      "permissions_note": "MediaProjection foreground-service permission required for the requested screen-recorder feature targeting API34; https://developer.android.com/media/grow/media-projection . RECORD_AUDIO authorized 2026-11-20 for optional game-sound and microphone recording options, merged in bidik 889745b. Android requires RECORD_AUDIO even for internal game-audio capture via AudioPlaybackCapture, and its consent prompt labels the microphone.",
+      "public": true
     },
     {
       "app": "monoton",
@@ -89,7 +95,8 @@
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "heroku/node-js-sample"
+      "upstream": "heroku/node-js-sample",
+      "public": true
     },
     {
       "app": "cacah",
@@ -105,7 +112,8 @@
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream: the fork's AGENTS.md forbids any contact with the JaCoCo project",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "jacoco/jacoco"
+      "upstream": "jacoco/jacoco",
+      "public": true
     },
     {
       "app": "cabang",
@@ -117,7 +125,8 @@
       "permissions_baseline": [
         "android.permission.INTERNET"
       ],
-      "icon_mode": "family"
+      "icon_mode": "family",
+      "public": true
     },
     {
       "app": "cadang",
@@ -135,14 +144,16 @@
       "repo": "daya",
       "kind": "web-site",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
-      "notes": "Deterministic recipe-to-code generator (web). Web hygiene and naming checks only; no Android artifacts."
+      "notes": "Deterministic recipe-to-code generator (web). Web hygiene and naming checks only; no Android artifacts.",
+      "public": true
     },
     {
       "app": "denting",
       "repo": "denting",
       "kind": "web-site",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
-      "notes": "Conversational-composing web workshop (local-first). Web hygiene and naming checks only; no Android artifacts."
+      "notes": "Conversational-composing web workshop (local-first). Web hygiene and naming checks only; no Android artifacts.",
+      "public": true
     },
     {
       "app": "denyut",
@@ -157,7 +168,8 @@
         "android.permission.INTERNET",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "icon_mode": "family"
+      "icon_mode": "family",
+      "public": true
     },
     {
       "app": "senyap",
@@ -173,7 +185,8 @@
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "chatmail/core"
+      "upstream": "chatmail/core",
+      "public": true
     },
     {
       "app": "fantasi",
@@ -183,7 +196,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "endus",
@@ -193,7 +207,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "gotong",
@@ -203,7 +218,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tunda",
@@ -213,7 +229,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "himpun",
@@ -223,7 +240,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "irvan",
@@ -236,7 +254,8 @@
       "archived": false,
       "observed_modules": [
         "android/app"
-      ]
+      ],
+      "public": true
     },
     {
       "app": "irvan-putra",
@@ -246,7 +265,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "irvan-putra.github.io",
@@ -256,7 +276,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "jasa",
@@ -266,7 +287,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Inventory presence only. No package, permission, license or icon baseline is qualified; app behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "jejak",
@@ -276,7 +298,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "jin",
@@ -293,7 +316,8 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
       ],
-      "icon_mode": "family"
+      "icon_mode": "family",
+      "public": true
     },
     {
       "app": "jumpa",
@@ -304,7 +328,8 @@
       "label_expected": "jumpa",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "baseline_source": "Qualified 2026-11-20 against real source at commit 112c9c7 (jumpa 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada; GPL-3.0 was confirmed for jumpa specifically. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission baseline below is seeded from the shipped source at that commit: it detects FUTURE DRIFT from what shipped - it is not the owner's approval of those permissions, and not a security validation. A deliberate, owner-approved baseline edit is how it changes."
+      "baseline_source": "Qualified 2026-11-20 against real source at commit 112c9c7 (jumpa 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada; GPL-3.0 was confirmed for jumpa specifically. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission baseline below is seeded from the shipped source at that commit: it detects FUTURE DRIFT from what shipped - it is not the owner's approval of those permissions, and not a security validation. A deliberate, owner-approved baseline edit is how it changes.",
+      "public": true
     },
     {
       "app": "kaca",
@@ -314,7 +339,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kaidah",
@@ -324,7 +350,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kaji",
@@ -334,7 +361,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kawung",
@@ -344,7 +372,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kapan",
@@ -359,7 +388,8 @@
       ],
       "icon_mode": "family",
       "baseline_source": "Enrolled 2026-11-24 with the first kapan release: the owner asked for the kapan Android APK and widget the same day (WhatsApp). Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions follow the family rules. The permission baseline is seeded from the shipped source: it detects future drift - it is not the owner's approval of that permission, and not a security validation.",
-      "notes": "Developer events + moviegoer film/festival dates (vanipy.com/kapan/ with /jakarta/ and /jogja/ routes). INTERNET fetches the public listings for the offline cache and the home-screen widget. POST_NOTIFICATIONS (added 2026-12-25, owner-approved for the feature, not drift) carries the optional countdown notification: the next personal pick with the system chronometer counting down to its start. Off by default, asked for only when the switch in the app is turned on, and used for nothing else."
+      "notes": "Developer events + moviegoer film/festival dates (vanipy.com/kapan/ with /jakarta/ and /jogja/ routes). INTERNET fetches the public listings for the offline cache and the home-screen widget. POST_NOTIFICATIONS (added 2026-12-25, owner-approved for the feature, not drift) carries the optional countdown notification: the next personal pick with the system chronometer counting down to its start. Off by default, asked for only when the switch in the app is turned on, and used for nothing else.",
+      "public": true
     },
     {
       "app": "kemas",
@@ -372,7 +402,8 @@
         "android.permission.CAMERA"
       ],
       "icon_mode": "family",
-      "license_note": "AGPL-3.0 LICENSE file added intentionally; confirmed 2026-11-23 after patuh flagged the change from the no-license baseline, and the baseline was updated accordingly."
+      "license_note": "AGPL-3.0 LICENSE file added intentionally; confirmed 2026-11-23 after patuh flagged the change from the no-license baseline, and the baseline was updated accordingly.",
+      "public": true
     },
     {
       "app": "kembang",
@@ -382,7 +413,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kokok",
@@ -412,14 +444,16 @@
       "icon_mode": "family",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
       "notes": "Published releases v0.1.2-v0.1.4 lack checksum assets - a real drift this qualification now surfaces.",
-      "permissions_note": "Rebaselined 2026-11-20 to the actual shipped implementation (kokok e7143def, released as v0.2.1): ACCESS_NETWORK_STATE (normal, install-time) supports the existing network-constrained JobScheduler feed sync required on Android 14; MODIFY_AUDIO_SETTINGS (normal) backs the explicit alarm-volume UI action adjustStreamVolume(STREAM_ALARM, ADJUST_SAME, FLAG_SHOW_UI) - no programmatic volume set; ACTIVITY_RECOGNITION (runtime) powers the optional sleep updates requested 2026-11-20 - off by default, requested only when the user enables it, denial keeps it off, on-device only, no mic/camera/location. No new permission grant is implied; this records what already shipped. Updated 2026-12-01 for kokok 0.4.0 at the owner's explicit yes to an optional night noise level feature (WhatsApp, 2026-12-01 22:34): RECORD_AUDIO (runtime) and FOREGROUND_SERVICE_MICROPHONE (normal) are used only by a user-started foreground session that computes per-minute loudness levels on the phone; no audio is saved or sent, it stops on user stop, any alarm or after 10 hours, and nothing listens otherwise."
+      "permissions_note": "Rebaselined 2026-11-20 to the actual shipped implementation (kokok e7143def, released as v0.2.1): ACCESS_NETWORK_STATE (normal, install-time) supports the existing network-constrained JobScheduler feed sync required on Android 14; MODIFY_AUDIO_SETTINGS (normal) backs the explicit alarm-volume UI action adjustStreamVolume(STREAM_ALARM, ADJUST_SAME, FLAG_SHOW_UI) - no programmatic volume set; ACTIVITY_RECOGNITION (runtime) powers the optional sleep updates requested 2026-11-20 - off by default, requested only when the user enables it, denial keeps it off, on-device only, no mic/camera/location. No new permission grant is implied; this records what already shipped. Updated 2026-12-01 for kokok 0.4.0 at the owner's explicit yes to an optional night noise level feature (WhatsApp, 2026-12-01 22:34): RECORD_AUDIO (runtime) and FOREGROUND_SERVICE_MICROPHONE (normal) are used only by a user-started foreground session that computes per-minute loudness levels on the phone; no audio is saved or sent, it stops on user stop, any alarm or after 10 hours, and nothing listens otherwise.",
+      "public": true
     },
     {
       "app": "kunjung",
       "repo": "kunjung",
       "kind": "web-site",
       "baseline_source": "Qualified 2026-11-20: registered when first published. The license baseline is seeded from the shipped source at that date (no license file present): it detects FUTURE DRIFT - it is not the owner's approval of the licensing state, and not a legal review.",
-      "notes": "Public research/comparison pages, built by request 2026-11-20 to lay out printer, QR and inbox options. Renamed konteks -> kunjung by owner decision 2026-11-20; same GitHub repo (ID 1465245028), history intact, old konteks URL redirects. Web hygiene and naming checks only; no Android artifacts."
+      "notes": "Public research/comparison pages, built by request 2026-11-20 to lay out printer, QR and inbox options. Renamed konteks -> kunjung by owner decision 2026-11-20; same GitHub repo (ID 1465245028), history intact, old konteks URL redirects. Web hygiene and naming checks only; no Android artifacts.",
+      "public": true
     },
     {
       "app": "masak",
@@ -429,7 +463,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "menit",
@@ -448,7 +483,8 @@
           "package_expected": "com.vanipy.menit.diag",
           "note": "separate diagnostic app with its own signing key; not gallery-listed"
         }
-      ]
+      ],
+      "public": true
     },
     {
       "app": "mimpi",
@@ -458,7 +494,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "nada",
@@ -470,7 +507,8 @@
       "permissions_baseline": [],
       "icon_mode": "family",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
-      "notes": "v0.1.0/v0.1.1 releases predate the filename/checksum conventions (generic app-release.apk, no checksum); v0.1.2 release repair already in flight by owner direction."
+      "notes": "v0.1.0/v0.1.1 releases predate the filename/checksum conventions (generic app-release.apk, no checksum); v0.1.2 release repair already in flight by owner direction.",
+      "public": true
     },
     {
       "app": "naga",
@@ -480,7 +518,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "naung",
@@ -490,7 +529,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Inventory presence only. No package, permission, license or icon baseline is qualified; app behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "onda",
@@ -505,7 +545,8 @@
         "android.permission.RECORD_AUDIO"
       ],
       "icon_mode": "family",
-      "license_note": "AGPL-3.0 LICENSE file added intentionally; confirmed 2026-11-23 after patuh flagged the change from the no-license baseline, and the baseline was updated accordingly."
+      "license_note": "AGPL-3.0 LICENSE file added intentionally; confirmed 2026-11-23 after patuh flagged the change from the no-license baseline, and the baseline was updated accordingly.",
+      "public": true
     },
     {
       "app": "pantau",
@@ -533,7 +574,8 @@
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "ActivityWatch/aw-android"
+      "upstream": "ActivityWatch/aw-android",
+      "public": true
     },
     {
       "app": "wujud",
@@ -543,7 +585,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "patuh",
@@ -553,7 +596,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tembung",
@@ -569,7 +613,8 @@
         "allows": "our own AI-DECLARATION.md here; an AI credit upstream would be acceptable if he ever proposes something",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "BlankOn/pelokalan"
+      "upstream": "BlankOn/pelokalan",
+      "public": true
     },
     {
       "app": "picu",
@@ -579,7 +624,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "cangkang",
@@ -589,7 +635,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "satpam",
@@ -616,7 +663,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "genggam",
@@ -626,7 +674,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "saku",
@@ -637,7 +686,8 @@
       "label_expected": "saku",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "note": "spikes/ and prototypes/ modules are experiments with their own IDs (com.vanipy.saku.synthetic, com.vanipy.saku.storageprobe) and are not checked"
+      "note": "spikes/ and prototypes/ modules are experiments with their own IDs (com.vanipy.saku.synthetic, com.vanipy.saku.storageprobe) and are not checked",
+      "public": true
     },
     {
       "app": "sambung",
@@ -648,7 +698,8 @@
       "label_expected": "sambung",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "baseline_source": "Qualified 2026-11-20 against real source at commit 563f07f9f3270d74d0046a6bf5ebbfb3fc4bca19 (sambung 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that commit: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change."
+      "baseline_source": "Qualified 2026-11-20 against real source at commit 563f07f9f3270d74d0046a6bf5ebbfb3fc4bca19 (sambung 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that commit: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
+      "public": true
     },
     {
       "app": "sanggup",
@@ -659,7 +710,8 @@
       "label_expected": "sanggup",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change."
+      "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
+      "public": true
     },
     {
       "app": "sapa",
@@ -673,7 +725,8 @@
         "android.permission.INTERNET"
       ],
       "icon_mode": "family",
-      "icon_note": "Pre-single-variant adaptive wrapper (@color background + @mipmap/ic_launcher_foreground) plus density raster set, reviewed 2026-11-17; expected FAIL under the 2026-11-23 single-variant gate until sapa adopts it."
+      "icon_note": "Pre-single-variant adaptive wrapper (@color background + @mipmap/ic_launcher_foreground) plus density raster set, reviewed 2026-11-17; expected FAIL under the 2026-11-23 single-variant gate until sapa adopts it.",
+      "public": true
     },
     {
       "app": "ajuk",
@@ -689,7 +742,8 @@
       "icon_mode": "family",
       "icon_note": "Family icon adopted 2026-11-23 (chosen from the proposal): single 192px full-color res/drawable/ic_launcher.png, cow head art, 1.0.0 version strip; passes all seven icon pixel checks.",
       "signing": "none",
-      "signing_note": "No signing secrets and no signed releases; nothing to back up. Verified 2026-11-23: Actions secrets inventory empty of signing material."
+      "signing_note": "No signing secrets and no signed releases; nothing to back up. Verified 2026-11-23: Actions secrets inventory empty of signing material.",
+      "public": true
     },
     {
       "app": "simak",
@@ -707,7 +761,8 @@
       ],
       "icon_mode": "family",
       "baseline_source": "Registered 2026-11-21 alongside the initial simak release. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions follow the family rules. The permission and license baselines are seeded from the shipped source: they detect future drift - they are not an approval of those permissions or that license, and not a security validation.",
-      "notes": "IDSW 2026 companion. Permissions tie to features: reminder notifications and alarms with boot re-arm, and the on-device contacts check."
+      "notes": "IDSW 2026 companion. Permissions tie to features: reminder notifications and alarms with boot re-arm, and the on-device contacts check.",
+      "public": true
     },
     {
       "app": "singgah",
@@ -717,7 +772,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "kind": "inventory",
@@ -727,7 +783,8 @@
       "app": "skills",
       "repo": "skills",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "suaka",
@@ -737,7 +794,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tagih",
@@ -748,7 +806,8 @@
       "label_expected": "tagih",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "baseline_source": "Qualified 2026-11-20 against real source at commit 4e7f61154b52729f5591aa2b15853a509f619787 (tagih 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that commit: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change."
+      "baseline_source": "Qualified 2026-11-20 against real source at commit 4e7f61154b52729f5591aa2b15853a509f619787 (tagih 0.1.0), under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that commit: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
+      "public": true
     },
     {
       "app": "tampung",
@@ -764,7 +823,8 @@
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
       "notes": "No release yet; gallery card expected once an APK ships.",
       "signing": "none",
-      "signing_note": "No signing secrets and no signed releases; nothing to back up. Verified 2026-11-23: Actions secrets inventory empty of signing material."
+      "signing_note": "No signing secrets and no signed releases; nothing to back up. Verified 2026-11-23: Actions secrets inventory empty of signing material.",
+      "public": true
     },
     {
       "app": "tangkai",
@@ -774,7 +834,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tapak",
@@ -784,7 +845,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tayang",
@@ -794,7 +856,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tengok",
@@ -806,7 +869,8 @@
       "permissions_baseline": [],
       "icon_mode": "family",
       "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
-      "notes": "MIDI viewer/game; main branch source trails the latest release tag (0.2.0 vs v0.3.0) - branch state is the owner's to reconcile."
+      "notes": "MIDI viewer/game; main branch source trails the latest release tag (0.2.0 vs v0.3.0) - branch state is the owner's to reconcile.",
+      "public": true
     },
     {
       "app": "tindak",
@@ -822,7 +886,8 @@
       "icon_mode": "family",
       "license_baseline": "AGPL-3.0",
       "license_note": "AGPL-3.0 LICENSE file added 2026-12-21 at the owner's decision, the same licence as tangkai. Nothing recorded a licence for this repo before: the entry carried no licence field, and patuh's licence check itself was removed 2026-11-24 at his request, so this baseline records the licence rather than gating it.",
-      "baseline_source": "Re-seeded 2026-11-29 on the owner's request of the same day: self-update is cancelled and the in-app updater (UpdateCheck, UpdateInstall, InstallStatusReceiver) is removed, so the REQUEST_INSTALL_PACKAGES permission goes with it; updates are manual downloads from Releases. INTERNET stays for feed sync. An earlier 2026-11-29 baseline had dropped the removed bot runtime's permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)."
+      "baseline_source": "Re-seeded 2026-11-29 on the owner's request of the same day: self-update is cancelled and the in-app updater (UpdateCheck, UpdateInstall, InstallStatusReceiver) is removed, so the REQUEST_INSTALL_PACKAGES permission goes with it; updates are manual downloads from Releases. INTERNET stays for feed sync. An earlier 2026-11-29 baseline had dropped the removed bot runtime's permissions (FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).",
+      "public": true
     },
     {
       "app": "tuju",
@@ -833,7 +898,8 @@
       "label_expected": "tuju",
       "permissions_baseline": [],
       "icon_mode": "family",
-      "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change."
+      "baseline_source": "Qualified 2026-11-20 under the family-wide decision of that date: Patuh's release checks are required across the app family, explicitly beyond Nada. Package ID, lowercase label, three-number version, family icon and versioned APK filename conventions come from the owner's standing rules. The permission and license baselines below are seeded from the shipped source at that date: they detect FUTURE DRIFT from what shipped - they are not the owner's approval of those permissions or that license, and not a security validation. A deliberate, owner-approved baseline edit is how they change.",
+      "public": true
     },
     {
       "app": "tumbuh",
@@ -845,7 +911,8 @@
       "permissions_baseline": [],
       "icon_mode": "family",
       "note": "Android app is consolidated under android/ alongside the unchanged website. Its AGPL license applies to the Android subtree; package and signing identity unchanged.",
-      "license_root": "android"
+      "license_root": "android",
+      "public": true
     },
     {
       "app": "unggah",
@@ -861,7 +928,8 @@
       "package_note": "Current package com.vanipy.unggah approved 2026-11-18; the superseded app was removed from the phone.",
       "icon_note": "Generated by tools/badge_icon.py: in-app rocket launching out of a parcel, version strip, single-density res/drawable/ic_launcher.png, manifest android:icon=@drawable/ic_launcher.",
       "signing_backup": "unggah-signing-key-backup.txt",
-      "signing_note": "unggah retains its original signing certificate. Current Actions secrets use UNGGAH_SIGNING_*; its cadang backup is unggah-signing-key-backup.txt."
+      "signing_note": "unggah retains its original signing certificate. Current Actions secrets use UNGGAH_SIGNING_*; its cadang backup is unggah-signing-key-backup.txt.",
+      "public": true
     },
     {
       "app": "unggun",
@@ -886,7 +954,8 @@
         "allows": "our own AI-DECLARATION.md here, and nothing sent upstream",
         "source": "Irvan, 2026-12-25: the forks' AI stance catalogued in patuh rather than remembered"
       },
-      "upstream": "ImranR98/Obtainium"
+      "upstream": "ImranR98/Obtainium",
+      "public": true
     },
     {
       "app": "utak",
@@ -896,7 +965,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "vnproject.id",
@@ -906,7 +976,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered but not qualified. No approved package, permission, license or icon baseline is claimed. App behavior is not checked.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "bendang",
@@ -916,7 +987,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Renamed to bendang on 2026-11-30; registered by Instinct on 2026-11-29 when the repo was created (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Best guess: web-site - HTML pages present (GitHub Pages map at vanipy.com/bendang); web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "sumo",
@@ -926,7 +998,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "code4nation.id",
@@ -936,7 +1009,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "hackathonmerdeka.id",
@@ -946,7 +1020,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kostum",
@@ -956,7 +1031,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "wanda",
@@ -966,14 +1042,16 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "bakat",
       "repo": "bakat",
       "kind": "web-site",
       "baseline_source": "Enrolled 2026-12-09 at his ask: he asked what the full web-site checks were, was told they are the repo clone, a README, the commit author and the naming rule, and answered \"want it\" (WhatsApp 2026-12-09 19:01 WIB). Web hygiene and naming checks only - no package, icon, permission or release baseline is claimed, and a website has none to seed.",
-      "notes": "Public list of job postings, calls for papers (cfp) and capture-the-flag competitions (ctf) for engineers, data and security people (vanipy.com/bakat/). postings.json is the data, scripts/build.py renders site/index.html, github pages serves it. No Android artifacts and no release."
+      "notes": "Public list of job postings, calls for papers (cfp) and capture-the-flag competitions (ctf) for engineers, data and security people (vanipy.com/bakat/). postings.json is the data, scripts/build.py renders site/index.html, github pages serves it. No Android artifacts and no release.",
+      "public": true
     },
     {
       "app": "cetakan",
@@ -983,7 +1061,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: android-app - Android app source present; needs a qualified baseline (module, package, label, permissions, icon) before any gate. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "kenong",
@@ -993,14 +1072,16 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "buat",
       "repo": "buat",
       "kind": "web-site",
       "baseline_source": "Enrolled 2026-12-14 at his decision (10:46 WIB, relayed to this task): buat goes on the web-site checks, not inventory-only, and the upgrade was to be done now rather than at a later discovery run. Web hygiene and naming checks only - no package, icon, permission or release baseline is claimed, and a website has none to seed.",
-      "notes": "One plain-HTML page per language or platform (python, jvm, linux) on what you can build with it, plus a hub index.html; one self-contained file per page, no build step, served by GitHub Pages at vanipy.com/buat/. No Android artifacts and no release."
+      "notes": "One plain-HTML page per language or platform (python, jvm, linux) on what you can build with it, plus a hub index.html; one self-contained file per page, no build step, served by GitHub Pages at vanipy.com/buat/. No Android artifacts and no release.",
+      "public": true
     },
     {
       "app": "bingkai",
@@ -1010,7 +1091,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "dinding",
@@ -1020,7 +1102,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Registered 2026-12-18 at his ask: the palette-cycling live wallpaper app, whose name he chose that evening (21:51 WIB). Inventory only: no app code, package, icon or release exists yet, so nothing is qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "pangkas",
@@ -1030,7 +1113,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: android-app - Android app source present; needs a qualified baseline (module, package, label, permissions, icon) before any gate. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "munyuk",
@@ -1043,7 +1127,8 @@
         "android.permission.POST_NOTIFICATIONS"
       ],
       "icon_mode": "family",
-      "permissions_note": "POST_NOTIFICATIONS is for the pet's notification bubble (roadmap issue #1). No overlay or foreground-service permission is declared yet."
+      "permissions_note": "POST_NOTIFICATIONS is for the pet's notification bubble (roadmap issue #1). No overlay or foreground-service permission is declared yet.",
+      "public": true
     },
     {
       "app": "sahut",
@@ -1053,7 +1138,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tanah",
@@ -1063,7 +1149,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "suguh",
@@ -1073,7 +1160,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "singkap",
@@ -1083,7 +1171,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "tumpuk",
@@ -1093,7 +1182,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
       "fork": false,
-      "archived": false
+      "archived": false,
+      "public": true
     },
     {
       "app": "suguh",
@@ -1103,7 +1193,8 @@
       "coverage": "inventory-only",
       "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
       "fork": true,
-      "archived": false
+      "archived": false,
+      "public": true
     }
   ],
   "inventory_as_of": "2026-12-26",

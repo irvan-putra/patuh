@@ -136,6 +136,13 @@ def main():
     # repos are auto-registered as inventory-only - presence watched,
     # nothing qualified. This never writes baselines or gate workflows;
     # upgrading a tier stays his call. The workflow commits the result.
+    # The same listing backfills the flag on entries registered before it existed: a repository
+    # it returned is public, so the entry can say so without anyone inferring it.
+    for entry in registry["projects"]:
+        if entry.get("repo") in by_name and "public" not in entry:
+            entry["public"] = True
+            print("marked %s public: the listing returned it" % entry.get("repo"))
+
     if rows:
         known = {p["repo"] for p in registry["projects"]}
         for name, tier, reason in rows:
@@ -154,6 +161,12 @@ def main():
                                   "checks stays his call." % (tier, reason)),
                 "fork": bool(meta.get("fork")),
                 "archived": bool(meta.get("archived")),
+                # The listing this came from is /users/<owner>/repos, which returns public
+                # repositories only, so an entry discovery creates is public by construction. The
+                # page uses this to list a repository registered since the last probe; an entry
+                # with no value (added by any other route, or predating the field) is left off
+                # rather than guessed at (Irvan, 2026-12-27 21:36, kawung).
+                "public": True,
             })
             print("auto-registered %s as inventory-only" % name)
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()

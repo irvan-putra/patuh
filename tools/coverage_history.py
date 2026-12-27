@@ -1255,6 +1255,27 @@ def pending_reason(owner, name, get, gate_why="", raw=None):
             % latest.get("conclusion")}
 
 
+def public_repo_names(registry_path="projects.json"):
+    """The repositories the registry records as public.
+
+    Discovery writes the flag when it registers an entry, because the listing it reads
+    (/users/<owner>/repos) returns public repositories only, so the flag is a fact rather than a
+    guess. An entry with no flag - added by any other route, or predating the field - is left out,
+    which is what keeps a private repository off a public page (Irvan, 2026-12-27 21:36, kawung).
+    """
+    try:
+        with open(registry_path, encoding="utf-8") as f:
+            registry = json.load(f)
+    except (OSError, ValueError):
+        return set()
+    projects = registry.get("projects") if isinstance(registry, dict) else registry
+    names = set()
+    for entry in projects or []:
+        if isinstance(entry, dict) and entry.get("public") is True and entry.get("repo"):
+            names.add(entry["repo"])
+    return names
+
+
 def local_repo_names(report_path="report.json", registry_path="projects.json", known=()):
     """The repositories this page covers, read from what the audit already wrote.
 
@@ -1458,6 +1479,11 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     # when asked: a probe reads a file tree per repository, and the page build shares the
     # installation's hourly API budget with the audit beside it.
     if not check_gates:
+        # A repository registered since the last probe still gets a row: the page says "not yet
+        # checked" rather than leaving it out, and a missing row reads as a repository that does
+        # not exist (Irvan, 2026-12-27 19:28). Only entries the registry marks public are listed,
+        # so a private one stays off the page (Irvan, 2026-12-27 21:36, kawung).
+        history["gate_unasked"] = sorted(public_repo_names() - set(history.get("gated") or {}))
         return added, unread, sorted(no_gate)
     history["gate_probe_on"] = datetime.datetime.now(datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
@@ -1505,7 +1531,7 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     history["gated"] = gated_now
     # A repository that is registered and was never asked about is its own state, not "no gate":
     # the page lists it and says it is not yet checked (Irvan, 2026-12-27 19:28).
-    history["gate_unasked"] = sorted(set(local_repo_names()) - set(gated_now))
+    history["gate_unasked"] = sorted(public_repo_names() - set(gated_now))
     history["gate_stale"] = sorted(stale)
     history["gate_unread"] = gate_unread
     history["has_tests"] = has_tests

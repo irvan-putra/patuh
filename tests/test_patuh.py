@@ -5254,6 +5254,40 @@ class PublicReadRetryTests(unittest.TestCase):
         self.assertEqual([], unread, "the budget is not a file that could not be read")
         self.assertEqual(["no-gate-here"], no_gate, "and the repository is counted, gateless")
 
+    def test_only_entries_the_registry_marks_public_are_listed(self):
+        # Discovery marks what it registers public, because its listing only returns public repos;
+        # an entry with no flag is left off rather than guessed at, so a private repository cannot
+        # appear on a public page (Irvan, 2026-12-27 21:36, kawung).
+        import json as _json, os as _os, tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        path = _os.path.join(d, "projects.json")
+        with open(path, "w", encoding="utf-8") as f:
+            _json.dump({"projects": [
+                {"repo": "kawung", "public": True},
+                {"repo": "satpam"},
+                {"repo": "nowhere", "public": False},
+                "not an entry",
+                {"public": True},
+            ]}, f)
+        self.assertEqual({"kawung"}, self.mod.public_repo_names(path))
+        self.assertEqual(set(), self.mod.public_repo_names(_os.path.join(d, "missing.json")),
+                         "no registry is no names, not a crash")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{not json")
+        self.assertEqual(set(), self.mod.public_repo_names(path))
+
+    def test_a_collect_without_a_probe_lists_the_public_repository_it_never_asked(self):
+        real = self.mod.public_repo_names
+        self.mod.public_repo_names = lambda *a, **k: {"kemas", "kawung"}
+        self.addCleanup(setattr, self.mod, "public_repo_names", real)
+        def get(url, token=None):
+            raise self.mod.RateLimited("%s: GitHub's hourly budget is spent" % url)
+        history = {"started": "2026-12-26", "points": [], "no_gate": [], "gated": {"kemas": True}}
+        self.mod.collect(history, get=get, repos=[{"name": "kemas"}])
+        self.assertEqual(["kawung"], history.get("gate_unasked"),
+                         "the registered repository the probe never answered for is named")
+
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
         self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
