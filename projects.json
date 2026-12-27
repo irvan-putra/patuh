@@ -572,8 +572,8 @@
       "archived": false
     },
     {
-      "app": "PL101ProjectTemplate",
-      "repo": "PL101ProjectTemplate",
+      "app": "cangkang",
+      "repo": "cangkang",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",

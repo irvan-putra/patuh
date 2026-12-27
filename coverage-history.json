@@ -224,7 +224,6 @@
  "coverage_reads": {},
  "gate_unread": [],
  "gated": {
-  "PL101ProjectTemplate": false,
   "adaptek": false,
   "anyam": false,
   "bakat": false,
@@ -237,6 +236,7 @@
   "cabang": true,
   "cacah": true,
   "cadang": false,
+  "cangkang": false,
   "cetakan": true,
   "code4nation.id": false,
   "daya": true,
@@ -317,12 +317,6 @@
   "wanda": true
  },
  "gates": {
-  "PL101ProjectTemplate": {
-   "gate": false,
-   "manual": false,
-   "on": "2026-12-27",
-   "why": "nothing enforces a threshold"
-  },
   "adaptek": {
    "gate": false,
    "manual": false,
@@ -394,6 +388,12 @@
    "why": ".github/workflows/coverage.yml: python3 ci/check-coverage.py 2>&1 | tee coverage-gate.txt -> ci/check-coverage.py"
   },
   "cadang": {
+   "gate": false,
+   "manual": false,
+   "on": "2026-12-27",
+   "why": "nothing enforces a threshold"
+  },
+  "cangkang": {
    "gate": false,
    "manual": false,
    "on": "2026-12-27",
@@ -869,7 +869,6 @@
   }
  },
  "has_tests": {
-  "PL101ProjectTemplate": false,
   "adaptek": false,
   "anyam": false,
   "bakat": false,
@@ -882,6 +881,7 @@
   "cabang": true,
   "cacah": true,
   "cadang": false,
+  "cangkang": false,
   "cetakan": true,
   "code4nation.id": false,
   "daya": true,
@@ -1282,7 +1282,7 @@
   }
  },
  "no_gate": [
-  "PL101ProjectTemplate",
+  "cangkang",
   "adaptek",
   "aiq",
   "anyam",
