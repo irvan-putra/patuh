@@ -5268,6 +5268,128 @@ class MainEntry(unittest.TestCase):
         self.assertIn("rate-limit", text)
         self.assertIn("403 on the listing", text)
 
+class ModuleCheck(unittest.TestCase):
+    """check_module: the per-module facts, one row at a time.
+
+    Every arm here is a tree a real repository can be in: no build file, the
+    wrong applicationId, a version that is not three numbers, no manifest, a
+    permission set that drifted, and a launcher label that is a string resource
+    or a literal or absent.
+    """
+
+    CONV = {"android": {"package_prefix": "com.vanipy.",
+                        "version_regex": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}}
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clone = os.path.join(self.dir, "clone")
+        os.makedirs(os.path.join(self.clone, "app"))
+
+    def tree(self, gradle=None, manifest=None, strings=None, module="app"):
+        d = os.path.join(self.clone, module)
+        os.makedirs(os.path.join(d, "src", "main"), exist_ok=True)
+        if gradle is not None:
+            with open(os.path.join(d, "build.gradle"), "w", encoding="utf-8") as f:
+                f.write(gradle)
+        if manifest is not None:
+            with open(os.path.join(d, "src", "main", "AndroidManifest.xml"), "w", encoding="utf-8") as f:
+                f.write(manifest)
+        if strings is not None:
+            vals = os.path.join(d, "src", "main", "res", "values")
+            os.makedirs(vals, exist_ok=True)
+            with open(os.path.join(vals, "strings.xml"), "w", encoding="utf-8") as f:
+                f.write(strings)
+
+    def check(self, package_expected="com.vanipy.alpha", label_expected=None,
+              perms_baseline=None, module="app", **kw):
+        rep = patuh.Report()
+        patuh.check_module(rep, {"app": "alpha"}, self.clone, self.CONV, module,
+                           package_expected, label_expected, perms_baseline, **kw)
+        return {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_no_build_file_is_a_fail_that_names_the_module(self):
+        rows = self.check()
+        self.assertEqual(rows["module"][0], patuh.FAIL)
+        self.assertIn("no build.gradle in app", rows["module"][1])
+
+    def test_a_kotlin_build_file_is_read_too(self):
+        os.remove(os.path.join(self.clone, "app")) if os.path.isfile(os.path.join(self.clone, "app")) else None
+        d = os.path.join(self.clone, "app", "src", "main")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(self.clone, "app", "build.gradle.kts"), "w", encoding="utf-8") as f:
+            f.write('applicationId = "com.vanipy.alpha"\nversionName = "1.2.3"\n')
+        rows = self.check()
+        self.assertEqual(rows["package"], (patuh.PASS, "applicationId com.vanipy.alpha"))
+
+    def test_the_wrong_application_id_is_a_fail_that_says_never_rename_silently(self):
+        self.tree(gradle='applicationId "com.other.x"\nversionName "1.2.3"\n',
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check()
+        self.assertEqual(rows["package"][0], patuh.FAIL)
+        self.assertIn("never rename silently", rows["package"][1])
+        self.assertEqual(rows["namespace"][0], patuh.FAIL)
+        self.assertIn("outside com.vanipy.*", rows["namespace"][1])
+
+    def test_a_default_version_still_counts_as_three_numbers(self):
+        # parse_gradle only ever returns a three-number version, and marks a
+        # property default with a suffix; the row shows the version as written.
+        self.tree(gradle="applicationId \"com.vanipy.alpha\"\n"
+                         "versionName((project.findProperty('versionName') ?: '0.1.1') as String)\n",
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check()
+        self.assertEqual(rows["version"], (patuh.PASS, "versionName 0.1.1 (default)"))
+
+    def test_a_version_that_cannot_be_read_is_a_warning_but_only_a_note_when_lenient(self):
+        self.tree(gradle='applicationId "com.vanipy.alpha"\n',
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check()
+        self.assertEqual(rows["version"][0], patuh.WARN)
+        rows = self.check(lenient=True)
+        self.assertEqual(rows["version"][0], patuh.INFO)
+
+    def test_no_manifest_is_a_fail_and_the_version_still_comes_back(self):
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2.3"\n')
+        rep = patuh.Report()
+        version = patuh.check_module(rep, {"app": "alpha"}, self.clone, self.CONV, "app",
+                                     "com.vanipy.alpha", None, None)
+        self.assertEqual(version, "1.2.3")
+        self.assertIn("no AndroidManifest.xml", rep.text())
+
+    def test_permissions_that_match_the_baseline_pass_and_drift_fails(self):
+        manifest = ('<manifest><uses-permission android:name="android.permission.CAMERA"/>'
+                    '<application android:label="alpha"/></manifest>')
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2.3"\n', manifest=manifest)
+        rows = self.check(perms_baseline=["android.permission.CAMERA"])
+        self.assertEqual(rows["permissions"], (patuh.PASS, "1 permissions match baseline"))
+        rows = self.check(perms_baseline=["android.permission.INTERNET"])
+        self.assertEqual(rows["permissions"][0], patuh.FAIL)
+        self.assertIn("+['android.permission.CAMERA']", rows["permissions"][1])
+        self.assertIn("-['android.permission.INTERNET']", rows["permissions"][1])
+
+    def test_no_permissions_at_all_still_matches_an_empty_baseline(self):
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2.3"\n',
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check(perms_baseline=[])
+        self.assertEqual(rows["permissions"], (patuh.PASS, "no permissions, matches baseline"))
+
+    def test_the_launcher_label_is_resolved_and_compared(self):
+        strings = '<resources><string name="app_name">alpha</string></resources>'
+        manifest = '<manifest><application android:label="@string/app_name"/></manifest>'
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2.3"\n',
+                  manifest=manifest, strings=strings)
+        rows = self.check(label_expected="alpha")
+        self.assertEqual(rows["label"], (patuh.PASS, "launcher label 'alpha'"))
+        rows = self.check(label_expected="beta")
+        self.assertEqual(rows["label"][0], patuh.WARN)
+        self.assertIn("expected 'beta'", rows["label"][1])
+
+    def test_a_manifest_with_no_label_is_a_warning(self):
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2.3"\n',
+                  manifest='<manifest><application/></manifest>')
+        rows = self.check(label_expected="alpha")
+        self.assertEqual(rows["label"], (patuh.WARN, "no android:label found"))
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
