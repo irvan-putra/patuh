@@ -8,7 +8,9 @@ negatives are generated with the family's own pinned font and constants.
 Run: python3 tests/test_patuh.py   (icon tests need pillow==12.3.0)
 """
 import base64
+import contextlib
 import datetime
+import io
 import hashlib
 import json
 import os
@@ -5031,6 +5033,240 @@ class CoverageHistoryTests(unittest.TestCase):
         page = self.mod.render(self.history)
         self.assertNotIn("collected by hand", page)
         self.assertNotIn("collected by hand", open("tools/coverage_history.py").read())
+
+class MainEntry(unittest.TestCase):
+    """main(argv): the routing, the except around each check, the exit code.
+
+    Each check main() would run is replaced for the length of one call, so what
+    these measure is main's own decisions: which check runs for which mode,
+    what a raising check turns into, which rows a cache hit reuses, and what the
+    exit code says. Nothing here reaches the network or clones anything.
+    """
+
+    CHECKS = [
+        "check_workflow_tokens", "check_repo_writes", "check_declared_writes",
+        "check_issue_recorded", "check_issue_provenance", "check_roadmap_budget",
+        "check_issue_sources", "check_unit_tests_first", "check_fake_line",
+        "check_conventions_doc", "check_issue_type", "check_commit_type",
+        "check_commit_identity", "check_commit_titles", "check_issue_first",
+        "check_push_guard", "check_hook_pins", "check_branch_drift",
+    ]
+    STUBBED = CHECKS + [
+        "api_get", "run_owner_checks", "load_json_url", "gallery_cards",
+        "remote_head", "source_key", "check_source_tree", "check_release",
+        "check_gallery_coverage", "check_rules", "check_commit_day",
+        "load_cache", "save_cache", "load_file_cache", "save_file_cache",
+        "check_packaged_package", "check_packaged_icon",
+        "offline_repo_entry", "local_commit_log", "local_contributors",
+        "RATE_LIMIT", "RULES_PATH",
+    ]
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.workdir = os.path.join(self.dir, "clones")
+        self.conventions = os.path.join(self.dir, "conventions.json")
+        self.registry = os.path.join(self.dir, "projects.json")
+        with open(self.conventions, "w", encoding="utf-8") as f:
+            json.dump({"owner": "vanipy",
+                       "gallery": {"apps_url": "https://example.invalid/apps.json"},
+                       "android": {"apk_name_pattern": "{app}-{version}.apk"}}, f)
+        self.projects([{"app": "alpha", "repo": "alpha", "kind": "android-app"}])
+        self.saved = {name: getattr(patuh, name) for name in self.STUBBED}
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        for name, value in self.saved.items():
+            setattr(patuh, name, value)
+
+    def projects(self, projects):
+        with open(self.registry, "w", encoding="utf-8") as f:
+            json.dump({"projects": projects}, f)
+
+    def stub(self, **values):
+        for name, value in values.items():
+            setattr(patuh, name, value)
+
+    def quiet_stubs(self, **over):
+        """Every check a no-op, and the inputs main() reads faked."""
+        base = {name: (lambda *a, **k: None) for name in self.CHECKS}
+        base.update({
+            "api_get": lambda url: [],
+            "run_owner_checks": lambda *a, **k: None,
+            "load_json_url": lambda url: [],
+            "gallery_cards": lambda data: [{"name": "alpha", "state": "available"}],
+            "remote_head": lambda owner, repo: "abc1234",
+            "source_key": lambda conv, proj, head: "K",
+            "check_source_tree": lambda rep, proj, conv, workdir, offline: (dict(proj), "1.0.0"),
+            "check_release": lambda *a, **k: True,
+            "check_gallery_coverage": lambda *a, **k: None,
+            "check_packaged_package": lambda *a, **k: None,
+            "check_packaged_icon": lambda *a, **k: None,
+            "check_rules": lambda *a, **k: None,
+            "load_cache": lambda path: {},
+            "save_cache": lambda path, cache: None,
+            "load_file_cache": lambda cache: None,
+            "save_file_cache": lambda cache: None,
+            "RATE_LIMIT": {"hit": False, "detail": ""},
+        })
+        base.update(over)
+        self.stub(**base)
+
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = patuh.main(argv)
+        return code, out.getvalue() + err.getvalue()
+
+    def base_argv(self):
+        return ["--workdir", self.workdir,
+                "--conventions", self.conventions,
+                "--registry", self.registry]
+
+    def test_the_rules_registry_can_be_read_on_its_own(self):
+        report = os.path.join(self.dir, "rules-report.json")
+        code, text = self.run_main(["--rules", "--json", report, "--conventions", self.conventions])
+        self.assertIn(code, (0, 1))
+        self.assertIsInstance(json.load(open(report, encoding="utf-8")), list)
+        self.assertIn("rules", text.lower())
+
+    def test_a_rules_file_that_cannot_be_read_is_a_fail_not_a_crash(self):
+        broken = os.path.join(self.dir, "rules.json")
+        with open(broken, "w", encoding="utf-8") as f:
+            f.write("not json")
+        self.stub(RULES_PATH=broken)
+        code, text = self.run_main(["--rules", "--conventions", self.conventions])
+        self.assertEqual(code, 1)
+        self.assertIn("rules.json could not be read", text)
+
+    def test_commit_day_runs_its_own_check(self):
+        self.stub(check_commit_day=lambda rep, rule: rep.add("(patuh)", patuh.PASS, "commit-day", "the day is clean"))
+        code, text = self.run_main(["--commit-day", "--conventions", self.conventions])
+        self.assertEqual(code, 0)
+        self.assertIn("commit-day", text)
+
+    def test_commit_day_with_a_rules_file_that_cannot_be_read_still_exits_one(self):
+        broken = os.path.join(self.dir, "rules.json")
+        with open(broken, "w", encoding="utf-8") as f:
+            f.write("not json")
+        self.stub(RULES_PATH=broken,
+                  check_commit_day=lambda rep, rule: rep.add("(patuh)", patuh.PASS, "commit-day", "clean"))
+        code, text = self.run_main(["--commit-day", "--conventions", self.conventions])
+        self.assertEqual(code, 1)
+        self.assertIn("rules.json could not be read", text)
+
+    def test_a_weekly_run_routes_every_kind_of_project(self):
+        self.projects([
+            {"app": "alpha", "repo": "alpha", "kind": "android-app"},
+            {"app": "inv", "repo": "inv", "kind": "inventory"},
+            {"app": "odd", "repo": "odd", "kind": "strange"},
+            {"app": "site", "repo": "site", "kind": "web-site"},
+        ])
+        self.quiet_stubs()
+        report = os.path.join(self.dir, "report.json")
+        code, text = self.run_main(self.base_argv() + ["--json", report])
+        self.assertEqual(code, 0)
+        rows = json.load(open(report, encoding="utf-8"))
+        checks = {row["check"] for row in rows}
+        self.assertIn("gallery-fetch", checks)
+        self.assertIn("coverage", checks, "an inventory project is reported, not checked")
+        self.assertIn("source-type", checks)
+        self.assertIn("kind", checks, "an unknown kind is skipped by name")
+
+    def test_a_check_that_raises_becomes_a_skip_instead_of_silence(self):
+        def boom(*a, **k):
+            raise RuntimeError("the read was refused")
+        self.quiet_stubs(**{name: boom for name in self.CHECKS})
+        self.stub(api_get=boom, load_json_url=boom)
+        code, text = self.run_main(self.base_argv())
+        self.assertEqual(code, 0, "a check that could not run is not a failure of the project")
+        self.assertIn("workflow-token", text)
+        self.assertIn("could not fetch catalog", text)
+
+    def test_no_project_matching_only_exits_two(self):
+        code, text = self.run_main(self.base_argv() + ["--offline", "--only", "nothing"])
+        self.assertEqual(code, 2)
+        self.assertIn("no projects selected", text)
+
+    def test_apk_file_needs_exactly_one_project_and_a_file_that_exists(self):
+        self.projects([{"app": "alpha", "repo": "alpha", "kind": "android-app"},
+                       {"app": "beta", "repo": "beta", "kind": "android-app"}])
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", os.path.join(self.dir, "x.apk")])
+        self.assertEqual(code, 2)
+        self.assertIn("exactly one project", text)
+
+        self.projects([{"app": "alpha", "repo": "alpha", "kind": "android-app"}])
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", os.path.join(self.dir, "x.apk")])
+        self.assertEqual(code, 2)
+        self.assertIn("not found", text)
+
+    def test_a_candidate_apk_named_right_is_told_so(self):
+        apk = os.path.join(self.dir, "alpha-1.0.0.apk")
+        with open(apk, "wb") as f:
+            f.write(b"PK\x03\x04 candidate")
+        self.quiet_stubs()
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", apk])
+        self.assertEqual(code, 0)
+        self.assertIn("candidate-sha256", text)
+        self.assertIn("candidate already named alpha-1.0.0.apk", text)
+
+    def test_a_candidate_apk_named_wrong_is_renamed_at_upload(self):
+        apk = os.path.join(self.dir, "weird.apk")
+        with open(apk, "wb") as f:
+            f.write(b"PK\x03\x04 candidate")
+        self.quiet_stubs()
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", apk])
+        self.assertEqual(code, 0)
+        self.assertIn("will be renamed alpha-1.0.0.apk at upload", text)
+
+        # a candidate version given by hand, and a tree that states none
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", apk, "--apk-version", "2.0.0"])
+        self.assertIn("will be renamed alpha-2.0.0.apk", text)
+        self.quiet_stubs(check_source_tree=lambda rep, proj, conv, workdir, offline: (dict(proj), None))
+        code, text = self.run_main(self.base_argv() + ["--offline", "--apk-file", apk])
+        self.assertIn("will be renamed alpha-None.apk", text)
+
+    def test_a_scoped_offline_run_reads_the_candidate_checkout(self):
+        self.quiet_stubs(
+            offline_repo_entry=lambda name, projects: {"app": name, "repo": name},
+            local_commit_log=lambda local: ["sha one"],
+            local_contributors=lambda local: [],
+        )
+        code, text = self.run_main(self.base_argv() + ["--offline", "--only", "alpha"])
+        self.assertEqual(code, 1)
+        self.assertIn("candidate checkout not found", text)
+
+        os.makedirs(os.path.join(self.workdir, "alpha", ".git"))
+        code, text = self.run_main(self.base_argv() + ["--offline", "--only", "alpha"])
+        self.assertEqual(code, 0, "with a checkout in front of it, the gate judges the checkout")
+
+    def test_an_offline_weekly_run_says_the_listing_was_not_verified(self):
+        self.quiet_stubs()
+        code, text = self.run_main(self.base_argv() + ["--offline"])
+        self.assertEqual(code, 0)
+        self.assertIn("registry-coverage", text)
+
+    def test_a_cache_hit_reuses_the_recorded_rows_and_fetches_nothing(self):
+        self.quiet_stubs(load_cache=lambda path: {"repos": {"alpha": {
+            "key": "K", "head": "abc1234", "version": "1.0.0",
+            "rows": [["PASS", "sha256", "recorded findings"]], "overrides": {}}}})
+        code, text = self.run_main(self.base_argv())
+        self.assertEqual(code, 0)
+        self.assertIn("source-unchanged", text)
+        self.assertIn("recorded findings", text)
+
+    def test_a_source_tree_that_cannot_be_read_ends_that_project(self):
+        self.quiet_stubs(check_source_tree=lambda *a, **k: (None, None))
+        code, text = self.run_main(self.base_argv())
+        self.assertEqual(code, 0)
+        self.assertNotIn("sha256", text)
+
+    def test_a_rate_limit_that_bit_is_reported_as_a_gap(self):
+        self.quiet_stubs()
+        self.stub(RATE_LIMIT={"hit": True, "detail": "403 on the listing"})
+        code, text = self.run_main(self.base_argv())
+        self.assertIn("rate-limit", text)
+        self.assertIn("403 on the listing", text)
 
 
 if __name__ == "__main__":
