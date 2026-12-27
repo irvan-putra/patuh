@@ -761,7 +761,7 @@ def check_module(rep, proj, clone, conv, module_path, package_expected, label_ex
                 % (app_id, package_expected))
     else:
         rep.add(app, PASS, cid + "package", "applicationId %s" % app_id)
-    if not app_id.startswith(conv["android"]["package_prefix"]):
+    if app_id and not app_id.startswith(conv["android"]["package_prefix"]):
         rep.add(app, FAIL, cid + "namespace", "%s is outside com.vanipy.*" % app_id)
     if version:
         clean = version.replace(" (default)", "")

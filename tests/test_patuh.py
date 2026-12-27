@@ -5322,6 +5322,18 @@ class ModuleCheck(unittest.TestCase):
         rows = self.check()
         self.assertEqual(rows["package"], (patuh.PASS, "applicationId com.vanipy.alpha"))
 
+    def test_a_build_file_with_a_version_and_no_application_id_produces_its_row(self):
+        # The weekly run crashed here on 2026-12-27: the namespace check ran
+        # app_id.startswith() on None, so a module that states a version and no
+        # applicationId took the whole run down instead of reporting the module.
+        self.tree(gradle='versionName "1.2.3"\n',
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check()
+        self.assertEqual(rows["package"][0], patuh.FAIL)
+        self.assertIn("no applicationId found", rows["package"][1])
+        self.assertNotIn("namespace", rows, "a module with no applicationId has no namespace to judge")
+        self.assertEqual(rows["version"], (patuh.PASS, "versionName 1.2.3"))
+
     def test_the_wrong_application_id_is_a_fail_that_says_never_rename_silently(self):
         self.tree(gradle='applicationId "com.other.x"\nversionName "1.2.3"\n',
                   manifest='<manifest><application android:label="alpha"/></manifest>')
