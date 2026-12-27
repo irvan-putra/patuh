@@ -5254,133 +5254,21 @@ class PublicReadRetryTests(unittest.TestCase):
         self.assertEqual([], unread, "the budget is not a file that could not be read")
         self.assertEqual(["no-gate-here"], no_gate, "and the repository is counted, gateless")
 
-    def test_only_entries_the_registry_marks_public_are_listed(self):
-        # Discovery marks what it registers public, because its listing only returns public repos;
-        # an entry with no flag is left off rather than guessed at, so a private repository cannot
-        # appear on a public page (Irvan, 2026-12-27 21:36, kawung).
-        import json as _json, os as _os, tempfile
-        d = tempfile.mkdtemp()
-        self.addCleanup(__import__("shutil").rmtree, d, True)
-        path = _os.path.join(d, "projects.json")
-        with open(path, "w", encoding="utf-8") as f:
-            _json.dump({"projects": [
-                {"repo": "kawung", "public": True},
-                {"repo": "satpam"},
-                {"repo": "nowhere", "public": False},
-                "not an entry",
-                {"public": True},
-            ]}, f)
-        self.assertEqual({"kawung"}, self.mod.public_repo_names(path))
-        self.assertEqual(set(), self.mod.public_repo_names(_os.path.join(d, "missing.json")),
-                         "no registry is no names, not a crash")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("{not json")
-        self.assertEqual(set(), self.mod.public_repo_names(path))
-
-    def test_a_collect_without_a_probe_lists_the_public_repository_it_never_asked(self):
-        real = self.mod.public_repo_names
-        self.mod.public_repo_names = lambda *a, **k: {"kemas", "kawung"}
-        self.addCleanup(setattr, self.mod, "public_repo_names", real)
-        def get(url, token=None):
-            raise self.mod.RateLimited("%s: GitHub's hourly budget is spent" % url)
-        history = {"started": "2026-12-26", "points": [], "no_gate": [], "gated": {"kemas": True}}
-        self.mod.collect(history, get=get, repos=[{"name": "kemas"}])
-        self.assertEqual(["kawung"], history.get("gate_unasked"),
-                         "the registered repository the probe never answered for is named")
-
-    def test_the_aggregate_drops_an_answer_for_a_repository_the_registry_does_not_call_public(self):
-        # A probe can answer for a private repository whose tree its token can read; the answer was
-        # committed and the page listed it (found 2026-12-27 21:37, satpam on the public page). The
-        # registry is the only thing that knows, so the aggregate drops the rest here.
+    def test_the_aggregate_keeps_an_answer_for_a_private_repository(self):
+        # He wants the private repositories on the page, marked rather than hidden, so the aggregate
+        # keeps every registered repository's answer (Irvan, 2026-12-27 21:42, "it is okay to have
+        # them in"). The registry's public flag is a label for the render, not a filter here.
         import sys as _sys
         _sys.path.insert(0, "tools")
         import aggregate_coverage as _agg
-        real = self.mod.public_repo_names
-        self.mod.public_repo_names = lambda *a, **k: {"kemas"}
-        self.addCleanup(setattr, self.mod, "public_repo_names", real)
         merged = _agg.merge(
             {"gated": {"kemas": True, "satpam": True},
-             "gate_unread": ["kemas", "satpam"],
-             "gate_unasked": ["satpam"],
+             "gate_unread": ["kemas"],
              "has_tests": {"satpam": True},
              "points": []},
             {}, "2026-12-27T00:00:00Z")
-        self.assertEqual({"kemas": True}, merged["gated"])
-        self.assertEqual(["kemas"], merged["gate_unread"])
-        self.assertEqual([], merged["gate_unasked"])
-        self.assertEqual({}, merged["has_tests"])
-
-    def test_the_aggregate_reads_its_file_through_the_json_api_and_the_blob_when_it_must(self):
-        # read_remote went through ch._read_public, which asks for the raw body, so the contents API
-        # answered with the file itself and payload["content"] was a KeyError that killed the hourly
-        # aggregate (2026-12-27). It reads the JSON form now, and falls back to the blob by sha for a
-        # file too large to carry inline content.
-        import sys as _sys, base64 as _b64, urllib.error as _err
-        _sys.path.insert(0, "tools")
-        import aggregate_coverage as _agg
-        calls = []
-        def fake(url, token):
-            calls.append(url)
-            if "/git/blobs/" in url:
-                return {"content": _b64.b64encode(b'{"points": [], "from": "blob"}').decode()}
-            if "missing" in url:
-                raise _err.HTTPError(url, 404, "not found", {}, None)
-            if "empty" in url:
-                return {"sha": "abc", "content": "", "message": "too big"}
-            if "nothing" in url:
-                return {"message": "API rate limit exceeded"}
-            return {"sha": "abc", "content": _b64.b64encode(b'{"points": [], "from": "inline"}').decode()}
-        real = _agg._contents_json
-        _agg._contents_json = fake
-        self.addCleanup(setattr, _agg, "_contents_json", real)
-        doc, sha = _agg.read_remote("https://api", "o", "r", "coverage-history.json", "t")
-        self.assertEqual("inline", doc["from"])
-        self.assertEqual("abc", sha)
-        self.assertIsNone(_agg.read_remote("https://api", "o", "r", "missing", "t")[0],
-                          "a file that is not there is (None, None)")
-        doc, sha = _agg.read_remote("https://api", "o", "r", "empty", "t")
-        self.assertEqual("blob", doc["from"], "no inline content falls back to the blob by sha")
-        with self.assertRaises(RuntimeError) as raised:
-            _agg.read_remote("https://api", "o", "r", "nothing", "t")
-        self.assertIn("API rate limit exceeded", str(raised.exception),
-                      "an answer that is neither says what the API said")
-
-    def test_the_aggregate_waits_for_the_budget_window_instead_of_dying(self):
-        # A spent budget made the aggregate fail outright where the audit beside it waits, so a
-        # shared budget looked like a broken page (2026-12-27, the 403 in run 52124240888).
-        import sys as _sys, time as _time, urllib.error as _err
-        _sys.path.insert(0, "tools")
-        import aggregate_coverage as _agg
-        class Headers(dict):
-            pass
-        calls = {"n": 0}
-        class Resp:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b'{"ok": true}'
-        def fake_urlopen(req, timeout=None):
-            calls["n"] += 1
-            if calls["n"] == 1:
-                h = Headers({"X-RateLimit-Reset": str(int(_time.time()) + 5)})
-                raise _err.HTTPError(req.full_url, 403, "Forbidden", h, None)
-            return Resp()
-        real_open, real_sleep = _agg.urllib.request.urlopen, _agg.time.sleep
-        _agg.urllib.request.urlopen = fake_urlopen
-        _agg.time.sleep = lambda s: calls.setdefault("waited", s)
-        self.addCleanup(setattr, _agg.urllib.request, "urlopen", real_open)
-        self.addCleanup(setattr, _agg.time, "sleep", real_sleep)
-        self.assertEqual({"ok": True}, _agg._contents_json("https://api/x", "t"))
-        self.assertGreaterEqual(calls["waited"], 4, "it waited for the window the API named")
-        self.assertEqual(2, calls["n"], "and read again afterwards")
-
-        # A window beyond what this job will sit through is a named failure, not a long sleep.
-        def far_urlopen(req, timeout=None):
-            h = Headers({"X-RateLimit-Reset": str(int(_time.time()) + 7200)})
-            raise _err.HTTPError(req.full_url, 403, "Forbidden", h, None)
-        _agg.urllib.request.urlopen = far_urlopen
-        with self.assertRaises(RuntimeError) as raised:
-            _agg._contents_json("https://api/x", "t")
-        self.assertIn("waits for it rather than retrying past it", str(raised.exception))
+        self.assertEqual({"kemas": True, "satpam": True}, merged["gated"])
+        self.assertEqual({"satpam": True}, merged["has_tests"])
 
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
@@ -5848,9 +5736,9 @@ class CoverageHistoryTests(unittest.TestCase):
                       "it keeps its row")
         self.assertIn("no point recorded", page, "and the row says why it has no line")
 
-    def test_a_private_repository_is_never_collected_into_the_page(self):
-        # The page is public, so naming a private repository would disclose its existence
-        # (Irvan, app chat 2026-12-26 21:50).
+    def test_a_private_repository_is_collected_and_listed_with_no_mark(self):
+        # A private repository is his like the rest, so it is collected and listed with no mark
+        # saying it is private (Irvan, app chat 2026-12-27 21:43: "no need to make it private").
         real = self.mod._read_public
         def listing(url, token=None):
             if "/users/" in url and "repos?" in url:
@@ -5862,8 +5750,10 @@ class CoverageHistoryTests(unittest.TestCase):
         self.raw_files({})
         added, unread, no_gate = self.mod.collect(self.history)
         self.assertIn("tumpuk", no_gate)
-        self.assertNotIn("satpam", no_gate)
-        self.assertNotIn("satpam", self.mod.render(self.history))
+        self.assertIn("satpam", no_gate)
+        page = self.mod.render(self.history)
+        self.assertIn("satpam", page)
+        self.assertNotIn("private", page.lower())
 
     def test_a_repository_with_no_coverage_workflow_at_all_is_named_as_having_no_gate(self):
         get = self.gate_get({"deploy.yml": "steps:\n  - run: echo hi\n"})

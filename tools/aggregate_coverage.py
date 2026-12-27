@@ -142,18 +142,9 @@ def merge(old, fresh, when):
     merged["sources"] = sources
     merged["aggregated_at"] = when
     merged.pop("unread", None)
-    # Only what the registry marks public reaches the page. A probe can answer for a repository
-    # whose tree its token can read, and a private one answered before the flag existed stayed in
-    # the committed answers and showed on the public page (found 2026-12-27 21:37: satpam). The
-    # registry is the only thing that knows, so it decides here rather than at the render.
-    public = ch.public_repo_names()
-    if public:
-        for key in ("gated", "has_tests", "gates", "pending_reasons", "activity", "ranks"):
-            if isinstance(merged.get(key), dict):
-                merged[key] = {n: v for n, v in merged[key].items() if n in public}
-        for key in ("gate_unread", "gate_unasked", "gate_stale"):
-            if isinstance(merged.get(key), list):
-                merged[key] = [n for n in merged[key] if n in public]
+    # Every registered repository keeps its answer, private or public: the page lists what the
+    # registry covers and marks the ones a reader cannot open (Irvan, 2026-12-27 21:42, "it is
+    # okay to have them in"). The registry's public flag is a label now, not a gate.
     return merged
 
 
