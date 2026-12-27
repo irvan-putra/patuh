@@ -666,8 +666,8 @@
       "icon_note": "Pre-single-variant adaptive wrapper (@color background + @mipmap/ic_launcher_foreground) plus density raster set, reviewed 2026-11-17; expected FAIL under the 2026-11-23 single-variant gate until sapa adopts it."
     },
     {
-      "app": "sapi",
-      "repo": "sapi",
+      "app": "ajuk",
+      "repo": "ajuk",
       "kind": "android-app",
       "module": "app",
       "package_expected": "com.vanipy.sapi",
