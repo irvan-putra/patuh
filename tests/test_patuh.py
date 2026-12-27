@@ -2519,6 +2519,11 @@ class RecorderRunTests(unittest.TestCase):
 
         mod.read_file = read_file
         mod.call = call
+        # The budget guard asks the shared pool before the first call; the counters are not what
+        # this test is about, so it says there is room.
+        real_budget = mod.api_budget.await_budget
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        self.addCleanup(setattr, mod.api_budget, "await_budget", real_budget)
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)
         event = {"ref": "refs/heads/main",
@@ -8728,6 +8733,246 @@ class BoardItems(unittest.TestCase):
 
     def test_a_reply_with_no_data_is_an_empty_board(self):
         self.assertEqual(patuh._board_items(lambda q, v: {}, "P1"), [])
+
+
+
+class ApiBudgetTests(unittest.TestCase):
+    """One guard for one shared pool: the counters are free to read, so a job asks before it calls
+    (Irvan, app chat 2026-12-27 21:44)."""
+
+    def setUp(self):
+        import importlib.util
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(os.path.dirname(here), "tools", "api_budget.py")
+        spec = importlib.util.spec_from_file_location("patuh_api_budget", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.slept = []
+        self.said = []
+
+    def answer(self, remaining, wait):
+        return lambda token, api=None, timeout=None: (remaining, wait)
+
+    def ask(self, remaining, wait, **kw):
+        return self.mod.await_budget("t", floor=200, pool_fn=self.answer(remaining, wait),
+                                     log=self.said.append, sleep=self.slept.append, **kw)
+
+    def test_room_in_the_pool_calls_at_once(self):
+        self.assertEqual("read", self.ask(4000, 120.0))
+        self.assertEqual([], self.slept)
+        self.assertIn("4000 left", self.said[0])
+
+    def test_a_spent_pool_waits_for_the_window_and_says_so(self):
+        self.assertEqual("waited", self.ask(0, 120.0))
+        self.assertEqual([120.0], self.slept)
+        self.assertTrue(any("waiting 120s for the window" in s for s in self.said), self.said)
+        self.assertTrue(any("waited 120s for the window; reading now" in s for s in self.said), self.said)
+
+    def test_a_pool_with_room_for_one_call_is_not_room_enough(self):
+        self.assertEqual("waited", self.ask(1, 60.0))
+
+    def test_a_window_past_the_bound_is_a_named_failure(self):
+        with self.assertRaises(self.mod.BudgetTooFar) as caught:
+            self.ask(0, 4000.0, wait_limit=900.0)
+        self.assertIn("4000s away", str(caught.exception))
+        self.assertIn("past the 900s this job will wait", str(caught.exception))
+        self.assertIn("stopping without calling", str(caught.exception))
+        self.assertEqual([], self.slept)
+
+    def test_an_unreadable_pool_still_calls(self):
+        def broken(*a, **k):
+            raise OSError("no route to host")
+        state = self.mod.await_budget("t", pool_fn=broken, log=self.said.append,
+                                      sleep=self.slept.append)
+        self.assertEqual("read", state)
+        self.assertIn("could not be read", self.said[0])
+        self.assertEqual([], self.slept)
+
+    def test_a_refusal_about_scope_is_not_a_spent_budget(self):
+        self.assertFalse(self.mod.spent({"x-ratelimit-remaining": "4999"}))
+        self.assertFalse(self.mod.spent({}))
+        self.assertFalse(self.mod.spent(None))
+        self.assertTrue(self.mod.spent({"x-ratelimit-remaining": "0"}))
+
+    def test_a_refusal_waits_once_for_the_window(self):
+        headers = {"X-RateLimit-Reset": str(int(time.time()) + 42)}
+        self.assertEqual("waited", self.mod.wait_or_fail(headers, where="GET /x",
+                                                         log=self.said.append,
+                                                         sleep=self.slept.append))
+        self.assertEqual(1, len(self.slept))
+        self.assertTrue(41 <= self.slept[0] <= 42, self.slept)
+        self.assertIn("GET /x", self.said[0])
+
+    def test_a_refusal_with_no_window_is_a_named_failure(self):
+        with self.assertRaises(self.mod.BudgetTooFar) as caught:
+            self.mod.wait_or_fail({}, where="GET /x", log=self.said.append,
+                                  sleep=self.slept.append)
+        self.assertIn("the window is not named", str(caught.exception))
+        self.assertEqual([], self.slept)
+
+
+class ApiBudgetWiringTests(unittest.TestCase):
+    """Every job that reads the API asks the same guard, and a refusal about the budget is waited
+    for once rather than turned into a red check about something else."""
+
+    def load(self, *parts):
+        import importlib.util
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(os.path.dirname(here), *parts)
+        spec = importlib.util.spec_from_file_location("patuh_" + parts[-1].replace("-", "_"), path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def spent_403(self, url):
+        return urllib.error.HTTPError(url, 403, "Forbidden", {"x-ratelimit-remaining": "0"}, None)
+
+    def test_the_recorder_waits_and_retries_a_spent_budget(self):
+        mod = self.load("ci", "record-contributor.py")
+        waited = []
+        real_wait = mod.api_budget.wait_or_fail
+        mod.api_budget.wait_or_fail = lambda headers, **k: waited.append(headers) or "waited"
+        self.addCleanup(setattr, mod.api_budget, "wait_or_fail", real_wait)
+        calls = []
+
+        class Resp:
+            def read(self):
+                return b'{"ok": true}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, **kw):
+            calls.append(req.full_url)
+            if len(calls) == 1:
+                raise self.spent_403(req.full_url)
+            return Resp()
+
+        real_open = mod.urllib.request.urlopen
+        mod.urllib.request.urlopen = fake
+        saved = os.environ.get("GITHUB_TOKEN")
+        os.environ["GITHUB_TOKEN"] = "t"
+        try:
+            got = mod.call("GET", "/repos/irvan-putra/patuh")
+        finally:
+            mod.urllib.request.urlopen = real_open
+            if saved is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = saved
+        self.assertEqual({"ok": True}, got)
+        self.assertEqual(2, len(calls))
+        self.assertEqual(1, len(waited))
+
+    def test_the_recorder_stops_after_one_wait(self):
+        mod = self.load("ci", "record-contributor.py")
+        mod.api_budget.wait_or_fail = lambda headers, **k: "waited"
+        calls = []
+
+        def fake(req, **kw):
+            calls.append(req.full_url)
+            raise self.spent_403(req.full_url)
+
+        real_open = mod.urllib.request.urlopen
+        mod.urllib.request.urlopen = fake
+        saved = os.environ.get("GITHUB_TOKEN")
+        os.environ["GITHUB_TOKEN"] = "t"
+        try:
+            with self.assertRaises(SystemExit) as caught:
+                mod.call("GET", "/repos/irvan-putra/patuh")
+        finally:
+            mod.urllib.request.urlopen = real_open
+            if saved is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = saved
+        self.assertEqual(2, len(calls))
+        self.assertIn("after waiting for the budget window", str(caught.exception))
+
+    def test_the_pin_retries_with_the_token_when_the_budget_is_spent(self):
+        mod = self.load("tools", "check_caller_pins.py")
+        waited = []
+        mod.api_budget.wait_or_fail = lambda headers, **k: waited.append(headers) or "waited"
+        seen = []
+
+        class Resp:
+            def read(self):
+                return b'{"ok": true}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, **kw):
+            seen.append(req.get_header("Authorization"))
+            if len(seen) == 1:
+                raise self.spent_403(req.full_url)
+            return Resp()
+
+        real_open, real_token = mod.urllib.request.urlopen, os.environ.get("GITHUB_TOKEN")
+        mod.urllib.request.urlopen = fake
+        os.environ["GITHUB_TOKEN"] = "t"
+        try:
+            got = mod.get("/repos/irvan-putra/cetakan/contents/ci/hooks.pin")
+        finally:
+            mod.urllib.request.urlopen = real_open
+            if real_token is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = real_token
+        self.assertEqual({"ok": True}, got)
+        self.assertEqual(1, len(waited))
+        self.assertEqual(2, len(seen))
+        self.assertEqual("Bearer t", seen[1])
+
+    def test_the_aggregate_waits_once_on_a_spent_budget(self):
+        mod = self.load("tools", "aggregate_coverage.py")
+        waited = []
+        mod.api_budget.wait_or_fail = lambda headers, **k: waited.append(headers) or "waited"
+        calls = []
+
+        class Resp:
+            def read(self):
+                return b'{"content": null, "sha": "abc"}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=None):
+            calls.append(req.full_url)
+            if len(calls) == 1:
+                raise self.spent_403(req.full_url)
+            return Resp()
+
+        real_open = mod.urllib.request.urlopen
+        mod.urllib.request.urlopen = fake
+        try:
+            got = mod._contents_json("https://api.github.com/x", "t")
+        finally:
+            mod.urllib.request.urlopen = real_open
+        self.assertEqual("abc", got["sha"])
+        self.assertEqual(2, len(calls))
+        self.assertEqual(1, len(waited))
+
+    def test_the_aggregate_does_not_retry_past_the_one_wait(self):
+        mod = self.load("tools", "aggregate_coverage.py")
+        mod.api_budget.wait_or_fail = lambda headers, **k: "waited"
+        calls = []
+
+        def fake(req, timeout=None):
+            calls.append(req.full_url)
+            raise self.spent_403(req.full_url)
+
+        real_open = mod.urllib.request.urlopen
+        mod.urllib.request.urlopen = fake
+        try:
+            with self.assertRaises(urllib.error.HTTPError):
+                mod._contents_json("https://api.github.com/x", "t")
+        finally:
+            mod.urllib.request.urlopen = real_open
+        self.assertEqual(2, len(calls))
 
 
 if __name__ == "__main__":

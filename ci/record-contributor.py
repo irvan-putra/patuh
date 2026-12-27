@@ -47,6 +47,11 @@ import sys
 import urllib.error
 import urllib.request
 
+# The one place that decides whether patuh's jobs may call the API yet, shared with the audit, the
+# aggregate and the gate pin so a spent installation budget is one decision with one wording.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import api_budget  # noqa: E402
+
 API = "https://api.github.com"
 # GitHub's own sender, the address its web UI and merge buttons write: the
 # platform's, not a person's. Spelled in two parts because the personal-data
@@ -96,9 +101,20 @@ def call(method, path, body=None, accept="application/vnd.github+json"):
         with urllib.request.urlopen(req, timeout=60) as r:
             raw = r.read()
     except urllib.error.HTTPError as e:
-        raise SystemExit(
-            f"record-contributor: {method} {path} failed: {e.code} {e.read()[:300]}"
-        ) from None
+        if not api_budget.spent(e.headers):
+            raise SystemExit(
+                f"record-contributor: {method} {path} failed: {e.code} {e.read()[:300]}"
+            ) from None
+        # The shared budget, not a refusal about this call: wait for the window and retry once.
+        api_budget.wait_or_fail(e.headers, where=f"{method} {path}")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as again:
+            raise SystemExit(
+                f"record-contributor: {method} {path} failed: {again.code} "
+                f"{again.read()[:300]}, after waiting for the budget window"
+            ) from None
     return json.loads(raw) if raw.strip() else {}
 
 
@@ -314,6 +330,10 @@ def read_file(repo, path):
 
 
 def main():
+    # Ask the shared pool before the first call. This job makes a handful of calls and needs them
+    # all to land: a spent budget used to make it red for a reason that was not about a
+    # contributor at all (Irvan, app chat 2026-12-27 21:44).
+    api_budget.await_budget(token())
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if "/" not in repo:
         sys.exit("record-contributor: no GITHUB_REPOSITORY")

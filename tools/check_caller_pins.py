@@ -35,6 +35,11 @@ import sys
 import urllib.error
 import urllib.request
 
+# The one budget guard, beside this file: patuh's jobs share one installation pool, so a spent
+# budget is one decision with one wording rather than three jobs each meeting the wall.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import api_budget  # noqa: E402
+
 IDENTITY = re.compile(r"cetakan/\.github/workflows/identity-guard\.yml@([0-9a-f]{40})")
 RELEASE = re.compile(r"patuh/\.github/workflows/release-gate\.yml@([0-9a-f]{40})")
 CANONICAL = re.compile(r"CANONICAL:\s*([0-9a-f]{40})")
@@ -97,9 +102,15 @@ def get(path, raw=False):
     try:
         body = read(token)
     except urllib.error.HTTPError as e:
-        if e.code != 403 or not token:
+        if api_budget.spent(e.headers) and token:
+            # The shared budget, not a scope refusal: wait for the window the API names and retry
+            # once, rather than reading anonymously and judging the pin against a different copy.
+            api_budget.wait_or_fail(e.headers, where=path)
+            body = read(token)
+        elif e.code != 403 or not token:
             raise
-        body = read(None)
+        else:
+            body = read(None)
     return body if raw else json.loads(body)
 
 
@@ -160,6 +171,9 @@ def main():
     ap.add_argument("--ref", default=None)
     args = ap.parse_args()
 
+    # Ask the shared pool before the first call: the pin reads every workflow in every
+    # repository, so it is the heaviest reader here and the first to meet a spent budget.
+    api_budget.await_budget(os.environ.get("GITHUB_TOKEN"))
     paths = guard_paths()
     # The reference is the commit the gate itself runs from, not patuh's main: release-gate.yml
     # checks out the checker at an inner ref, and that is the copy every caller is judged against.

@@ -13,65 +13,43 @@ run id, so a retry after a push that landed records nothing new.
 """
 import base64
 import json
+import os
 import sys
 import time
 import urllib.error
 
-import coverage_history as ch
+# Both beside this file: the one budget guard every job here shares, and the readers the page
+# and this job have in common.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import api_budget  # noqa: E402
+import coverage_history as ch  # noqa: E402
 
 
-BUDGET_WAIT = 900.0   # the longest this job will sit and wait for the hourly window
-
-
-def _reset_wait(headers):
-    """Seconds until the API's window turns, from the headers a 403 carries."""
-    try:
-        reset = headers.get("X-RateLimit-Reset")
-        if reset:
-            return max(0.0, float(reset) - time.time())
-        retry = headers.get("Retry-After")
-        if retry:
-            return max(0.0, float(retry))
-    except (TypeError, ValueError):
-        return None
-    return None
-
-
-def _contents_json(url, token, attempts=3):
+def _contents_json(url, token, attempts=2):
     """The contents API as JSON, which is where the sha and the base64 content live.
 
     Not ch._read_public: that one sends Accept: application/vnd.github.raw, so the same URL answers
     with the file body and there is no "content" key to read. That mismatch is what killed the
     hourly aggregate with a KeyError on 2026-12-27 and left the page with no fresh aggregate.
 
-    A spent budget is not a failed run: the audit beside this job waits for the window the API
-    names rather than dying, and this job had no such floor, so a shared budget made it fail where
-    patuh.py would have waited (Irvan, 2026-12-27 21:41). A window further away than BUDGET_WAIT
-    is a named failure instead, because a job that sleeps for an hour is a job the runner kills.
+    A spent budget is not a failed run: api_budget is the one place that decides that, so this job
+    waits for the window the API names exactly the way the audit, the gate pin and the contributor
+    recorder do, and a window past the bound is a named failure rather than a silent kill
+    (Irvan, 2026-12-27 21:41 and 21:44).
     """
     headers = {"User-Agent": "patuh-aggregate", "Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    last = None
     for attempt in range(attempts):
         req = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            last = e
-            if e.code not in (403, 429):
+            if e.code not in (403, 429) or attempt + 1 >= attempts:
                 raise
-            wait = _reset_wait(e.headers)
-            if wait is None or wait > BUDGET_WAIT:
-                raise RuntimeError(
-                    "%s: GitHub refused the read (HTTP %d) and the window is %s away; the "
-                    "installation's budget is shared, so this run waits for it rather than "
-                    "retrying past it" % (url, e.code,
-                                          "unknown" if wait is None else "%.0fs" % wait)) from e
-            print("budget: waiting %.0fs for the window the API names, then reading again" % wait)
-            time.sleep(wait)
-    raise last
+            # One wait, one retry, the wording every other job here uses.
+            api_budget.wait_or_fail(e.headers, where=url)
 
 
 def read_remote(api, owner, repo, path, token):
@@ -142,9 +120,9 @@ def merge(old, fresh, when):
     merged["sources"] = sources
     merged["aggregated_at"] = when
     merged.pop("unread", None)
-    # Every registered repository keeps its answer, private or public: the page lists what the
-    # registry covers and marks the ones a reader cannot open (Irvan, 2026-12-27 21:42, "it is
-    # okay to have them in"). The registry's public flag is a label now, not a gate.
+    # Every registered repository keeps its answer, private or public, and nothing marks the
+    # difference: the page lists what he owns (Irvan, app chat 2026-12-27 21:43, "no need to make
+    # it private").
     return merged
 
 
@@ -155,6 +133,7 @@ def main(argv=None):
     owner = "irvan-putra"
     path = "coverage-history.json"
     attempts = 5
+    api_budget.await_budget(token, api=api)
     history, sha = read_remote(api, owner, "patuh", path, token)
     fresh = dict(history or {})
     fresh.pop("sources", None)
