@@ -277,7 +277,7 @@
   "onda": true,
   "pangkas": true,
   "pantau": true,
-  "paper2repo": false,
+  "wujud": false,
   "patuh": true,
   "picu": false,
   "pustaka": false,
@@ -639,7 +639,7 @@
    "on": "2026-12-27",
    "why": ".github/workflows/coverage.yml: python3 ci/check-coverage.py --format jacoco \\ --report mobile/build/reports/jacoco/coverageReport/coverageRep -> ci/check-coverage.py"
   },
-  "paper2repo": {
+  "wujud": {
    "gate": false,
    "manual": false,
    "on": "2026-12-27",
@@ -922,7 +922,7 @@
   "onda": true,
   "pangkas": true,
   "pantau": true,
-  "paper2repo": true,
+  "wujud": true,
   "patuh": true,
   "picu": false,
   "pustaka": false,
@@ -1308,7 +1308,7 @@
   "naga",
   "naung",
   "pangkas",
-  "paper2repo",
+  "wujud",
   "patuh",
   "picu",
   "pustaka",

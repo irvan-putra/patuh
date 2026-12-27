@@ -526,8 +526,8 @@
       "upstream": "ActivityWatch/aw-android"
     },
     {
-      "app": "paper2repo",
-      "repo": "paper2repo",
+      "app": "wujud",
+      "repo": "wujud",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
