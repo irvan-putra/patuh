@@ -284,6 +284,65 @@ def place_label(text, x, y, r, boxes, circles, bounds, base=LABEL_BASE, measure_
     return None
 
 
+FAR_STEP = 6
+
+
+def _segment_hits_box(a, b, box, samples=24):
+    """Whether a line from a to b passes through a label's box."""
+    for i in range(samples + 1):
+        t = i / float(samples)
+        px = a[0] + (b[0] - a[0]) * t
+        py = a[1] + (b[1] - a[1]) * t
+        if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+            return True
+    return False
+
+
+def far_candidates(x, y, bounds, step=FAR_STEP):
+    """Every spot in the plot, nearest the bubble first."""
+    left, top, right, bottom = bounds
+    spots = []
+    gy = top
+    while gy <= bottom:
+        gx = left
+        while gx <= right:
+            spots.append((gx, gy))
+            gx += step
+        gy += step
+    spots.sort(key=lambda p: ((p[0] - x) ** 2 + (p[1] - y) ** 2, p[1], p[0]))
+    return spots
+
+
+def place_far_label(text, x, y, r, boxes, circles, bounds, base=LABEL_BASE, measure_fn=None):
+    """The nearest free spot in the plot for a name that has no room beside its bubble.
+
+    The name keeps a leader back to its bubble, and that leader crosses no other pie: a line
+    through a pie reads as a slice (Irvan, app chat 2026-12-26 21:19). It may pass another
+    name, because the names are drawn last on a white patch and the line goes behind them
+    (Irvan, app chat 2026-12-27 08:19: the numbered key this replaces put a black badge over
+    the pie and added a box of its own, so a crowded corner read worse than the crowding it
+    solved). The bubble keeps its pie, the name goes on the chart at the same readable floor
+    the near spots use.
+    """
+    measure_fn = measure_fn or measure
+    others = [c for c in circles if c[:2] != (x, y)]
+    for size in range(int(base), int(base * LABEL_FLOOR) - 1, -1):
+        w, h = measure_fn(text, size)
+        for ax, ay in far_candidates(x, y, bounds):
+            box = (ax - (w + 2) / 2.0, ay - (h + 2) / 2.0,
+                   ax + (w + 2) / 2.0, ay + (h + 2) / 2.0)
+            if not _free(box, boxes, circles, bounds):
+                continue
+            anchor = (box[0] + 1, (box[1] + box[3]) / 2.0 - h / 2.0)
+            cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+            if math.hypot(cx - x, cy - y) > r + 8:
+                a, b = leader(x, y, r, box)
+                if any(_segment_hits_circle(a, b, other) for other in others):
+                    continue
+            return size, box, anchor
+    return None
+
+
 def label_order_ok(first, second):
     """Which name is placed first: the bigger bubble, then the name.
 
@@ -482,84 +541,67 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
         row["xy"] = (x, y, r)
     # Labels by the Bendang rule (Irvan, app chat 2026-12-26 20:21): several candidate spots
     # around the bubble, the first that hits no placed label and no bubble wins, widths
-    # measured at the size the label is drawn at, a label shrinks to a readable floor, and it
-    # hides rather than overlap. The ring is the gate and is never covered.
+    # measured at the size the label is drawn at, and a label shrinks to a readable floor.
+    # The ring is the gate and is never covered. A name that finds no room beside its bubble
+    # goes further out on a leader instead of hiding (Irvan, app chat 2026-12-27 08:19: the
+    # numbered key that used to carry those names put a black badge over the pie and added a
+    # box of its own, so a crowded corner read worse than the crowding it solved).
     boxes = []
     circles = [(row["xy"][0], row["xy"][1], row["xy"][2]) for row in plotted]
 
     order = sorted(plotted, key=lambda r: (-r["lines_total"], r["repo"]))
-    named = 0
-    keyed = []
+    unnamed = []
+    placed = []
+    # Names sit inside the plot, a pixel clear of the axis line: a label flush with the bottom
+    # edge reads as part of the axis (Irvan, app chat 2026-12-27 08:19, the crowding the key
+    # was hiding).
+    label_bounds = (left, top + 1, right, bottom - 2)
     for row in order:
         x, y, r = row["xy"]
-        got = place_label(row["repo"], x, y, r, boxes, circles, bounds=(left, top, right, bottom))
-        if not got:
-            # Every repository keeps a mark and a name: when no spot is free the bubble takes a
-            # number and the name goes in the key under the chart, which loses nothing.
-            keyed.append(row)
+        got = place_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
+        drawn_leader = None
+        if got:
+            size, box, anchor = got
+            cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+            if math.hypot(cx - x, cy - y) > r + 8:
+                a, b = leader(x, y, r, box)
+                # A leader that would cross another bubble is not drawn: a line through a pie
+                # reads as a slice (Irvan, app chat 2026-12-26 21:19). The name is not dropped
+                # with the line any more; it takes a spot further out instead.
+                if any(_segment_hits_circle(a, b, other) for other in circles
+                       if other[:2] != (x, y)):
+                    got = None
+                else:
+                    drawn_leader = (a, b)
+        if got is None:
+            got = place_far_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
+            drawn_leader = None
+            if got:
+                size, box, anchor = got
+                cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+                if math.hypot(cx - x, cy - y) > r + 8:
+                    drawn_leader = leader(x, y, r, box)
+        if got is None:
+            # Nothing in the plot is free. The build says so rather than the picture dropping
+            # the name in silence, and the bubble keeps its pie either way.
+            unnamed.append(row["repo"])
             continue
         size, box, anchor = got
         boxes.append(box)
-        cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
-        if math.hypot(cx - x, cy - y) > r + 8:
-            a, b = leader(x, y, r, box)
-            # A leader that would cross another bubble is not drawn, and the name goes with
-            # it: a line through a pie reads as a slice (Irvan, app chat 2026-12-26 21:19).
-            if any(_segment_hits_circle(a, b, other) for other in circles
-                   if other[:2] != (x, y)):
-                boxes.pop()
-                continue
-            d.line([a, b], fill="#b9b9b9")
-        d.text((anchor[0], anchor[1]), row["repo"], font=font(size), fill="#111")
-        named += 1
-    # A numbered key for any name that could not be placed: the bubble keeps its mark, the
-    # number ties it to the name, and nothing is dropped (Irvan, app chat 2026-12-26 23:56).
-    if keyed:
-        for i, row in enumerate(keyed, 1):
-            x, y, r = row["xy"]
-            d.ellipse([x - 5, y - 5, x + 5, y + 5], fill="#111")
-            label = str(i)
-            d.text((x - d.textlength(label, font=small) / 2.0, y - 5), label,
-                   font=small, fill="white")
-        lines, current = [], ""
-        for i, row in enumerate(keyed, 1):
-            item = "%d %s" % (i, row["repo"])
-            candidate = (current + "  " + item) if current else item
-            if d.textlength(candidate, font=small) > 200:
-                lines.append(current)
-                current = item
-            else:
-                current = candidate
-        if current:
-            lines.append(current)
-        block_w = min(200, max([int(d.textlength(l, font=small)) for l in lines] or [60])) + 10
-        block_h = 12 + 10 * len(lines)
-        # The key is always drawn: it takes the free spot with the fewest things under it, so a
-        # crowded frame cannot make it disappear and take the names with it.
-        best, best_score = None, None
-        for bx, by in ((left + 2, top + 2), (right - block_w - 2, top + 2),
-                       (left + 2, bottom - block_h - 2),
-                       (right - block_w - 2, bottom - block_h - 2),
-                       (left + 2, (top + bottom) / 2 - block_h / 2),
-                       (right - block_w - 2, (top + bottom) / 2 - block_h / 2)):
-            box = (bx, by, bx + block_w, by + block_h)
-            score = 0
-            for (cx2, cy2, cr2) in circles:
-                if box[0] - cr2 < cx2 < box[2] + cr2 and box[1] - cr2 < cy2 < box[3] + cr2:
-                    score += 1
-            for b2 in boxes:
-                if not (b2[2] < box[0] or b2[0] > box[2] or b2[3] < box[1] or b2[1] > box[3]):
-                    score += 1
-            if best_score is None or score < best_score:
-                best, best_score = box, score
-            if score == 0:
-                break
-        if best is not None:
-            box = best
-            d.rectangle(box, fill="white", outline="#e2e2e2")
-            d.text((box[0] + 4, box[1] + 1), "key:", font=small, fill="#444")
-            for j, line in enumerate(lines):
-                d.text((box[0] + 4, box[1] + 11 + 10 * j), line, font=small, fill="#333")
+        placed.append((row["repo"], size, box, anchor, drawn_leader))
+    # The leaders go down first and the names on top, so a line that passes a crowded corner
+    # goes behind a name instead of through its letters. Nothing is drawn over a pie: every
+    # name's box is clear of every bubble and its ring.
+    lines = [entry[4] for entry in placed if entry[4]]
+    for a, b in lines:
+        d.line([a, b], fill="#b9b9b9")
+    for name, size, box, anchor, own in placed:
+        # Only a name a leader passes needs the white patch; every other name keeps the
+        # gridlines showing behind it.
+        if any(_segment_hits_box(a, b, box) for a, b in lines if (a, b) != own):
+            d.rectangle(box, fill="white")
+        d.text((anchor[0], anchor[1]), name, font=font(size), fill="#111")
+    named = len(placed)
     # Two boxes under the chart, same shape: the clean repositories first, then the ones with
     # a gate and nothing measured. The clean box says the count and names them, so a reader
     # knows at a glance that those are the ones with nothing left to fix.
@@ -585,6 +627,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.rectangle([x, y, x + 8, y + 8], fill=colour)
             d.text((x + 11, y - 1), name, font=small, fill="#444")
     img.named = named
+    img.unnamed = unnamed
     img.boxes = drawn_boxes
     return img
 
@@ -701,6 +744,7 @@ def main(argv=None):
         json.dump(history, f, indent=1)
         f.write("\n")
     named = [getattr(i, "named", 0) for i in images]
+    unnamed = sorted({name for i in images for name in getattr(i, "unnamed", [])})
     if longest < 2:
         print("bubbles: one frame (no repository has more than one point yet, so there is no "
               "trend to walk)")
@@ -709,6 +753,9 @@ def main(argv=None):
           "%s is %d bytes"
           % (len(cycle), len(images), len(rows), len(unread), named[0], named[-1], gif,
              os.path.getsize(gif)))
+    if unnamed:
+        print("bubbles: no free spot in the plot for %d name(s): %s"
+              % (len(unnamed), ", ".join(unnamed)))
     return 0
 
 
