@@ -3685,6 +3685,17 @@ class CoverageBubbleTests(unittest.TestCase):
                                                 bounds=bounds, measure_fn=self.fake_measure())
         self.assertIsNone(behind_a_pie, "a leader through a pie is refused, not drawn")
 
+    def test_a_name_is_drawn_at_full_size_when_the_plot_has_room_for_it(self):
+        # Irvan, app chat 2026-12-27 09:30, choosing the taller chart: a crowded corner shrinks
+        # a name only when nothing anywhere in the plot holds it at the size it is read at.
+        rows = [{"repo": name, "uncovered": 10, "lines_total": 3000, "commits": 5,
+                 "lines": 99.0, "parts": [("#3572A5", 1.0)]}
+                for name in ("kemas", "senyap", "cabang", "tumbuh", "onda", "saku")]
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertEqual(6, img.named, "every name is placed")
+        self.assertEqual({self.mod.LABEL_BASE}, {size for _n, size in img.names},
+                         "and every one at the chart's own label size")
+
     def test_every_bubble_keeps_its_pie_and_its_name(self):
         # A crowded frame: the pie is still a pie (no badge drawn over it) and every name is on
         # the chart, so nothing is left for a key to carry.
@@ -4265,6 +4276,19 @@ class CoverageHistoryTests(unittest.TestCase):
         page = self.mod.render(self.history)
         self.assertNotIn(">tumpuk<", page, "a repository with no gate must not be a row")
         self.assertNotIn("tumpuk", page, "and it is not named in a note either")
+
+    def test_the_page_reserves_the_size_the_chart_draws(self):
+        # The chart got taller on 2026-12-27 (Irvan, app chat 09:30) and the page carried its
+        # own copy of the old number, so the box was reserved at the old height until the
+        # picture loaded. The image's size comes from the chart itself.
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "coverage_bubbles.py")
+        spec = importlib.util.spec_from_file_location("patuh_bubbles_size", path)
+        chart = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(chart)
+        page = self.mod.render(self.history)
+        self.assertIn('width="%d" height="%d"' % (chart.W, chart.H), page)
+        self.assertGreater(chart.H, 452, "the chart is taller than it was before 2026-12-27")
 
     def test_a_gap_breaks_the_line(self):
         pts = [self.point(run_id=1, when="2026-12-26T00:00:00Z"),
