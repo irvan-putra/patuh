@@ -5352,6 +5352,17 @@ class ModuleCheck(unittest.TestCase):
         rows = self.check()
         self.assertEqual(rows["version"], (patuh.PASS, "versionName 0.1.1 (default)"))
 
+    def test_a_version_that_is_not_three_numbers_is_decided_here(self):
+        # parse_gradle hands the version over as written; this is the one place
+        # that decides whether three numbers is what it says.
+        self.tree(gradle='applicationId "com.vanipy.alpha"\nversionName "1.2-beta"\n',
+                  manifest='<manifest><application android:label="alpha"/></manifest>')
+        rows = self.check()
+        self.assertEqual(rows["version"], (patuh.FAIL, "versionName 1.2-beta is not three numbers"))
+        rows = self.check(lenient=True)
+        self.assertEqual(rows["version"],
+                         (patuh.INFO, "versionName 1.2-beta (extra module, not three numbers)"))
+
     def test_a_version_that_cannot_be_read_is_a_warning_but_only_a_note_when_lenient(self):
         self.tree(gradle='applicationId "com.vanipy.alpha"\n',
                   manifest='<manifest><application android:label="alpha"/></manifest>')

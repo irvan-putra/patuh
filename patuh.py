@@ -327,25 +327,31 @@ def read(path):
 
 
 def parse_gradle(path):
-    """applicationId and versionName from a build.gradle(.kts)."""
+    """applicationId and versionName as the build file writes them.
+
+    The version comes back as written, whatever it is. Whether it is three
+    numbers is check_module's decision, and its only one: when this function
+    also refused anything else, the refusal here could never be seen and the
+    one there could never be reached.
+    """
     text = read(path)
     app_id = None
     m = re.search(r"applicationId\s*=?\s*\(?\s*[\"']([^\"']+)[\"']", text)
     if m:
         app_id = m.group(1)
     version = None
-    m = re.search(r"versionName\s*=?\s*\(?\s*[\"']([0-9]+\.[0-9]+\.[0-9]+)[\"']", text)
+    m = re.search(r"versionName\s*=?\s*\(?\s*[\"']([^\"'\s()]+)[\"']", text)
     if m:
         version = m.group(1)
     else:  # versionName((project.findProperty(...) ?: '1.2.3') as String) style
-        m = re.search(r"versionName.*?\?:\s*[\"']([0-9]+\.[0-9]+\.[0-9]+)[\"']", text)
+        m = re.search(r"versionName.*?\?:\s*[\"']([^\"'\s()]+)[\"']", text)
         if m:
             version = m.group(1) + " (default)"
         else:  # versionName = someProperty, defined earlier in the same file
             m = re.search(r"versionName\s*=\s*([A-Za-z_][A-Za-z0-9_]*)", text)
             if m:
                 ident = re.escape(m.group(1))
-                m2 = re.search(r"(?:val\s+|def\s+)?" + ident + r"\s*=\s*[\"']([0-9]+\.[0-9]+\.[0-9]+)[\"']", text)
+                m2 = re.search(r"(?:val\s+|def\s+)?" + ident + r"\s*=\s*[\"']([^\"'\s()]+)[\"']", text)
                 if m2:
                     version = m2.group(1)
     return app_id, version
