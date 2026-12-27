@@ -125,11 +125,7 @@ if [ -n "$bad" ]; then
 fi
 
 want=$(git rev-parse HEAD)
-# HEAD:refs/heads/<branch>, not <branch>: a detached checkout has no local branch of that
-# name, and `git push origin main` from one pushes whatever the local main happens to point
-# at - on 2026-12-27 that was an older commit, and the push was rejected as "behind its
-# remote counterpart" while the commits being pushed were ahead of it.
-git push "$remote" "HEAD:refs/heads/$branch"
+git push "$remote" "$branch"
 
 got=$(git ls-remote "$remote" "refs/heads/$branch" | cut -f1)
 if [ -n "$got" ] && [ "$got" != "$want" ]; then
