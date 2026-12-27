@@ -91,7 +91,7 @@ jobs:
         # numbers rather than the committed file's snapshot (2026-12-27 00:11).
         # --report: the audit's own rows are counted so a build that did not judge every
         # check says so on the page instead of looking clean (Irvan, 2026-12-27).
-        run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json
+        run: python3 tools/coverage_history.py --render site/coverage.html --collected --require-aggregate-fresh --report report.json
       - name: The report page runs without throwing
         # Drives the rendered page in a real browser for a minute: a page whose own script throws
         # shows a reader a blank block and passes every other check here. The binary is pinned in

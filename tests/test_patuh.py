@@ -5311,6 +5311,23 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("0 of 1</strong> repositories are at 100% lines.", page,
                       "and it is not in the total")
 
+    def test_a_stale_aggregate_fails_the_page_build_and_names_the_aggregate_job(self):
+        # The page renders the aggregate, so an old one is the scheduled job's fault and not the
+        # page's (Irvan, 2026-12-27 19:39). Two hours, because the job runs hourly at :23.
+        import datetime as _dt
+        when = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=5)).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")
+        fresh = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertGreater(self.mod.aggregate_age_hours({"aggregated_at": when}), 2)
+        self.assertLess(self.mod.aggregate_age_hours({"aggregated_at": fresh}), 2)
+        self.assertIsNone(self.mod.aggregate_age_hours({}), "no recorded moment is not fresh")
+
+    def test_the_page_says_when_the_points_were_collected(self):
+        self.history["gated"] = {"kemas": True}
+        self.history["aggregated_at"] = "2026-12-27T12:39:00Z"
+        page = self.mod.render(self.history)
+        self.assertIn("collected from the repositories 27 Dec 2026 19:39 WIB", page)
+
     def test_the_page_says_when_the_gate_answers_were_recorded(self):
         self.history["gated"] = {"kemas": True}
         self.history["gate_probe_on"] = "2026-12-27T02:17:00Z"

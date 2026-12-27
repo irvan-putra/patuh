@@ -406,6 +406,21 @@ def _parse_stamp(stamp):
         return None
 
 
+AGGREGATE_MAX_AGE_HOURS = 2
+
+
+def aggregate_age_hours(history, now=None):
+    """How old the aggregate's own recorded moment is, or None when it has none."""
+    value = (history or {}).get("aggregated_at")
+    try:
+        when = datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    return (now - when).total_seconds() / 3600.0
+
+
 def _probe_stamp(value):
     """The moment the gate answers were recorded, in the page's own words."""
     try:
@@ -1513,6 +1528,10 @@ def main(argv=None):
     ap.add_argument("--report", default="report.json",
                     help="the audit's machine-readable report, counted so a run that did not "
                          "judge every check says so on the page")
+    ap.add_argument("--require-aggregate-fresh", action="store_true",
+                    help="fail when the aggregate was collected more than %d hours ago: the page "
+                         "build renders the aggregate, so a stopped aggregate job is the fault"
+                         % AGGREGATE_MAX_AGE_HOURS)
     ap.add_argument("--collected", action="store_true",
                     help="--collect already ran for this page (the build always passes this)")
     ap.add_argument("--owner", default="irvan-putra")
@@ -1542,10 +1561,22 @@ def main(argv=None):
         # 2026-12-26 22:52, when the page showed fifteen repositories with no point that had
         # written one: sahut's and tuju's were in their files and never reached the page).
         save(history, args.history)
+    stale_aggregate = False
     if args.render:
         os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
         # No badge reads: the strip is gone (Irvan, app chat 2026-12-26 20:56), so a page
         # build no longer fetches a badge per repository.
+        age = aggregate_age_hours(history)
+        stale_aggregate = bool(args.require_aggregate_fresh and
+                               (age is None or age > AGGREGATE_MAX_AGE_HOURS))
+        if stale_aggregate:
+            # The page renders the aggregate, so an old one is not the page's fault: the scheduled
+            # job that collects it is what stopped, and saying so is the point (Irvan, 2026-12-27
+            # 19:39). The file is still written, so the page is inspectable; the build fails.
+            print("coverage: the aggregate job has not collected since %s (%s hours ago), and the "
+                  "page renders the aggregate: check the aggregate coverage workflow"
+                  % (history.get("aggregated_at") or "no recorded moment",
+                     "unknown" if age is None else "%.1f" % age))
         with open(args.render, "w", encoding="utf-8") as f:
             f.write(render(history, judged=judged_counts(args.report)))
         print("coverage: wrote %s" % args.render)
@@ -1560,7 +1591,7 @@ def main(argv=None):
             print("coverage: newest point %s - this is %s, not the build's numbers: the page "
                   "build runs --collect first and this render did not (pass --collected when "
                   "it has)" % (when or "none recorded", args.history), file=sys.stderr)
-    return 0
+    return 1 if stale_aggregate else 0
 
 
 if __name__ == "__main__":
