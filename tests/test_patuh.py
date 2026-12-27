@@ -642,6 +642,13 @@ class HookPinTests(unittest.TestCase):
         self.assertEqual([row[1] for row in r.rows], [patuh.SKIP])
         self.assertIn("the rule names 1", r.rows[0][3])
 
+    def test_a_pin_read_without_base64_content_fails(self):
+        r = patuh.Report()
+        patuh.check_hook_pins(r, [{"name": "a"}], self.RULE,
+                              get=lambda url: {"path": "x", "encoding": "none"})
+        self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
+        self.assertIn("nothing can be compared to it", r.rows[0][3])
+
     def test_a_fork_is_outside_the_check(self):
         rows = self.run_check([{"name": "cetakan"}, {"name": "f", "fork": True}], self.files())
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
@@ -740,6 +747,16 @@ class PushGuardTests(unittest.TestCase):
         bodies["CONTRIBUTORS"] = "canonical contributors\nN: Someone\nE: someone@example.org\n"
         rows = self.run_check([{"name": "a"}], bodies)
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
+
+    def test_a_response_without_base64_content_is_a_failure_not_a_pass(self):
+        # the API can answer with a path and no content (a submodule, a directory,
+        # or a truncated reply); that is not a file anyone can compare
+        r = patuh.Report()
+        patuh.check_push_guard(r, [{"name": "a"}], self.RULE, self.dir,
+                               get=lambda url: {"path": "x", "encoding": "none"})
+        self.assertEqual([row[1] for row in r.rows if row[0] == "a"],
+                         [patuh.FAIL] * len(self.RULE["guard_paths"]) + [patuh.FAIL])
+        self.assertIn("no base64 content in the response", r.text())
 
     def test_forks_and_private_repositories_are_outside(self):
         rows = self.run_check([{"name": "f", "fork": True}, {"name": "p", "private": True}], {})
