@@ -126,6 +126,39 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # configure-pages asks the Pages API for the site before anything is deployed, and a spent
+      # installation budget kills the deploy while the reads that already ran were allowed. On
+      # 2026-12-27 two deploys died inside that action with "API rate limit exceeded for
+      # installation" after a build that had succeeded. So the deploy waits for the window it
+      # needs, bounded, and says when the window resets rather than dying inside a third-party
+      # action.
+      - name: wait for the API budget the Pages call needs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            budget=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+              https://api.github.com/rate_limit \
+              | python3 -c "import json,sys; d=json.load(sys.stdin)['resources']['core']; print(d['remaining'], d['reset'])")
+            remaining=${budget%% *}
+            reset=${budget##* }
+            if [ "${remaining:-0}" -ge 50 ]; then
+              echo "budget: $remaining request(s) left, enough for the deploy"
+              exit 0
+            fi
+            wait=$(( reset - $(date +%s) + 5 ))
+            # A reset time in the past means the window has already turned and the count is about
+            # to refresh: ask again in a moment rather than failing on a stale number.
+            if [ "$wait" -le 0 ]; then wait=5; fi
+            if [ "$wait" -gt 900 ]; then
+              echo "::error::the page built, but the installation's API budget is spent ($remaining left) and the window resets in ${wait}s. The deploy needs the Pages API, so it cannot run until then."
+              exit 1
+            fi
+            echo "budget: $remaining request(s) left, waiting ${wait}s for the window to reset"
+            sleep "$wait"
+          done
+          echo "::error::the API budget did not recover within six windows"
+          exit 1
       - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
