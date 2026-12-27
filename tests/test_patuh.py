@@ -6071,6 +6071,14 @@ class CommitLogs(unittest.TestCase):
         self.assertTrue(commits[0]["author_date"])
         self.assertTrue(commits[0]["date"])
 
+    def test_the_message_reader_clones_when_no_identity_clone_exists_yet(self):
+        origin = self.repo(commits=1)
+        workdir = os.path.join(self.dir, "work-messages-fresh")
+        commits = patuh.repo_commit_messages("vanipy", "alpha", workdir, url="file://" + origin)
+        self.assertEqual(len(commits), 1)
+        self.assertTrue(os.path.isdir(os.path.join(workdir, "identities-alpha", ".git")),
+                        "it made the clone the identity check would reuse")
+
     def test_a_body_that_runs_over_several_lines_survives(self):
         path = self.repo("bodies", commits=1)
         with open(os.path.join(path, "f.txt"), "w", encoding="utf-8") as f:
@@ -7171,6 +7179,75 @@ class ContributorsAndBranches(unittest.TestCase):
         self.assertEqual(patuh.commit_branches(workdir, "branched", sha), ["main", "side"])
         self.assertEqual(patuh.commit_branches(workdir, "branched", "0" * 40), [],
                          "a commit on no branch is on no branch")
+
+class CommitTitles(unittest.TestCase):
+    """check_commit_titles and named_issue: every commit since the rule started
+    names the issue it belongs to, in its title or by a link in its body."""
+
+    RULE = {"owner": "irvan-putra", "since": "2026-12-01T00:00:00Z"}
+
+    def commit(self, sha, subject, body="", date="2026-12-20T00:00:00Z",
+               author=("Irvan", "irvan@vanipy.com")):
+        return {"sha": sha, "subject": subject, "body": body, "date": date, "author": author}
+
+    def run_check(self, repositories, commits, rule=None, fail=False):
+        def log(owner, name, workdir):
+            if fail:
+                raise RuntimeError("history not readable")
+            return commits
+        rep = patuh.Report()
+        patuh.check_commit_titles(rep, repositories, dict(self.RULE, **(rule or {})), "/tmp", log=log)
+        return rep.text()
+
+    def test_a_rule_with_no_start_proves_nothing_and_fails(self):
+        rep = patuh.Report()
+        patuh.check_commit_titles(rep, [], {"owner": "x"}, "/tmp", log=lambda *a: [])
+        self.assertIn("the rule names no start", rep.text())
+
+    def test_a_commit_naming_its_issue_passes_and_one_that_does_not_fails(self):
+        text = self.run_check([{"name": "alpha"}],
+                              [self.commit("a" * 40, "fix: the thing (#6)"),
+                               self.commit("b" * 40, "fix: another thing",
+                                           body="see github.com/o/r/issues/7")])
+        self.assertIn("every one of 2 commits since", text)
+
+        text = self.run_check([{"name": "alpha"}], [self.commit("c" * 40, "fix: no issue here")])
+        self.assertIn("1 of 1 commits since", text)
+        self.assertIn("carry no issue number in the title and no issue link", text)
+
+    def test_bots_merges_old_commits_and_named_exceptions_are_exempt(self):
+        commits = [self.commit("d" * 40, "chore: dependabot", author=("dependabot[bot]", "bot@x")),
+                   self.commit("e" * 40, "Merge pull request #12 from o/branch"),
+                   self.commit("f" * 40, "old work with no issue", date="2026-11-01T00:00:00Z"),
+                   self.commit("1" * 40, "pushed before the rule with no issue")]
+        text = self.run_check([{"name": "alpha"}], commits,
+                              rule={"cannot_be_amended": [{"repo": "alpha", "sha": "1" * 40,
+                                                           "why": "already pushed to a protected branch"}]})
+        self.assertIn("every one of 0 commits since", text)
+        self.assertIn("1 commit(s) named as not amendable", text)
+
+    def test_an_exception_without_a_repository_a_sha_or_a_reason_fails(self):
+        text = self.run_check([{"name": "alpha"}], [],
+                              rule={"cannot_be_amended": [{"repo": "alpha", "sha": "", "why": "x"}]})
+        self.assertIn("names no repository, no sha or no reason", text)
+
+    def test_history_that_cannot_be_read_fails_rather_than_passing_quietly(self):
+        text = self.run_check([{"name": "alpha"}], [], fail=True)
+        self.assertIn("history not read, so its titles are not proven either way", text)
+        self.assertNotIn("every one of", text)
+
+    def test_a_fork_is_not_judged_and_a_long_list_says_how_many_more(self):
+        commits = [self.commit(str(i) * 40, "no issue %d" % i) for i in range(1, 6)]
+        text = self.run_check([{"name": "forked", "fork": True}, {"name": "alpha"}], commits)
+        self.assertNotIn("forked", text)
+        self.assertIn("and 2 more", text)
+
+    def test_the_issue_a_commit_names_is_read_from_the_title_then_a_body_link(self):
+        self.assertEqual(patuh.named_issue(self.commit("a" * 40, "fix (#6)"), "alpha"), ("alpha", 6))
+        self.assertEqual(patuh.named_issue(self.commit("a" * 40, "fix",
+                                                       body="closes github.com/up/proj/issues/9"), "alpha"),
+                         ("up/proj", 9))
+        self.assertIsNone(patuh.named_issue(self.commit("a" * 40, "fix"), "alpha"))
 
 
 if __name__ == "__main__":
