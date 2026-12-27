@@ -670,9 +670,9 @@
       "repo": "ajuk",
       "kind": "android-app",
       "module": "app",
-      "package_expected": "com.vanipy.sapi",
+      "package_expected": "com.vanipy.ajuk",
       "package_note": "Local-only tester: talks to a backend on 127.0.0.1 over adb reverse, credentials stay on the computer.",
-      "label_expected": "sapi bca sandbox",
+      "label_expected": "ajuk bca sandbox",
       "permissions_baseline": [
         "android.permission.INTERNET"
       ],
