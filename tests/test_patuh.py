@@ -7668,6 +7668,52 @@ class RoadmapSection(unittest.TestCase):
         self.assertIsNone(patuh._repo_file(get_fails, fetch_fails, "me", "a", "README.md"),
                           "unreadable both ways is None, not an empty document")
 
+class PushedWithWork(unittest.TestCase):
+    """_pushed_with_work: whether a repository has a commit since a date that is
+    not documentation. It fails open on purpose - a read that cannot be made is
+    treated as work, because a documentation-only commit is the exception a
+    test-line rule is allowed to skip, never the safe assumption."""
+
+    SINCE = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc)
+
+    def run_helper(self, get):
+        return patuh._pushed_with_work(get, "me", "a", self.SINCE)
+
+    def test_a_commit_touching_code_is_work(self):
+        def get(url):
+            if "/commits?" in url:
+                return [{"sha": "one"}]
+            return {"files": [{"filename": "app/Main.java"}]}
+        self.assertTrue(self.run_helper(get))
+
+    def test_commits_touching_only_documentation_are_not_work(self):
+        def get(url):
+            if "/commits?" in url:
+                return [{"sha": "one"}, {"sha": "two"}]
+            return {"files": [{"filename": "README.md"}, {"filename": "docs/notes.md"}]}
+        self.assertFalse(self.run_helper(get))
+
+    def test_a_repository_with_no_commits_since_has_no_work(self):
+        self.assertFalse(self.run_helper(lambda url: []))
+
+    def test_a_read_that_cannot_be_made_counts_as_work(self):
+        def list_fails(url):
+            raise RuntimeError("403")
+        self.assertTrue(self.run_helper(list_fails), "a refused listing is not evidence of a docs-only push")
+
+        def detail_fails(url):
+            if "/commits?" in url:
+                return [{"sha": "one"}]
+            raise RuntimeError("403")
+        self.assertTrue(self.run_helper(detail_fails), "a refused commit detail is not evidence either")
+
+    def test_a_commit_detail_with_no_files_is_passed_over(self):
+        def get(url):
+            if "/commits?" in url:
+                return [{"sha": "one"}, {"sha": "two"}]
+            return {"files": []}
+        self.assertFalse(self.run_helper(get), "nothing to judge is not work")
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
