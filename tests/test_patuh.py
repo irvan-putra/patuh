@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import types
 import urllib.error
 import zipfile
 
@@ -6260,6 +6261,60 @@ class Plumbing(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             patuh.save_cache(os.path.join(blocker, "cache.json"), {"repos": {}})
         self.assertIn("cache not saved", err.getvalue())
+
+class SmallHelpers(unittest.TestCase):
+    """resolve_string and pil: what a label reference resolves to, and what the
+    pixel checks do when Pillow is the wrong version or absent."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.saved_pil = patuh._PIL
+        self.addCleanup(lambda: setattr(patuh, "_PIL", self.saved_pil))
+        self.saved_modules = dict(sys.modules)
+
+    def tearDown(self):
+        for name in ("PIL", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont"):
+            if name in self.saved_modules:
+                sys.modules[name] = self.saved_modules[name]
+            elif name in sys.modules:
+                del sys.modules[name]
+
+    def values(self, body, name="strings.xml"):
+        vals = os.path.join(self.dir, "app", "src", "main", "res", "values")
+        os.makedirs(vals, exist_ok=True)
+        with open(os.path.join(vals, name), "w", encoding="utf-8") as f:
+            f.write(body)
+
+    def test_a_reference_that_is_not_a_string_resource_is_returned_as_it_is(self):
+        self.assertIsNone(patuh.resolve_string(self.dir, "app", None))
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@drawable/ic_launcher"),
+                         "@drawable/ic_launcher")
+
+    def test_a_string_reference_resolves_or_stays_a_reference(self):
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "@string/app_name",
+                         "no values directory yet")
+        self.values("<resources><string name=\"other\">x</string></resources>")
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "@string/app_name",
+                         "a values file without that name leaves the reference alone")
+        self.values("<resources><string name=\"app_name\">alpha</string></resources>")
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "alpha")
+
+    def test_pillow_the_wrong_version_is_named_not_used(self):
+        patuh._PIL = None
+        sys.modules["PIL"] = types.SimpleNamespace(__version__="9.9.9", Image=object(),
+                                                   ImageDraw=object(), ImageFont=object())
+        self.assertEqual(patuh.pil(), ("bad-version", "9.9.9"))
+
+    def test_pillow_absent_is_reported_as_missing(self):
+        patuh._PIL = None
+        sys.modules["PIL"] = None
+        self.assertEqual(patuh.pil(), ("missing", None))
+
+    def test_pillow_the_expected_version_is_used(self):
+        patuh._PIL = None
+        self.assertEqual(patuh.pil()[0], "ok")
+        self.assertEqual(patuh.pil(), patuh._PIL, "the answer is remembered, not recomputed")
 
 
 if __name__ == "__main__":
