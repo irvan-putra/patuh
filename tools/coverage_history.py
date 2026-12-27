@@ -457,10 +457,10 @@ def render(history, generated_at=None, judged=None):
         # No reason worth a cell: the row's lines column already says it has no point, so this
         # stays empty instead of repeating it in different words.
         return ""
-    # The commit count and the rank come from the same read: the bubble chart writes both
-    # into this file, and the table shows what it wrote rather than deciding again.
+    # The commit count comes from the same read the bubble chart writes; the rank stays in the
+    # chart. Two columns of the table carried nothing a reader could use - the rank and the point
+    # count - so they are gone rather than hidden (Irvan, 2026-12-27 19:11).
     activity_cache = history.get("activity") or {}
-    ranks = history.get("ranks") or {}
     no_activity = sorted(r for r in gated if not isinstance(
         (activity_cache.get(r) or {}).get("commits"), int))
     # The page's own build time, not the newest point's: the two answer different questions, and
@@ -491,7 +491,10 @@ def render(history, generated_at=None, judged=None):
                     return '<span class="muted">no coverage gate</span>'
                 if repo in pending and why_clause(repo):
                     return '<span class="muted">%s</span>' % why_clause(repo)
-                return '<span class="muted">-</span>'
+                # One phrase per row: the state lives here, in the column that carries it, and the
+                # sparkline cell stays empty rather than saying "nothing" a second time
+                # (Irvan, 2026-12-27 19:15).
+                return '<span class="muted">no point recorded</span>'
             if repo in stale:
                 # The read failed this run, so the figure is the last one recorded. Say so in the
                 # cell rather than letting the page look fresher than it is (Irvan, 2026-12-27 14:34).
@@ -505,16 +508,15 @@ def render(history, generated_at=None, judged=None):
             return "%s%%" % p["lines"]
 
         rows.append(
-            '<tr><th scope="row"><a href="https://github.com/irvan-putra/%s">%s</a></th>'
-            '<td class="spark-cell">%s</td><td class="num">%s</td><td class="num">%s</td>'
-            '<td class="num">%s</td><td class="num">%d</td></tr>'
-            % (repo, repo_labels.get(repo, repo), _sparkline(by_repo.get(repo, [])) or
-               '<span class="muted">no point recorded</span>',
+            '<tr role="row"><th scope="row" role="rowheader">'
+            '<a href="https://github.com/irvan-putra/%s">%s</a></th>'
+            '<td role="cell" class="spark-cell" data-label="Lines over time">%s</td>'
+            '<td role="cell" class="num" data-label="Latest">%s</td>'
+            '<td role="cell" class="num" data-label="Commits (30d)">%s</td></tr>'
+            % (repo, repo_labels.get(repo, repo), _sparkline(by_repo.get(repo, [])),
                latest_cell(repo, p),
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
-               if isinstance(commits, int) else "unread",
-               ("%d" % ranks[repo]) if repo in ranks else '<span class="muted">-</span>',
-               len(by_repo.get(repo, []))))
+               if isinstance(commits, int) else "unread"))
     html = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -532,16 +534,6 @@ def render(history, generated_at=None, judged=None):
  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400;
           white-space: nowrap; }
  .table-scroll { overflow-x: auto; max-width: 780px; }
- @media (max-width: 520px) {
-   body { padding: 14px; }
-   th, td { padding: 5px 5px; font-size: .85rem; }
-   th { white-space: normal; }
-   .spark-cell { width: 84px; }
-   /* The point count is the one column a phone can do without: the sparkline already
-     shows the shape and the notes name anything unread. */
-   thead th:nth-child(5), tbody td:nth-child(5),
-   thead th:nth-child(6), tbody td:nth-child(6) { display: none; }
- }
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 128px; }
@@ -560,6 +552,31 @@ def render(history, generated_at=None, judged=None):
     since when (Irvan, app chat 2026-12-27 00:11). */
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
+ /* A phone gets the stacked-row form of the table rather than a scroll box: the rows become
+    blocks, each value is labelled from its cell's data-label, and nothing is off-screen or
+    hidden. It is the pattern CSS-Tricks documents in "Responsive Data Tables"
+    (https://css-tricks.com/responsive-data-tables/), with the roles kept on the table, rows
+    and cells as Adrian Roselli sets out in "Tables, CSS Display Properties, and ARIA"
+    (https://adrianroselli.com/2018/02/tables-css-display-properties-and-aria.html) so the
+    display change does not take the table's semantics with it. */
+ @media (max-width: 520px) {
+   body { padding: 14px; }
+   .table-scroll { overflow-x: visible; max-width: none; }
+   table, tbody, tr, th, td { display: block; }
+   table { max-width: none; }
+   /* The column headers are for the wide form; in this one every value carries its own
+      label, and the header row stays in the accessibility tree rather than being cut out. */
+   thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
+           clip: rect(0 0 0 0); clip-path: inset(50%%); white-space: nowrap; }
+   tr { padding: 10px 0 12px; border-bottom: 1px solid #e5e5e5; }
+   th, td { padding: 0; border: 0; white-space: normal; }
+   th[scope="row"] { font-weight: 600; margin-bottom: 2px; }
+   th[scope="row"] a { overflow-wrap: anywhere; }
+   td { margin-top: 4px; font-size: .9rem; }
+   td::before { content: attr(data-label); display: block; color: #555; font-size: .8rem; }
+   td.num { text-align: left; }
+   .spark-cell { width: auto; }
+ }
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
@@ -568,8 +585,8 @@ def render(history, generated_at=None, judged=None):
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
 <div class="table-scroll">
-<table>
-<thead><tr><th scope="col">Repository</th><th scope="col">Lines over time</th><th scope="col">Latest</th><th scope="col">Commits (30d)</th><th scope="col">Rank</th><th scope="col">Points</th></tr></thead>
+<table role="table">
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Repository</th><th scope="col" role="columnheader">Lines over time</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Commits (30d)</th></tr></thead>
 <tbody>
 %(rows)s
 </tbody></table>
@@ -583,7 +600,7 @@ def render(history, generated_at=None, judged=None):
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "total": len(every), "rows": "\n".join(rows) or
-       '<tr><td colspan="6">no measurement recorded yet</td></tr>',
+       '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
        "shapes": ('<ul class="key">%s%s</ul>' % (

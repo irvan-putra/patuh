@@ -4999,8 +4999,11 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("never run", row("jin"))
         self.assertIn("never run (dispatch only)", row("tindak"))
         self.assertIn("no writer", row("cetakan"))
-        self.assertIn('<span class="muted">-</span>', row("sahut"),
-                      "a reason it cannot name is left out, not invented")
+        self.assertIn("no point recorded", row("sahut"),
+                      "a reason it cannot name is left out, not invented, and the row still says "
+                      "it has no line")
+        self.assertNotIn("no writer", row("cetakan")[row("cetakan").index("no writer") + 9:],
+                         "the reason appears once in the row")
 
     def test_a_gate_red_at_one_hundred_prints_no_figure(self):
         # A gate red at 100% is red for another reason, so that number is not what it is red at.
@@ -5175,8 +5178,11 @@ class CoverageHistoryTests(unittest.TestCase):
                          open("tools/coverage_history.py").read())
         start = page.index('href="https://github.com/irvan-putra/cetakan"')
         row = page[start:page.index("</tr>", start)]
-        self.assertIn("no point recorded", row, "its row says it has no line")
         self.assertIn("no writer", row, "and the row says why")
+        self.assertNotIn("no point recorded", row,
+                         "the row says it once, in the column that carries the state")
+        self.assertIn('data-label="Lines over time"></td>', row,
+                      "and the sparkline cell is left empty rather than saying nothing twice")
 
     def test_the_page_carries_no_gateless_sentence(self):
         # Irvan, app chat 2026-12-27 00:07: the block goes in full, and the code that built it.
@@ -5243,18 +5249,42 @@ class CoverageHistoryTests(unittest.TestCase):
 
     def test_every_row_has_a_cell_for_every_column(self):
         # Found 2026-12-27 00:10 on the served page: the rank and the point count shared one
-        # cell, so the table promised six columns and drew five.
+        # cell, so the table promised six columns and drew five. The two columns that carried
+        # nothing a reader could use are gone entirely (Irvan, 2026-12-27 19:11), so the table
+        # is four columns and every row has four cells.
         self.history["points"] = [self.point(repo="kemas")]
         self.history["ranks"] = {"kemas": 3}
         page = self.mod.render(self.history)
-        headers = len(__import__("re").findall(r'<th scope="col">', page))
-        rows = __import__("re").findall(r"<tr><th scope=\"row\">.*?</tr>", page, __import__("re").S)
-        self.assertEqual(headers, 6)
+        headers = __import__("re").findall(r'<th scope="col"[^>]*>([^<]+)</th>', page)
+        self.assertEqual(["Repository", "Lines over time", "Latest", "Commits (30d)"], headers)
+        rows = __import__("re").findall(r"<tr role=\"row\"><th scope=\"row\".*?</tr>", page,
+                                        __import__("re").S)
         self.assertTrue(rows)
         for row in rows:
-            self.assertEqual(headers, len(__import__("re").findall(r"<t[dh][ >]", row)), row[:80])
+            self.assertEqual(len(headers), len(__import__("re").findall(r"<t[dh][ >]", row)),
+                             row[:80])
         kemas = [r for r in rows if ">kemas<" in r][0]
-        self.assertIn(">3<", kemas, "the rank is the one the chart drew")
+        self.assertNotIn(">3<", kemas, "the rank stays in the chart, not in the table")
+
+    def test_each_value_carries_its_column_name_for_the_stacked_view(self):
+        # The narrow form labels every value from the cell itself, so a reader on a phone never
+        # has to guess which column a figure belongs to (Irvan, 2026-12-27 19:11).
+        self.history["points"] = [self.point(repo="kemas")]
+        page = self.mod.render(self.history)
+        for label in ("Lines over time", "Latest", "Commits (30d)"):
+            self.assertIn('data-label="%s"' % label, page)
+
+    def test_the_narrow_layout_stacks_rows_instead_of_scrolling(self):
+        # At 411px the table was 442px inside a 368px scroll box with nothing marking the scroll,
+        # so the commits column was invisible. The stacked form has no scroll box at all.
+        page = self.mod.render(self.history)
+        self.assertIn("@media (max-width: 520px)", page)
+        narrow = page[page.index("@media (max-width: 520px)"):]
+        self.assertIn("overflow-x: visible", narrow)
+        self.assertIn("table, tbody, tr, th, td { display: block; }", narrow)
+        self.assertNotIn("display: none", narrow, "nothing is hidden at 411px")
+        self.assertIn('role="table"', page)
+        self.assertIn('role="cell"', page)
 
     def test_the_page_does_not_explain_where_the_early_points_came_from(self):
         # Irvan, app chat 2026-12-26 22:40: the sentence goes, and so does the code that builds
