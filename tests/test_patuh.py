@@ -5310,6 +5310,41 @@ class PublicReadRetryTests(unittest.TestCase):
         self.assertEqual([], merged["gate_unasked"])
         self.assertEqual({}, merged["has_tests"])
 
+    def test_the_aggregate_reads_its_file_through_the_json_api_and_the_blob_when_it_must(self):
+        # read_remote went through ch._read_public, which asks for the raw body, so the contents API
+        # answered with the file itself and payload["content"] was a KeyError that killed the hourly
+        # aggregate (2026-12-27). It reads the JSON form now, and falls back to the blob by sha for a
+        # file too large to carry inline content.
+        import sys as _sys, base64 as _b64, urllib.error as _err
+        _sys.path.insert(0, "tools")
+        import aggregate_coverage as _agg
+        calls = []
+        def fake(url, token):
+            calls.append(url)
+            if "/git/blobs/" in url:
+                return {"content": _b64.b64encode(b'{"points": [], "from": "blob"}').decode()}
+            if "missing" in url:
+                raise _err.HTTPError(url, 404, "not found", {}, None)
+            if "empty" in url:
+                return {"sha": "abc", "content": "", "message": "too big"}
+            if "nothing" in url:
+                return {"message": "API rate limit exceeded"}
+            return {"sha": "abc", "content": _b64.b64encode(b'{"points": [], "from": "inline"}').decode()}
+        real = _agg._contents_json
+        _agg._contents_json = fake
+        self.addCleanup(setattr, _agg, "_contents_json", real)
+        doc, sha = _agg.read_remote("https://api", "o", "r", "coverage-history.json", "t")
+        self.assertEqual("inline", doc["from"])
+        self.assertEqual("abc", sha)
+        self.assertIsNone(_agg.read_remote("https://api", "o", "r", "missing", "t")[0],
+                          "a file that is not there is (None, None)")
+        doc, sha = _agg.read_remote("https://api", "o", "r", "empty", "t")
+        self.assertEqual("blob", doc["from"], "no inline content falls back to the blob by sha")
+        with self.assertRaises(RuntimeError) as raised:
+            _agg.read_remote("https://api", "o", "r", "nothing", "t")
+        self.assertIn("API rate limit exceeded", str(raised.exception),
+                      "an answer that is neither says what the API said")
+
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
         self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(

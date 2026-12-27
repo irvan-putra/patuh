@@ -20,16 +20,44 @@ import urllib.error
 import coverage_history as ch
 
 
+def _contents_json(url, token):
+    """The contents API as JSON, which is where the sha and the base64 content live.
+
+    Not ch._read_public: that one sends Accept: application/vnd.github.raw, so the same URL answers
+    with the file body and there is no "content" key to read. That mismatch is what killed the
+    hourly aggregate with a KeyError on 2026-12-27 and left the page with no fresh aggregate.
+    """
+    headers = {"User-Agent": "patuh-aggregate", "Accept": "application/vnd.github+json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def read_remote(api, owner, repo, path, token):
-    """The file and its sha, or (None, None) when it is not there."""
+    """The file and its sha, or (None, None) when it is not there.
+
+    A file over a megabyte comes back with no inline content, so the blob API answers for that case
+    by sha rather than the run failing on a missing key. An answer that is neither is a named error:
+    a read that could not be made is not an empty file.
+    """
+    url = "%s/repos/%s/%s/contents/%s" % (api, owner, repo, path)
     try:
-        doc = ch._read_public("%s/repos/%s/%s/contents/%s" % (api, owner, repo, path), token)
+        payload = _contents_json(url, token)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None, None
         raise
-    payload = json.loads(doc)
-    return json.loads(base64.b64decode(payload["content"]).decode("utf-8")), payload["sha"]
+    sha = payload.get("sha")
+    if payload.get("content"):
+        return json.loads(base64.b64decode(payload["content"]).decode("utf-8")), sha
+    if sha:
+        blob = _contents_json("%s/repos/%s/%s/git/blobs/%s" % (api, owner, repo, sha), token)
+        return json.loads(base64.b64decode(blob["content"]).decode("utf-8")), sha
+    raise RuntimeError(
+        "%s: the contents API answered without content or a sha (%s), so the aggregate cannot read "
+        "its own file" % (path, payload.get("message") or "no message"))
 
 
 def write_remote(api, owner, repo, path, token, doc, sha, message):

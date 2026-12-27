@@ -636,7 +636,6 @@
     "buat": false,
     "cabang": true,
     "cacah": true,
-    "cadang": false,
     "cangkang": false,
     "cetakan": true,
     "code4nation.id": false,
@@ -786,12 +785,6 @@
       "manual": false,
       "on": "2026-12-27",
       "why": ".github/workflows/coverage.yml: python3 ci/check-coverage.py 2>&1 | tee coverage-gate.txt -> ci/check-coverage.py"
-    },
-    "cadang": {
-      "gate": false,
-      "manual": false,
-      "on": "2026-12-27",
-      "why": "nothing enforces a threshold"
     },
     "cangkang": {
       "gate": false,
@@ -1274,7 +1267,6 @@
     "buat": false,
     "cabang": true,
     "cacah": true,
-    "cadang": false,
     "cangkang": false,
     "cetakan": true,
     "code4nation.id": false,
