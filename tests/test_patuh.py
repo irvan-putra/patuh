@@ -7048,6 +7048,74 @@ class IdentityRules(unittest.TestCase):
         self.assertIn("an address nobody here owns",
                       patuh.unowned_identity("Nobody", "nobody@example.com", rule))
 
+class ContributorsAndBranches(unittest.TestCase):
+    """repo_contributors, local_contributors and commit_branches: the small git
+    readers the identity check uses, against real repositories."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def repo(self, name="origin", contributors=None, branches=()):
+        path = os.path.join(self.dir, name)
+        os.makedirs(path, exist_ok=True)
+
+        def run(*args):
+            return subprocess.run(["git", "-C", path] + list(args),
+                                  capture_output=True, text=True, check=True)
+        run("init", "-q")
+        run("config", "user.name", "Irvan")
+        run("config", "user.email", "irvan@vanipy.com")
+        with open(os.path.join(path, "f.txt"), "w", encoding="utf-8") as f:
+            f.write("x")
+        if contributors is not None:
+            with open(os.path.join(path, "CONTRIBUTORS"), "w", encoding="utf-8") as f:
+                f.write(contributors)
+        run("add", "-A")
+        run("commit", "-q", "-m", "first")
+        for branch in branches:
+            run("branch", branch)
+        return path
+
+    def test_a_repositorys_contributors_are_read_from_its_clone(self):
+        origin = self.repo(contributors="N: Irvan Putra\nE: irvan@vanipy.com\n"
+                                       "N: A Friend\nE: friend@example.com\n")
+        workdir = os.path.join(self.dir, "work")
+        os.makedirs(workdir)
+        os.symlink(origin, os.path.join(workdir, "identities-alpha"))
+        found = patuh.repo_contributors(workdir, "alpha")
+        self.assertIn("irvan@vanipy.com", found)
+        self.assertIn("friend@example.com", found)
+
+    def test_a_repository_with_no_contributors_file_records_nobody(self):
+        origin = self.repo(name="plain")
+        workdir = os.path.join(self.dir, "work2")
+        os.makedirs(workdir)
+        os.symlink(origin, os.path.join(workdir, "identities-plain"))
+        self.assertEqual(patuh.repo_contributors(workdir, "plain"), set())
+
+    def test_the_local_contributors_are_read_from_the_checkout(self):
+        origin = self.repo(name="local", contributors="N: A Friend\nE: friend@example.com\n")
+        self.assertEqual(patuh.local_contributors(origin)("local"), {"friend@example.com"})
+        bare = os.path.join(self.dir, "bare")
+        os.makedirs(bare)
+        self.assertEqual(patuh.local_contributors(bare)("local"), set(),
+                         "a tree without the file records nobody")
+
+    def test_the_branches_a_commit_sits_on_are_named_without_the_remote(self):
+        origin = self.repo(name="branched", branches=["side", "other"])
+        workdir = os.path.join(self.dir, "work3")
+        os.makedirs(workdir)
+        os.symlink(origin, os.path.join(workdir, "identities-branched"))
+        sha = subprocess.run(["git", "-C", origin, "rev-parse", "HEAD"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        # the reader lists remote branches; point origin at itself so there are some
+        subprocess.run(["git", "-C", origin, "update-ref", "refs/remotes/origin/main", sha], check=True)
+        subprocess.run(["git", "-C", origin, "update-ref", "refs/remotes/origin/side", sha], check=True)
+        self.assertEqual(patuh.commit_branches(workdir, "branched", sha), ["main", "side"])
+        self.assertEqual(patuh.commit_branches(workdir, "branched", "0" * 40), [],
+                         "a commit on no branch is on no branch")
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
