@@ -5947,6 +5947,48 @@ class IconModes(unittest.TestCase):
         rows = self.rows({})
         self.assertIn("layers.xml (<monochrome> element)", rows["icon-monochrome"][1])
 
+    def test_a_resource_directory_that_is_missing_or_holds_a_plain_file(self):
+        shutil.rmtree(self.res)
+        rows = self.rows({})
+        self.assertEqual(rows["icon-single"], (patuh.FAIL, "missing res/drawable/ic_launcher.png"))
+        self.assertEqual(rows["icon-variants"][0], patuh.PASS, "nothing to walk, nothing to report")
+
+        os.makedirs(self.res)
+        with open(os.path.join(self.res, "notes.txt"), "w", encoding="utf-8") as f:
+            f.write("a file where a resource directory would be")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-variants"][0], patuh.PASS, "a plain file in res/ is not a density dir")
+
+    def test_a_drawable_directory_without_a_launcher_icon_is_not_a_variant(self):
+        d = os.path.join(self.res, "drawable-hdpi")
+        os.makedirs(d)
+        with open(os.path.join(d, "other.png"), "wb") as f:
+            f.write(b"png")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-variants"], (patuh.PASS, "no density mipmaps or extra launcher drawables"))
+
+    def test_a_vector_drawable_instead_of_the_png_is_a_visual_review(self):
+        d = os.path.join(self.res, "drawable")
+        os.makedirs(d)
+        with open(os.path.join(d, "ic_launcher.xml"), "w", encoding="utf-8") as f:
+            f.write("<vector/>")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-single"][0], patuh.REVIEW)
+        self.assertIn("vector drawable", rows["icon-single"][1])
+
+    def test_a_drawable_that_is_the_right_size_still_skips_when_pillow_is_absent(self):
+        d = os.path.join(self.res, "drawable")
+        os.makedirs(d)
+        make_family_icon("1.2.3").save(os.path.join(d, "ic_launcher.png"))
+        saved = patuh._PIL
+        self.addCleanup(lambda: setattr(patuh, "_PIL", saved))
+        patuh._PIL = ("missing", None)
+        rows = self.rows({})
+        self.assertEqual(rows["icon-single"][0], patuh.PASS)
+        self.assertEqual(rows["icon-pixels"][0], patuh.SKIP)
+        self.assertIn("Pillow", rows["icon-pixels"][1])
+
+
 class ReleaseCheck(unittest.TestCase):
     """check_release: one arm per shape a release can be in.
 
@@ -6445,7 +6487,6 @@ class BadgeReading(unittest.TestCase):
         badge = [row for row in out if row[1] == "icon-badge-version"]
         self.assertEqual(badge[0][0], False)
         self.assertIn("sha256 mismatch", badge[0][2])
-
 class DamagedIcons(unittest.TestCase):
     """icon_pixel_checks on icons that are the family shape but not a clean badge.
 
