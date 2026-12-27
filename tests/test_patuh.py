@@ -4650,7 +4650,8 @@ class CoverageHistoryTests(unittest.TestCase):
         # rather than leaving him to ask. One short clause beside each name.
         self.history["pending_reasons"] = {
             "bendang": {"reason": "gate red", "figure": "87.4%"},
-            "jin": {"reason": "never run", "detail": "the gate runs only on a manual dispatch"},
+            "jin": {"reason": "never run", "detail": "the gate runs on every push to main"},
+            "tindak": {"reason": "never run", "detail": "the gate runs only on a manual dispatch"},
             "cetakan": {"reason": "no writer", "detail": "nothing writes a point"},
             "sahut": {"reason": "unknown", "detail": "its last gate run was success"},
         }
@@ -4661,7 +4662,8 @@ class CoverageHistoryTests(unittest.TestCase):
             start = page.index('href="https://github.com/irvan-putra/%s"' % repo)
             return page[start:page.index("</tr>", start)]
         self.assertIn("gate red at 87.4%", row("bendang"))
-        self.assertIn("never run (dispatch only)", row("jin"))
+        self.assertIn("never run", row("jin"))
+        self.assertIn("never run (dispatch only)", row("tindak"))
         self.assertIn("no writer", row("cetakan"))
         self.assertIn('<span class="muted">-</span>', row("sahut"),
                       "a reason it cannot name is left out, not invented")
