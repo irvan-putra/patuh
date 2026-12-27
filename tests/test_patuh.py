@@ -236,6 +236,21 @@ class DefaultBranchTests(unittest.TestCase):
         rows = self.rows([{"name": "some-fork", "default_branch": "3.14"}, {"name": "ok", "default_branch": "main"}])
         self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["some-fork"])
 
+    def test_latest_release_reads_the_list_through_the_api(self):
+        saved = patuh.api_get
+        self.addCleanup(lambda: setattr(patuh, "api_get", saved))
+        seen = {}
+
+        def api_get(url):
+            seen["url"] = url
+            return [{"tag_name": "v0.1.8", "draft": False},
+                    {"tag_name": "v0.2.0", "draft": True}]
+
+        patuh.api_get = api_get
+        self.assertEqual(patuh.latest_release("me", "a")["tag_name"], "v0.1.8",
+                         "a draft release is never the latest one anyone can download")
+        self.assertIn("/repos/me/a/releases", seen["url"])
+
 
 class ForkNameTests(unittest.TestCase):
     RULE = {"owner": "me"}
@@ -260,6 +275,13 @@ class ForkNameTests(unittest.TestCase):
                               {"Animate": "animate", "ok": "other"})
         self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["Animate"])
         self.assertFalse(any(row[1] == patuh.PASS for row in rows))
+
+    def test_a_registered_project_whose_fork_name_matches_its_upstream_fails(self):
+        # the check runs twice: over the live listing, and over the registry, so a
+        # repository missing from the listing is still judged by its own entry
+        rows = self.run_check([], {"a": "a"}, projects=[{"repo": "a", "fork": True}])
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("rename the fork", rows[0][3])
 
     def test_unreadable_upstream_fails_closed(self):
         rows = self.run_check([{"name": "a", "fork": True}], {"a": OSError("rate limited")})
