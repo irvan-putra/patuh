@@ -20,19 +20,58 @@ import urllib.error
 import coverage_history as ch
 
 
-def _contents_json(url, token):
+BUDGET_WAIT = 900.0   # the longest this job will sit and wait for the hourly window
+
+
+def _reset_wait(headers):
+    """Seconds until the API's window turns, from the headers a 403 carries."""
+    try:
+        reset = headers.get("X-RateLimit-Reset")
+        if reset:
+            return max(0.0, float(reset) - time.time())
+        retry = headers.get("Retry-After")
+        if retry:
+            return max(0.0, float(retry))
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def _contents_json(url, token, attempts=3):
     """The contents API as JSON, which is where the sha and the base64 content live.
 
     Not ch._read_public: that one sends Accept: application/vnd.github.raw, so the same URL answers
     with the file body and there is no "content" key to read. That mismatch is what killed the
     hourly aggregate with a KeyError on 2026-12-27 and left the page with no fresh aggregate.
+
+    A spent budget is not a failed run: the audit beside this job waits for the window the API
+    names rather than dying, and this job had no such floor, so a shared budget made it fail where
+    patuh.py would have waited (Irvan, 2026-12-27 21:41). A window further away than BUDGET_WAIT
+    is a named failure instead, because a job that sleeps for an hour is a job the runner kills.
     """
     headers = {"User-Agent": "patuh-aggregate", "Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8"))
+    last = None
+    for attempt in range(attempts):
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (403, 429):
+                raise
+            wait = _reset_wait(e.headers)
+            if wait is None or wait > BUDGET_WAIT:
+                raise RuntimeError(
+                    "%s: GitHub refused the read (HTTP %d) and the window is %s away; the "
+                    "installation's budget is shared, so this run waits for it rather than "
+                    "retrying past it" % (url, e.code,
+                                          "unknown" if wait is None else "%.0fs" % wait)) from e
+            print("budget: waiting %.0fs for the window the API names, then reading again" % wait)
+            time.sleep(wait)
+    raise last
 
 
 def read_remote(api, owner, repo, path, token):

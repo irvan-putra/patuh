@@ -5345,6 +5345,43 @@ class PublicReadRetryTests(unittest.TestCase):
         self.assertIn("API rate limit exceeded", str(raised.exception),
                       "an answer that is neither says what the API said")
 
+    def test_the_aggregate_waits_for_the_budget_window_instead_of_dying(self):
+        # A spent budget made the aggregate fail outright where the audit beside it waits, so a
+        # shared budget looked like a broken page (2026-12-27, the 403 in run 52124240888).
+        import sys as _sys, time as _time, urllib.error as _err
+        _sys.path.insert(0, "tools")
+        import aggregate_coverage as _agg
+        class Headers(dict):
+            pass
+        calls = {"n": 0}
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"ok": true}'
+        def fake_urlopen(req, timeout=None):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                h = Headers({"X-RateLimit-Reset": str(int(_time.time()) + 5)})
+                raise _err.HTTPError(req.full_url, 403, "Forbidden", h, None)
+            return Resp()
+        real_open, real_sleep = _agg.urllib.request.urlopen, _agg.time.sleep
+        _agg.urllib.request.urlopen = fake_urlopen
+        _agg.time.sleep = lambda s: calls.setdefault("waited", s)
+        self.addCleanup(setattr, _agg.urllib.request, "urlopen", real_open)
+        self.addCleanup(setattr, _agg.time, "sleep", real_sleep)
+        self.assertEqual({"ok": True}, _agg._contents_json("https://api/x", "t"))
+        self.assertGreaterEqual(calls["waited"], 4, "it waited for the window the API named")
+        self.assertEqual(2, calls["n"], "and read again afterwards")
+
+        # A window beyond what this job will sit through is a named failure, not a long sleep.
+        def far_urlopen(req, timeout=None):
+            h = Headers({"X-RateLimit-Reset": str(int(_time.time()) + 7200)})
+            raise _err.HTTPError(req.full_url, 403, "Forbidden", h, None)
+        _agg.urllib.request.urlopen = far_urlopen
+        with self.assertRaises(RuntimeError) as raised:
+            _agg._contents_json("https://api/x", "t")
+        self.assertIn("waits for it rather than retrying past it", str(raised.exception))
+
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
         self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
