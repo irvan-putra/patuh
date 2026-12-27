@@ -111,6 +111,36 @@ _API_CACHE = {}
 # once, loudly, that the limit was the reason.
 RATE_LIMIT = {"hit": False, "detail": ""}
 
+# The floor the run stops reading at, so the deploy that follows it is never starved.
+# On 2026-12-27 the report-page run spent the installation's whole hourly budget on the
+# audit and then configure-pages answered "API rate limit exceeded for installation", so
+# the page could not publish at all (11:30Z). The audit stops opening new reads once the
+# remaining count reaches the floor and says so: a check that was not judged is a SKIP
+# with the reason, never a silent pass. The floor is small enough to leave the deploy's
+# handful of calls and large enough that the audit can finish its last check.
+BUDGET = {"remaining": None,
+          "floor": int(os.environ.get("PATUH_BUDGET_FLOOR") or 300),
+          "stopped": 0}
+
+
+def _note_budget(headers):
+    """Remember how many requests the installation has left, from any response.
+
+    GitHub sends the count on every answer, so the floor costs no call of its own. A
+    header that is missing leaves the last known value alone: not knowing is not a reason
+    to stop reading.
+    """
+    try:
+        remaining = (headers or {}).get("x-ratelimit-remaining")
+    except Exception:
+        remaining = None
+    if remaining is None:
+        return
+    try:
+        BUDGET["remaining"] = int(str(remaining).strip())
+    except (TypeError, ValueError):
+        return
+
 
 def _note_rate_limit(e):
     """True when this HTTP error is GitHub's rate limit rather than a refusal."""
@@ -140,7 +170,7 @@ _CACHE_DOC = None         # the whole cache file, so the new entries are saved w
 
 def _cross_run_key(url):
     """The cache key for a per-repository read, or None when it must be read."""
-    m = re.search(r"/repos/[^/]+/([^/]+)/(?:contents|git/trees)/", url or "")
+    m = re.search(r"/repos/[^/]+/([^/]+)/(?:contents|git/trees|commits)", url or "")
     if not m:
         return None
     pushed = REPO_PUSHED.get(m.group(1))
@@ -181,14 +211,26 @@ def save_file_cache(cache):
 
 def api_get(url):
     def read():
+        # The floor first: a read that would take the last requests is not made, and the
+        # check that wanted it reports SKIP with the reason rather than a FAIL it cannot
+        # support. A refused read here is the same shape as a refused read from GitHub.
+        if BUDGET["remaining"] is not None and BUDGET["remaining"] <= BUDGET["floor"]:
+            BUDGET["stopped"] += 1
+            RATE_LIMIT["hit"] = True
+            RATE_LIMIT["detail"] = ("the run stopped reading at the budget floor with %d "
+                                    "request(s) left, so the deploy after it could publish"
+                                    % BUDGET["remaining"])
+            raise urllib.error.HTTPError(url, 403, "403: budget floor", {}, None)
         req = urllib.request.Request(url, headers={"User-Agent": "patuh",
                                                    "Accept": "application/vnd.github+json"})
         if GH_TOKEN:
             req.add_header("Authorization", "Bearer " + GH_TOKEN)
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
+                _note_budget(getattr(r, "headers", None))
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
+            _note_budget(getattr(e, "headers", None))
             _note_rate_limit(e)
             raise
     return _cached(("get", url), read)
@@ -4241,6 +4283,11 @@ def main(argv):
         except Exception as e:
             rep.add("(rules)", FAIL, "rules-registry", "rules.json could not be read: %s" % e)
 
+    if BUDGET["stopped"]:
+        rep.add("(registry)", SKIP, "budget-floor",
+                "%d read(s) were not made because the run reached its budget floor "
+                "(%d request(s) left when it stopped, kept for the deploy), so the checks that "
+                "needed them are SKIP rather than judged" % (BUDGET["stopped"], BUDGET["remaining"]))
     if RATE_LIMIT["hit"]:
         rep.add("(registry)", WARN, "rate-limit",
                 "the run could not read everything: %s, so every row that says a read was refused "

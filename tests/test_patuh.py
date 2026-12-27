@@ -4115,6 +4115,78 @@ class RateLimitTests(unittest.TestCase):
         self.assertEqual(patuh.FAIL, rep.rows[-1][1])
 
 
+class BudgetFloorTests(unittest.TestCase):
+    """The run stops reading before it spends the budget the deploy needs.
+
+    On 2026-12-27 the report-page run spent the installation's whole hourly budget on the
+    audit and configure-pages then answered "API rate limit exceeded for installation", so
+    the page could not publish at all. The floor is the guard; a check it stops is a SKIP
+    with the reason, never a silent pass.
+    """
+
+    def setUp(self):
+        patuh.BUDGET.update({"remaining": None, "stopped": 0})
+        patuh.BUDGET["floor"] = 300
+        patuh.RATE_LIMIT["hit"] = False
+        patuh.RATE_LIMIT["detail"] = ""
+        patuh._API_CACHE.clear()
+        self.addCleanup(patuh.BUDGET.update, {"remaining": None, "stopped": 0})
+        self.addCleanup(patuh.RATE_LIMIT.update, {"hit": False, "detail": ""})
+        self.addCleanup(patuh._API_CACHE.clear)
+
+    def test_a_read_below_the_floor_is_not_made_and_is_counted(self):
+        patuh.BUDGET["remaining"] = 250
+        called = []
+        real = patuh.urllib.request.urlopen
+        patuh.urllib.request.urlopen = lambda *a, **k: called.append(1)
+        try:
+            with self.assertRaises(urllib.error.HTTPError):
+                patuh.api_get("https://api.github.com/repos/irvan-putra/patuh/commits")
+        finally:
+            patuh.urllib.request.urlopen = real
+        self.assertEqual([], called, "no request left the machine")
+        self.assertEqual(1, patuh.BUDGET["stopped"])
+        self.assertTrue(patuh.RATE_LIMIT["hit"])
+        self.assertIn("budget floor", patuh.RATE_LIMIT["detail"])
+
+    def test_a_read_above_the_floor_is_made(self):
+        patuh.BUDGET["remaining"] = 301
+        real = patuh.urllib.request.urlopen
+
+        class Resp:
+            headers = {"x-ratelimit-remaining": "300"}
+            def read(self): return b'{"ok": 1}'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        patuh.urllib.request.urlopen = lambda *a, **k: Resp()
+        try:
+            self.assertEqual({"ok": 1}, patuh.api_get("https://api.github.com/repos/a/b/commits"))
+        finally:
+            patuh.urllib.request.urlopen = real
+        self.assertEqual(300, patuh.BUDGET["remaining"], "the count comes from the response")
+        self.assertEqual(0, patuh.BUDGET["stopped"])
+
+    def test_the_check_that_needed_a_stopped_read_is_a_skip_not_a_pass(self):
+        patuh.BUDGET["remaining"] = 10
+        rep = patuh.Report()
+        try:
+            patuh.api_get("https://api.github.com/repos/a/b/commits")
+        except urllib.error.HTTPError as e:
+            rep.add("a", patuh.FAIL, "commit-identity", "could not read: HTTP Error 403: %s" % e)
+        self.assertEqual(patuh.SKIP, rep.rows[-1][1])
+        self.assertIn("not judged", rep.rows[-1][3])
+
+    def test_the_run_reports_what_the_floor_stopped(self):
+        patuh.BUDGET["stopped"] = 4
+        patuh.BUDGET["remaining"] = 12
+        rep = patuh.Report()
+        if patuh.BUDGET["stopped"]:
+            rep.add("(registry)", patuh.SKIP, "budget-floor",
+                    "%d read(s) were not made" % patuh.BUDGET["stopped"])
+        self.assertEqual(patuh.SKIP, rep.rows[-1][1])
+        self.assertIn("4 read(s)", rep.rows[-1][3])
+
+
 class CrossRunCacheTests(unittest.TestCase):
     """An unchanged repository costs nothing on the next run (Irvan, app chat
     2026-12-26 17:04)."""
@@ -4141,6 +4213,20 @@ class CrossRunCacheTests(unittest.TestCase):
 
     def read(self, repo, path="CONTRIBUTING.md"):
         return patuh.api_get("https://api.github.com/repos/irvan-putra/%s/contents/%s" % (repo, path))
+
+    def test_a_commit_walk_is_cached_on_the_last_push_too(self):
+        # The commit walks are what spent the installation's budget on 2026-12-27: every
+        # check that reads history re-walked every commit of every project on every run.
+        patuh.REPO_PUSHED["patuh"] = "2026-12-27T10:00:00Z"
+        url = "https://api.github.com/repos/irvan-putra/patuh/commits?per_page=100"
+        patuh.api_get(url)
+        patuh._API_CACHE.clear()          # a new run, same push
+        patuh.api_get(url)
+        self.assertEqual(1, len(self.calls), "the second run read it from the cache")
+        patuh.REPO_PUSHED["patuh"] = "2026-12-27T11:00:00Z"
+        patuh._API_CACHE.clear()
+        patuh.api_get(url)
+        self.assertEqual(2, len(self.calls), "a new push reads it again")
 
     def test_an_unchanged_repository_is_not_read_again(self):
         patuh.REPO_PUSHED["patuh"] = "2026-12-26T10:00:00Z"
@@ -4363,6 +4449,14 @@ class CoverageHistoryTests(unittest.TestCase):
         start = page.index('<p class="stamp">')
         self.assertLess(start, page.index('class="table-scroll"'),
                         "the stamp sits with the headline, not at the foot of the page")
+
+    def test_the_page_says_how_many_checks_were_not_judged(self):
+        # A run that stopped reading at its budget floor judged fewer checks; the page says
+        # how many rather than looking clean (Irvan, 2026-12-27).
+        page = self.mod.render(self.history, judged={"SKIP": 3, "REVIEW": 0, "PASS": 60, "total": 93})
+        self.assertIn("3 of 93 checks were not judged", page)
+        clean = self.mod.render(self.history, judged={"SKIP": 0, "REVIEW": 0, "PASS": 93, "total": 93})
+        self.assertNotIn("were not judged", clean)
 
     def test_the_page_says_when_it_was_built_in_his_timezone(self):
         # Irvan, 2026-12-27 18:03: the page carries the time it was updated, at the top right,

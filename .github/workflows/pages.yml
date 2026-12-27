@@ -38,7 +38,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  # The audit and the render are one job; publishing is another. On 2026-12-27 a single
+  # job meant the audit spent the installation's whole hourly API budget and then
+  # configure-pages answered "API rate limit exceeded for installation", so the page could
+  # not publish at all (11:30Z). Split, the two fail separately and the deploy has its own
+  # log; the floor in patuh.py is what keeps budget in hand for it.
+  build:
     runs-on: ubuntu-latest
     env:
       # Public repositories only (Irvan, app chat 2026-12-13): the report is a
@@ -97,7 +102,9 @@ jobs:
         # files hold. A gap in a line is a run that recorded nothing. Irvan, 2026-12-26 18:44.
         # --collected says the collect step above already ran, so the render is the build's
         # numbers rather than the committed file's snapshot (2026-12-27 00:11).
-        run: python3 tools/coverage_history.py --render site/coverage.html --collected
+        # --report: the audit's own rows are counted so a build that did not judge every
+        # check says so on the page instead of looking clean (Irvan, 2026-12-27).
+        run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json
       - name: The report page runs without throwing
         # Drives the rendered page in a real browser for a minute: a page whose own script throws
         # shows a reader a blank block and passes every other check here. The binary is pinned in
@@ -109,7 +116,16 @@ jobs:
         with:
           path: .patuh-cache
           key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
-      - uses: actions/deploy-pages@v4
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4

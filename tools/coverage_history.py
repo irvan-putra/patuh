@@ -335,6 +335,41 @@ def newest_point(points):
     return "%d %s %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.hour, when.minute)
 
 
+def judged_counts(report_path):
+    """How many checks this build's audit judged, and how many it did not.
+
+    A run that stopped reading at its budget floor, or whose reads were refused, leaves
+    rows saying SKIP rather than a verdict. Those are not passes and must not read as a
+    clean page: the count goes on the page so a run that judged 60 of 93 says so.
+    """
+    try:
+        with open(report_path, encoding="utf-8") as f:
+            rows = json.load(f)
+    except Exception:
+        return None
+    if not isinstance(rows, list):
+        return None
+    counts = {}
+    for row in rows:
+        sev = (row or {}).get("severity")
+        counts[sev] = counts.get(sev, 0) + 1
+    counts["total"] = len(rows)
+    return counts
+
+
+def judged_note(counts):
+    """The sentence the page carries about checks that were not judged, or ""."""
+    if not counts:
+        return ""
+    not_judged = (counts.get("SKIP") or 0) + (counts.get("REVIEW") or 0)
+    if not not_judged:
+        return ""
+    total = counts.get("total") or 0
+    return ("%d of %d checks were not judged in the build behind this page (%d skip, %d review): "
+            "the audit stopped reading before it could ask, so those checks were not run rather "
+            "than passed." % (not_judged, total, counts.get("SKIP") or 0, counts.get("REVIEW") or 0))
+
+
 def build_stamp(generated_at=None):
     """When this page was built, as it reads at the top of the page.
 
@@ -370,7 +405,7 @@ def _parse_stamp(stamp):
         return None
 
 
-def render(history, generated_at=None):
+def render(history, generated_at=None, judged=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -542,6 +577,7 @@ def render(history, generated_at=None):
 <p class="note">%(tests_nogate)s</p>
 <p class="note">%(onepage)s</p>
 <p class="note">%(disagree)s</p>
+<p class="note">%(judged)s</p>
 <p class="note">%(gatefallback)s</p>
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
@@ -562,6 +598,7 @@ def render(history, generated_at=None):
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
        "gatefallback": "",
+       "judged": judged_note(judged),
        "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
                    "a second point yet, so there is no trend to walk. The animation starts when "
                    "a repository records its second point.")
@@ -1342,6 +1379,9 @@ def main(argv=None):
     ap.add_argument("--check-gates", action="store_true",
                     help="re-probe every repository's gate and record disagreements (spends API reads)")
     ap.add_argument("--render", default=None, help="write the page here")
+    ap.add_argument("--report", default="report.json",
+                    help="the audit's machine-readable report, counted so a run that did not "
+                         "judge every check says so on the page")
     ap.add_argument("--collected", action="store_true",
                     help="--collect already ran for this page (the build always passes this)")
     ap.add_argument("--owner", default="irvan-putra")
@@ -1376,7 +1416,7 @@ def main(argv=None):
         # No badge reads: the strip is gone (Irvan, app chat 2026-12-26 20:56), so a page
         # build no longer fetches a badge per repository.
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history))
+            f.write(render(history, judged=judged_counts(args.report)))
         print("coverage: wrote %s" % args.render)
         # A page rendered from the file alone is a snapshot of whenever that file was last
         # written, not the build's numbers (found 2026-12-27 00:10: a local render said 23 at
