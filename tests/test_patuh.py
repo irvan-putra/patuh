@@ -7411,6 +7411,81 @@ class PublicRouteAndBytes(unittest.TestCase):
         patuh.GH_TOKEN = ""
         patuh.fetch_bytes("https://api.github.com/repos/x")
         self.assertIsNone(seen["req"].get_header("Authorization"))
+class BinaryManifest(unittest.TestCase):
+    """_axml_package: the package attribute of a compiled AndroidManifest.xml.
+
+    Built byte by byte here, because the reader walks chunk headers and a string
+    pool: a wrong offset in the reader shows up as a wrong package name, which is
+    exactly the failure this test exists to catch.
+    """
+
+    def u16(self, v):
+        return v.to_bytes(2, "little")
+
+    def u32(self, v):
+        return v.to_bytes(4, "little")
+
+    def pool(self, strings, utf8=True):
+        data, offsets = b"", []
+        for text in strings:
+            offsets.append(len(data))
+            if utf8:
+                raw = text.encode("utf-8")
+                data += bytes([len(text)]) + bytes([len(raw)]) + raw + b"\x00"
+            else:
+                data += self.u16(len(text)) + text.encode("utf-16-le")
+        start = 28 + 4 * len(strings)
+        head = (self.u16(0x0001) + self.u16(28) + self.u32(start + len(data))
+                + self.u32(len(strings)) + self.u32(0) + self.u32(0x100 if utf8 else 0)
+                + self.u32(start) + self.u32(0))
+        return head + b"".join(self.u32(o) for o in offsets) + data
+
+    def element(self, name_idx, attrs):
+        body = (self.u32(0) + self.u32(0) + self.u32(0xFFFFFFFF) + self.u32(name_idx)
+                + self.u16(20) + self.u16(20) + self.u16(len(attrs))
+                + self.u16(0) + self.u16(0) + self.u16(0))
+        for ns, name, raw, dtype, dval in attrs:
+            body += (self.u32(ns) + self.u32(name) + self.u32(raw)
+                     + self.u16(8) + bytes([0, dtype]) + self.u32(dval))
+        return self.u16(0x0102) + self.u16(16) + self.u32(8 + len(body)) + body
+
+    def file(self, chunks):
+        body = b"".join(chunks)
+        return self.u16(0x0003) + self.u16(8) + self.u32(8 + len(body)) + body
+
+    STRINGS = ["manifest", "package", "com.vanipy.alpha"]
+
+    def manifest(self, raw=2, dtype=0x03, dval=2, utf8=True, name_idx=0):
+        attrs = [(0xFFFFFFFF, 1, raw, dtype, dval)]
+        return self.file([self.pool(self.STRINGS, utf8=utf8), self.element(name_idx, attrs)])
+
+    def test_a_manifest_named_by_a_string_reference_reads_its_package(self):
+        self.assertEqual(patuh._axml_package(self.manifest(raw=2)), "com.vanipy.alpha")
+
+    def test_a_manifest_whose_package_is_a_typed_string_reads_it_too(self):
+        self.assertEqual(patuh._axml_package(self.manifest(raw=0xFFFFFFFF, dtype=0x03, dval=2)),
+                         "com.vanipy.alpha")
+        self.assertIsNone(patuh._axml_package(self.manifest(raw=0xFFFFFFFF, dtype=0x12, dval=2)),
+                          "a typed value that is not a string names no package")
+
+    def test_a_utf16_string_pool_is_read_as_well(self):
+        self.assertEqual(patuh._axml_package(self.manifest(utf8=False)), "com.vanipy.alpha")
+
+    def test_anything_that_is_not_a_compiled_manifest_is_none(self):
+        self.assertIsNone(patuh._axml_package(b""), "too short to hold a header")
+        self.assertIsNone(patuh._axml_package(self.u16(0x0004) + self.u16(8) + self.u32(16)),
+                          "not an XML chunk")
+        self.assertIsNone(patuh._axml_package(self.manifest(name_idx=1)),
+                          "the first element is not <manifest>")
+        broken = self.u16(0x0003) + self.u16(8) + self.u32(24) + self.u16(0x0001) + self.u16(28) + self.u32(4)
+        self.assertIsNone(patuh._axml_package(broken), "a chunk shorter than its own header")
+        overrun = self.u16(0x0003) + self.u16(8) + self.u32(24) + self.u16(0x0001) + self.u16(28) + self.u32(999)
+        self.assertIsNone(patuh._axml_package(overrun), "a chunk that runs past the file")
+
+    def test_a_manifest_with_no_package_attribute_is_none(self):
+        file_bytes = self.file([self.pool(self.STRINGS), self.element(0, [])])
+        self.assertIsNone(patuh._axml_package(file_bytes))
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
