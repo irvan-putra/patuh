@@ -33,7 +33,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install coverage==7.16.2 pillow==12.3.0 pyyaml==6.0.2
+      - run: pip install coverage==7.16.2 pillow==12.3.0 pyyaml==6.0.2 ruff==0.17.6
+      - name: lint the scripts this repository distributes
+        # kaji lints its whole tree and found nine UP031 errors in ci/record-contributor.py, the
+        # budget guard inlined at fec4443, on a pin commit that was otherwise fine. The canonical
+        # script every repository copies was never linted here, which is how it reached them.
+        #
+        # The version is pinned to the one kaji runs (requirements-dev.txt, ruff==0.17.6) and the
+        # rules are ruff.toml at the repository root, copied from kaji's: E, F, I, UP, B with E501
+        # ignored. A gate whose rules move between runs is worse than no gate, so both are fixed
+        # here rather than floating.
+        #
+        # ci/ is the scope because ci/ is what this repository distributes. patuh.py and tools/
+        # carry older debt of their own and are not gated yet; linting them here tonight would make
+        # this step red for reasons that have nothing to do with what gets copied to other repos.
+        run: python3 -m ruff check ci/ --output-format=concise
       - name: Restore the unchanged-work cache
         # Remembers the last checked commit per repository and the verified
         # release-asset digests, so a weekly run skips what provably has not
