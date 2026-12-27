@@ -1887,6 +1887,26 @@ class BranchDriftTests(unittest.TestCase):
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
         self.assertIn("upstream branch", rows[0][3])
 
+    def test_a_fork_whose_parent_cannot_be_read_is_judged_without_it(self):
+        # the parent lookup is best-effort: a 403 on the parent's detail must not
+        # turn a branch into a failure, and must not invent upstream facts either
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "fork": True}],
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-11-01T00:00:00+00:00", "live": 0}}},
+            parents={("detail", "me/a"): OSError("403 on the parent")})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL], "a dead branch is still dead")
+        self.assertIn("topic", rows[0][3])
+
+    def test_a_pull_request_lookup_that_fails_does_not_fail_the_branch(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-12-17T00:00:00+00:00", "live": 1}}},
+            pulls={("me/a", "me:topic"): OSError("search unavailable")})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS],
+                         "an unread pull request leaves the branch judged on its own facts")
+
     def test_unreadable_branches_fail_closed(self):
         rows = self.run_check(self.REPO, {"a": OSError("rate limited")}, {})
         self.assertEqual([row[1] for row in rows], [patuh.FAIL])
