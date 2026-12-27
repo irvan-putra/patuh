@@ -3380,6 +3380,70 @@ class IssueProvenanceTests(unittest.TestCase):
         rep = self.run_check([self.issue(created="2026-12-26T10:49:00+07:00", body="no lines at all")])
         self.assertEqual(["PASS"], self.severities(rep))
 
+    def test_a_rule_with_no_start_fails_before_reading_anything(self):
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], {"owner": "irvan-putra"},
+                                     post=lambda q, v: self.fail("read an issue"))
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("names no start", rep.rows[0][3])
+
+    def test_no_post_and_no_token_is_a_skip(self):
+        saved = patuh.GH_TOKEN
+        patuh.GH_TOKEN = ""
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved)
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], self.RULE)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.SKIP)])
+        self.assertIn("no token", rep.rows[0][3])
+
+    def test_no_post_with_a_token_asks_the_api(self):
+        saved_token, saved_post = patuh.GH_TOKEN, patuh.api_post
+        patuh.GH_TOKEN = "t"
+        calls = []
+
+        def fake_post(url, payload, token):
+            calls.append((url, payload, token))
+            return {"data": {"repository": {"issues": {"nodes": []}}}}
+
+        patuh.api_post = fake_post
+        self.addCleanup(setattr, patuh, "GH_TOKEN", saved_token)
+        self.addCleanup(setattr, patuh, "api_post", saved_post)
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], self.RULE)
+        self.assertEqual(1, len(calls), "the built-in poster is used when none is passed")
+        self.assertTrue(calls[0][0].endswith("/graphql"))
+
+    def test_a_fork_is_outside_the_judging(self):
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "f", "fork": True}], self.RULE,
+                                     post=lambda q, v: self.fail("a fork is not read"))
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_a_graphql_error_fails_closed(self):
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], self.RULE,
+                                     post=lambda q, v: {"errors": [{"message": "boom"}]})
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("not proven either way", rep.text())
+
+    def test_an_issue_with_neither_follows_nor_standalone_fails(self):
+        rep = self.run_check([self.issue(body="From: the app chat\nWhy later: it waits\n")])
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("Follows: #N or Standalone: yes", rep.text())
+
+    def test_a_follows_target_that_cannot_be_read_fails(self):
+        def post(query, variables):
+            return {"data": {"repository": {"issues": {"nodes": [
+                self.issue(body="From: the app chat\nWhy later: it waits\nFollows: #7\n")]}}}}
+
+        def get(url):
+            raise OSError("404")
+
+        rep = patuh.Report()
+        patuh.check_issue_provenance(rep, [{"name": "patuh"}], self.RULE, post=post, get=get)
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("Follows: #7, which cannot be read", rep.text())
+
 
 class RoadmapBudgetTests(unittest.TestCase):
     """20 open items, growing from 21, fail at 41 (Irvan, app chat 2026-12-26 10:53 and 10:54)."""
@@ -3862,6 +3926,38 @@ class CommitTypeTests(unittest.TestCase):
     def test_a_kind_outside_the_vocabulary_fails(self):
         rep = self.run_check([self.commit("improvement: tidy (#6)")])
         self.assertIn("FAIL", self.severities(rep))
+
+    def test_a_rule_with_no_start_fails_before_reading_anything(self):
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "patuh"}], {"owner": "irvan-putra"}, "/tmp",
+                                log=lambda *a: self.fail("read history"),
+                                vocabulary=self.VOCAB)
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("names no start", rep.rows[0][3])
+
+    def test_an_empty_vocabulary_fails_rather_than_passing(self):
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "patuh"}], self.RULE, "/tmp",
+                                log=lambda *a: self.fail("read history"), vocabulary={})
+        self.assertEqual([(row[0], row[1]) for row in rep.rows], [("(registry)", patuh.FAIL)])
+        self.assertIn("no kinds", rep.rows[0][3])
+
+    def test_a_fork_is_outside_the_check(self):
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "f", "fork": True}], self.RULE, "/tmp",
+                                log=lambda *a: self.fail("a fork is not read"),
+                                vocabulary=self.VOCAB)
+        self.assertEqual([], [row for row in rep.rows if row[0] == "f"])
+
+    def test_unreadable_history_fails_closed(self):
+        def log(owner, name, workdir):
+            raise RuntimeError("clone failed")
+
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "patuh"}], self.RULE, "/tmp",
+                                log=log, vocabulary=self.VOCAB)
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("history not read", rep.text())
 
 
 class SmellTests(unittest.TestCase):
