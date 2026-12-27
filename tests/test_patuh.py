@@ -711,6 +711,11 @@ class HookPinTests(unittest.TestCase):
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
         self.assertIn("1 forks", rows[0][3])
 
+    def test_a_private_repository_is_outside_the_pin_check(self):
+        rows = self.run_check([{"name": "cetakan"}, {"name": "p", "private": True}], self.files())
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("1 private repositories outside", rows[0][3])
+
 
 class PushGuardTests(unittest.TestCase):
     """Every repository carries patuh's own guard files, byte for byte, and its own CONTRIBUTORS."""
@@ -819,6 +824,24 @@ class PushGuardTests(unittest.TestCase):
         rows = self.run_check([{"name": "f", "fork": True}, {"name": "p", "private": True}], {})
         self.assertEqual([row[1] for row in rows], [patuh.PASS])
         self.assertIn("1 forks and 1 private", rows[0][3])
+
+    def test_the_offline_reader_replaces_the_api(self):
+        """The release gate reads the candidate checkout it already has: with a
+        reader answering, no request is made for any guard file."""
+        def reader(name, path):
+            if path == "CONTRIBUTORS":
+                return b"canonical contributors\n"
+            with open(os.path.join(self.dir, path), "rb") as f:
+                return f.read()
+
+        def no_api(url):
+            raise AssertionError("the API was called: %s" % url)
+
+        r = patuh.Report()
+        patuh.check_push_guard(r, [{"name": "a"}], self.RULE, self.dir,
+                               get=no_api, reader=reader)
+        self.assertEqual([row[1] for row in r.rows], [patuh.PASS])
+        self.assertIn("byte-identical", r.rows[0][3])
 
 
 class RegistryCoverageTests(unittest.TestCase):
@@ -1965,6 +1988,28 @@ class BranchDriftTests(unittest.TestCase):
                      "up/thing": [{"name": "main", "commit": {"sha": "x"}}]})
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
         self.assertIn("upstream pull request", rows[0][3])
+
+    def test_a_fork_whose_parent_carries_no_name_is_judged_without_it(self):
+        """The parent detail can answer with no full_name at all; that is no
+        upstream to compare with, and the branch is still judged on its own facts."""
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "fork": True}],
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-11-01T00:00:00+00:00", "live": 0}}},
+            parents={("detail", "me/a"): {"parent": {}}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("delete it or open a pull request", rows[0][3])
+
+    def test_an_upstream_pull_request_lookup_that_fails_does_not_fail_the_branch(self):
+        rows = self.run_check(
+            [{"name": "a", "default_branch": "main", "fork": True}],
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-12-17T00:00:00+00:00", "live": 1}}},
+            pulls={("up/thing", "me:topic"): OSError("search unavailable")},
+            parents={("detail", "me/a"): {"parent": {"full_name": "up/thing"}},
+                     "up/thing": [{"name": "main", "commit": {"sha": "x"}}]})
+        self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS],
+                         "an unread upstream pull request leaves the branch judged on its own facts")
 
     def test_fork_branch_tracking_upstream_never_fails(self):
         rows = self.run_check(
@@ -6256,6 +6301,42 @@ class CommitLogs(unittest.TestCase):
         self.assertEqual(commits[1]["sha"], "sha2")
         self.assertEqual(commits[1]["author"], ("", ""), "a line with no identities is padded, not dropped")
 
+    def fake_git(self, returncode, stdout="", stderr=""):
+        real = patuh.subprocess
+
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(*a, **k):
+                class Result:
+                    pass
+                Result.returncode = returncode
+                Result.stdout = stdout
+                Result.stderr = stderr
+                return Result()
+
+        patuh.subprocess = Fake
+        self.addCleanup(lambda: setattr(patuh, "subprocess", real))
+
+    def test_a_log_that_says_there_are_no_commits_reads_as_no_commits(self):
+        """A clone with nothing in it makes git log exit non-zero and say so:
+        that is an empty history, not a history nobody could read."""
+        dest = os.path.join(self.dir, "work-empty", "identities-empty")
+        os.makedirs(os.path.join(dest, ".git"))
+        self.fake_git(128, stderr="fatal: your current branch 'main' does not have any commits yet\n")
+        self.assertEqual(patuh.repo_commit_log("vanipy", "empty", os.path.join(self.dir, "work-empty")), [])
+
+    def test_a_blank_line_in_the_log_output_is_skipped(self):
+        dest = os.path.join(self.dir, "work-blank", "identities-blank")
+        os.makedirs(os.path.join(dest, ".git"))
+        line = "\x1f".join(["sha1", "Irvan", "irvan@vanipy.com", "Irvan", "irvan@vanipy.com",
+                            "2026-01-01T00:00:00Z"])
+        self.fake_git(0, stdout="\n%s\n\nsha2\n" % line)
+        commits = patuh.repo_commit_log("vanipy", "blank", os.path.join(self.dir, "work-blank"))
+        self.assertEqual([c["sha"] for c in commits], ["sha1", "sha2"],
+                         "the blank line is not a commit")
+
 
     def test_repo_commit_messages_reads_subject_and_body_from_the_same_clone(self):
         origin = self.repo(commits=1)
@@ -6302,6 +6383,13 @@ class CommitLogs(unittest.TestCase):
         os.makedirs(os.path.join(dest, ".git"))
         with self.assertRaises(RuntimeError):
             patuh.repo_commit_messages("vanipy", "broken2", os.path.join(self.dir, "work7"))
+
+    def test_the_message_reader_reads_an_empty_repository_as_no_commits(self):
+        dest = os.path.join(self.dir, "work-messages-empty", "identities-empty3")
+        os.makedirs(os.path.join(dest, ".git"))
+        self.fake_git(128, stderr="fatal: your current branch 'main' does not have any commits yet\n")
+        self.assertEqual(patuh.repo_commit_messages("vanipy", "empty3",
+                                                    os.path.join(self.dir, "work-messages-empty")), [])
 
     def test_a_record_with_only_a_sha_is_padded_and_a_blank_record_skipped(self):
         real = patuh.subprocess
