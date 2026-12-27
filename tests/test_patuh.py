@@ -6446,6 +6446,55 @@ class BadgeReading(unittest.TestCase):
         self.assertEqual(badge[0][0], False)
         self.assertIn("sha256 mismatch", badge[0][2])
 
+class DamagedIcons(unittest.TestCase):
+    """icon_pixel_checks on icons that are the family shape but not a clean badge.
+
+    A strip with a hole in it, a strip with no text, and a strip full of noise
+    are all things a render can produce, and each has to be reported as what it
+    is rather than read as a passing icon or a wrong version.
+    """
+
+    def rows(self, img, font=None):
+        out = patuh.icon_pixel_checks(img, "1.2.3", CONV, font or FONT)
+        return {cid: (ok, msg) for ok, cid, msg in out}
+
+    def test_a_strip_row_that_is_not_opaque_fails_by_name(self):
+        from PIL import ImageDraw
+        img = make_family_icon("1.2.3")
+        y0 = int(192 * CONV["strip_top"])
+        # a band, not one row: the strip top is detected from the pixels, so the
+        # row it lands on can be a pixel either side of the nominal one
+        ImageDraw.Draw(img).rectangle([0, y0 + 2, 120, y0 + 8], fill=(0, 0, 0, 0))
+        rows = self.rows(img)
+        self.assertEqual(rows["icon-strip-width"][0], False)
+        self.assertIn("only", rows["icon-strip-width"][1])
+        self.assertIn("opaque", rows["icon-strip-width"][1])
+
+    def test_a_strip_with_no_text_says_so_and_stops(self):
+        from PIL import ImageDraw
+        img = make_family_icon("1.2.3")
+        y0 = int(192 * CONV["strip_top"])
+        ImageDraw.Draw(img).rectangle([0, y0 + 3, 191, 189], fill=(43, 55, 79, 255))
+        rows = self.rows(img)
+        self.assertEqual(rows["icon-badge-text"], (False, "no badge text pixels found"))
+        self.assertNotIn("icon-badge-version", rows, "nothing to read, so nothing is claimed")
+
+    def test_a_strip_full_of_noise_is_an_unreadable_badge_not_a_wrong_version(self):
+        import random
+        from PIL import ImageDraw
+        rnd = random.Random(11)
+        img = make_family_icon("1.2.3")
+        y0 = int(192 * CONV["strip_top"])
+        draw = ImageDraw.Draw(img)
+        for _ in range(900):
+            x = rnd.randrange(20, 172)
+            y = rnd.randrange(y0 + 6, 186)
+            draw.point((x, y), fill=(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256), 255))
+        rows = self.rows(img)
+        ok, message = rows["icon-badge-version"]
+        self.assertIsNone(ok, "an unreadable badge is a skip, not a pass or a failure")
+        self.assertIn("unreadable", message)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
