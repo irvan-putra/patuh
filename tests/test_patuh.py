@@ -283,6 +283,13 @@ class ForkNameTests(unittest.TestCase):
         self.assertEqual([row[0] for row in rows if row[1] == patuh.FAIL], ["Animate"])
         self.assertFalse(any(row[1] == patuh.PASS for row in rows))
 
+    def test_a_registered_project_that_is_not_a_fork_is_passed_over(self):
+        # the registry pass only judges forks: an ordinary repository's name is
+        # not compared with anybody's upstream, and no row is emitted for it
+        rows = self.run_check([], {}, projects=[{"repo": "plain"}])
+        self.assertEqual([row[0] for row in rows], ["(registry)"],
+                         "only the summary: a project that is not a fork gets no row of its own")
+
     def test_a_registered_project_whose_fork_name_matches_its_upstream_fails(self):
         # the check runs twice: over the live listing, and over the registry, so a
         # repository missing from the listing is still judged by its own entry
@@ -1799,6 +1806,14 @@ class IdleWorkflowTests(unittest.TestCase):
             projects=[{"repo": "p", "visibility": "private"}])
         self.assertEqual([row[1] for row in rows], [patuh.INFO, patuh.PASS])
         self.assertIn("excluded", rows[0][3])
+
+    def test_a_public_project_is_not_counted_as_excluded(self):
+        rows = self.run_check([{"name": "a", "pushed_at": self.OLD, "default_branch": "main"}],
+                              {("workflows", "a"): {"workflows": []}},
+                              projects=[{"repo": "a"}])
+        self.assertEqual([row[1] for row in rows], [patuh.PASS])
+        self.assertIn("0 private excluded", rows[0][3],
+                      "a public repository in the registry is audited, not excluded")
 
     def test_registered_private_repo_is_never_read(self):
         rows = self.run_check(
