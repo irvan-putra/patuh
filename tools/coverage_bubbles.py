@@ -27,7 +27,10 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 # 400 wide on purpose: that is the width a phone gives it, so the type is drawn at the
 # size it is read at instead of being scaled down (Irvan's 411 by 891 view, 2026-12-26 20:27).
-W, H = 400, 452
+# Taller on purpose too (Irvan, app chat 2026-12-27 09:30: "taller chart"): the room under
+# the plot is what lets every name be drawn at full size beside its bubble instead of
+# shrinking to 6px in a crowded corner.
+W, H = 400, 520
 PLOT = (46, 58, 384, 330)          # left, top, right, bottom of the plot area
 BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
 ACTIVITY_DAYS = 30
@@ -559,7 +562,6 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     for row in order:
         x, y, r = row["xy"]
         got = place_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
-        drawn_leader = None
         if got:
             size, box, anchor = got
             cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
@@ -571,16 +573,13 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
                 if any(_segment_hits_circle(a, b, other) for other in circles
                        if other[:2] != (x, y)):
                     got = None
-                else:
-                    drawn_leader = (a, b)
-        if got is None:
-            got = place_far_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
-            drawn_leader = None
-            if got:
-                size, box, anchor = got
-                cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
-                if math.hypot(cx - x, cy - y) > r + 8:
-                    drawn_leader = leader(x, y, r, box)
+        # A name is drawn at its full size whenever the plot holds any spot for it at that size:
+        # a crowded corner shrinks only when nothing anywhere fits (Irvan, app chat 2026-12-27
+        # 09:30, choosing the taller chart over names at 6px).
+        if got is None or got[0] < LABEL_BASE:
+            far = place_far_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
+            if far and (got is None or far[0] > got[0]):
+                got = far
         if got is None:
             # Nothing in the plot is free. The build says so rather than the picture dropping
             # the name in silence, and the bubble keeps its pie either way.
@@ -588,6 +587,10 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             continue
         size, box, anchor = got
         boxes.append(box)
+        drawn_leader = None
+        cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+        if math.hypot(cx - x, cy - y) > r + 8:
+            drawn_leader = leader(x, y, r, box)
         placed.append((row["repo"], size, box, anchor, drawn_leader))
     # The leaders go down first and the names on top, so a line that passes a crowded corner
     # goes behind a name instead of through its letters. Nothing is drawn over a pie: every
@@ -628,6 +631,8 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.text((x + 11, y - 1), name, font=small, fill="#444")
     img.named = named
     img.unnamed = unnamed
+    img.names = [(name, size) for name, size, _box, _anchor, _line in placed]
+    img.placed = placed
     img.boxes = drawn_boxes
     return img
 

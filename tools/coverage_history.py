@@ -298,6 +298,27 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
+def _chart_size():
+    """The image's size attributes, taken from the chart that draws it.
+
+    The chart got taller on 2026-12-27 (Irvan, app chat 09:30: "taller chart"), and the page
+    reserved the old box until the picture loaded because the numbers were written in twice.
+    An empty string when the chart cannot be read, so the page still renders: the browser then
+    takes the size from the image itself.
+    """
+    try:
+        import importlib.util
+        import os
+        here = os.path.dirname(os.path.abspath(__file__))
+        spec = importlib.util.spec_from_file_location(
+            "coverage_bubbles_size", os.path.join(here, "coverage_bubbles.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return 'width="%d" height="%d" ' % (module.W, module.H)
+    except Exception:
+        return ""
+
+
 def newest_point(points):
     """The newest recorded point's time, as it reads on the page.
 
@@ -470,9 +491,9 @@ def render(history, generated_at=None):
                    for label, radius in bubble_key(points)))) if points else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
-                   'recorded samples" width="400" height="452" '
+                   'recorded samples" %(size)s'
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
-                   '</figure>' % {"q": "'"}),
+                   '</figure>' % {"q": "'", "size": _chart_size()}),
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
        "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
