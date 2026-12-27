@@ -86,8 +86,10 @@ def budget_spent(headers):
 
 def budget_pool(token, api=BUDGET_API, timeout=30):
     """(remaining, seconds until the window turns) from the unmetered rate-limit endpoint."""
-    headers = {"User-Agent": "patuh-record-contributor",
-               "Accept": "application/vnd.github+json"}
+    headers = {
+        "User-Agent": "patuh-record-contributor",
+        "Accept": "application/vnd.github+json",
+    }
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(api + "/rate_limit", headers=headers)
@@ -103,45 +105,62 @@ def _budget_too_far(where, remaining, wait, wait_limit):
     if wait is None:
         window = "the window is not named"
     else:
-        window = "the window is %.0fs away, past the %.0fs this job will wait" % (wait, wait_limit)
+        window = f"the window is {wait:.0f}s away, past the {wait_limit:.0f}s this job will wait"
+    left = "an unknown number" if remaining is None else f"{remaining:d}"
     return BudgetTooFar(
-        "%s: the installation's budget is spent (%s left) and %s; stopping without calling"
-        % (where or "budget", "an unknown number" if remaining is None else "%d" % remaining,
-           window))
+        f"{where or 'budget'}: the installation's budget is spent ({left} left) and {window}; "
+        "stopping without calling"
+    )
 
 
-def await_budget(token, floor=None, wait_limit=BUDGET_WAIT_LIMIT, log=print, sleep=time.sleep,
-                 pool_fn=None, api=BUDGET_API, timeout=30):
+def await_budget(
+    token,
+    floor=None,
+    wait_limit=BUDGET_WAIT_LIMIT,
+    log=print,
+    sleep=time.sleep,
+    pool_fn=None,
+    api=BUDGET_API,
+    timeout=30,
+):
     """Ask the shared pool before the first call. "read" if it called at once, "waited" if not."""
     floor = BUDGET_FLOOR if floor is None else floor
     try:
         remaining, wait = (pool_fn or budget_pool)(token, api=api, timeout=timeout)
     except Exception as e:
         # Not knowing the count is not a reason to stop: the calls themselves answer for it.
-        log("budget: the shared pool could not be read (%s); calling without waiting" % e)
+        log(f"budget: the shared pool could not be read ({e}); calling without waiting")
         return "read"
     if remaining is None or remaining > floor:
-        log("budget: %s left in the shared pool, floor %d; calling now"
-            % ("an unread count" if remaining is None else "%d" % remaining, floor))
+        left = "an unread count" if remaining is None else f"{remaining:d}"
+        log(f"budget: {left} left in the shared pool, floor {floor:d}; calling now")
         return "read"
     if wait is None or wait > wait_limit:
         raise _budget_too_far(api, remaining, wait, wait_limit)
-    log("budget: %d left, under the floor of %d; waiting %.0fs for the window the API names"
-        % (remaining, floor, wait))
+    log(
+        f"budget: {remaining:d} left, under the floor of {floor:d}; "
+        f"waiting {wait:.0f}s for the window the API names"
+    )
     sleep(wait)
-    log("budget: waited %.0fs for the window; reading now" % wait)
+    log(f"budget: waited {wait:.0f}s for the window; reading now")
     return "waited"
 
 
-def wait_or_fail(headers, where="", wait_limit=BUDGET_WAIT_LIMIT, log=print, sleep=time.sleep):
+def wait_or_fail(
+    headers, where="", wait_limit=BUDGET_WAIT_LIMIT, log=print, sleep=time.sleep
+):
     """The same decision from a refusal's headers. Waits and returns "waited", or raises."""
     wait = budget_reset_wait(headers)
     if wait is None or wait > wait_limit:
         raise _budget_too_far(where, None, wait, wait_limit)
-    log("budget: the API refused a call (%s); waiting %.0fs for the window, then one retry"
-        % (where or "no url", wait))
+    log(
+        "budget: the API refused a call ({}); waiting {:.0f}s for the window, then one retry".format(
+            where or "no url", wait
+        )
+    )
     sleep(wait)
     return "waited"
+
 
 API = "https://api.github.com"
 # GitHub's own sender, the address its web UI and merge buttons write: the
