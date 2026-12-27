@@ -447,27 +447,20 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
-    plotted, at_zero = split_zero(rows)
-    # Layout from the bottom up: the two boxes sit under the plot and the plot takes what is
-    # left, so a long list in either box cannot push a bubble off the picture (Irvan, app
-    # chat 2026-12-26 22:37: the clean repositories get their own box above the unmeasured
-    # one, and the chart is left to the repositories that carry debt).
+    plotted, _at_zero = split_zero(rows)
+    # Layout from the bottom up: the box sits under the plot and the plot takes what is left, so
+    # a long list in it cannot push a bubble off the picture (Irvan, app chat 2026-12-26 22:37).
     band_lines = _wrap_names(d, unmeasured, small, W - 46 - 12, 4)
-    zero_lines = _wrap_names(d, [r["repo"] for r in sorted(at_zero, key=lambda r: r["repo"])],
-                             small, W - 46 - 12, 4)
     key_rows = legend_rows(d, legend, small, W - 8)
     legend_top = H - 8 - 11 * len(key_rows)
     # A box with no names in it is a heading saying nothing, so it is not drawn at all
     # (Irvan, app chat 2026-12-27 00:42: cetakan wrote its first point, and the unmeasured list
     # went empty under its own heading).
     box_bottom = legend_top - 4
-    band = zero = None
+    band = None
     if band_lines:
         band = (46, box_bottom - (16 + 11 * len(band_lines) + 4), 392, box_bottom)
         box_bottom = band[1] - 4
-    if zero_lines:
-        zero = (46, box_bottom - (16 + 11 * len(zero_lines) + 4), 392, box_bottom)
-        box_bottom = zero[1] - 4
     left, top, right = PLOT[0], PLOT[1], PLOT[2]
     # The rank ticks and their caption sit under the plot, above the boxes and the language key,
     # and the plot gives them as many rows as they need.
@@ -605,13 +598,11 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
             d.rectangle(box, fill="white")
         d.text((anchor[0], anchor[1]), name, font=font(size), fill="#111")
     named = len(placed)
-    # Two boxes under the chart, same shape: the clean repositories first, then the ones with
-    # a gate and nothing measured. The clean box says the count and names them, so a reader
-    # knows at a glance that those are the ones with nothing left to fix.
+    # One box under the chart, for the repositories with a gate and nothing measured. The box
+    # that counted the ones at 0 uncovered is gone (Irvan, app chat 2026-12-27 21:46).
     drawn_boxes = []
     for box, heading, lines in (
-            (zero, "%d at 0 uncovered - nothing left to fix:" % len(at_zero), zero_lines),
-            (band, "Not measured yet - has a gate, no point recorded:", band_lines)):
+            (band, "Not measured yet - has a gate, no point recorded:", band_lines),):
         if box is None:
             continue
         drawn_boxes.append(heading)

@@ -4196,11 +4196,26 @@ class CoverageBubbleTests(unittest.TestCase):
         rows.append({"repo": "bidik", "uncovered": 0, "lines_total": 300, "commits": 3,
                      "lines": 100.0, "parts": [("#3572A5", 1.0)]})
         got = self.mod.frame(rows, "", [], ["cetakan"], lambda repo: None)
-        self.assertEqual(2, len(got.boxes), "both lists have names, so both boxes are drawn")
+        self.assertEqual(1, len(got.boxes), "only the unmeasured box is drawn")
         self.assertTrue(any("Not measured yet" in b for b in got.boxes),
                         "the unmeasured list has a name, so its box is drawn")
         only_clean = self.mod.frame(rows, "", [], [], lambda repo: None)
-        self.assertEqual(1, len(only_clean.boxes), "the empty one is still skipped")
+        self.assertEqual([], only_clean.boxes,
+                         "the box counting the ones at 0 uncovered is gone (Irvan, 2026-12-27 21:46)")
+
+    def test_the_zero_debt_box_is_gone_from_the_chart(self):
+        # Irvan, app chat 2026-12-27 21:46: "remove 'nothing left to fix' box at combined chart".
+        # The repositories at 0 uncovered stay out of the plot as before; only the box that
+        # counted and named them is removed.
+        rows = [{"repo": "kemas", "uncovered": 40, "lines_total": 400, "commits": 9,
+                 "lines": 90.0, "parts": [("#3572A5", 1.0)]},
+                {"repo": "bidik", "uncovered": 0, "lines_total": 300, "commits": 3,
+                 "lines": 100.0, "parts": [("#3572A5", 1.0)]}]
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertEqual([], img.boxes, "no box says anything about the ones at 0 uncovered")
+        self.assertFalse(any("nothing left to fix" in b for b in img.boxes))
+        self.assertEqual(["kemas"], [n for n, _size in img.names],
+                         "the repository that carries debt is still plotted")
 
     def test_a_language_is_the_same_colour_in_every_pie(self):
         palette = self.mod.palette_for({"Pkl": 1, "Kotlin": 2})
