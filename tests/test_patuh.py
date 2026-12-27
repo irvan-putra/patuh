@@ -2521,9 +2521,9 @@ class RecorderRunTests(unittest.TestCase):
         mod.call = call
         # The budget guard asks the shared pool before the first call; the counters are not what
         # this test is about, so it says there is room.
-        real_budget = mod.api_budget.await_budget
-        mod.api_budget.await_budget = lambda *a, **k: "read"
-        self.addCleanup(setattr, mod.api_budget, "await_budget", real_budget)
+        real_budget = mod.await_budget
+        mod.await_budget = lambda *a, **k: "read"
+        self.addCleanup(setattr, mod, "await_budget", real_budget)
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)
         event = {"ref": "refs/heads/main",
@@ -8920,9 +8920,9 @@ class ApiBudgetWiringTests(unittest.TestCase):
     def test_the_recorder_waits_and_retries_a_spent_budget(self):
         mod = self.load("ci", "record-contributor.py")
         waited = []
-        real_wait = mod.api_budget.wait_or_fail
-        mod.api_budget.wait_or_fail = lambda headers, **k: waited.append(headers) or "waited"
-        self.addCleanup(setattr, mod.api_budget, "wait_or_fail", real_wait)
+        real_wait = mod.wait_or_fail
+        mod.wait_or_fail = lambda headers, **k: waited.append(headers) or "waited"
+        self.addCleanup(setattr, mod, "wait_or_fail", real_wait)
         calls = []
 
         class Resp:
@@ -8957,7 +8957,7 @@ class ApiBudgetWiringTests(unittest.TestCase):
 
     def test_the_recorder_stops_after_one_wait(self):
         mod = self.load("ci", "record-contributor.py")
-        mod.api_budget.wait_or_fail = lambda headers, **k: "waited"
+        mod.wait_or_fail = lambda headers, **k: "waited"
         calls = []
 
         def fake(req, **kw):
