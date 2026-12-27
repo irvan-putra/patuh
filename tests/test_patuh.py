@@ -5851,6 +5851,153 @@ class IconModes(unittest.TestCase):
         rows = self.rows({})
         self.assertIn("layers.xml (<monochrome> element)", rows["icon-monochrome"][1])
 
+class ReleaseCheck(unittest.TestCase):
+    """check_release: one arm per shape a release can be in.
+
+    latest_release is replaced, so these judge check_release's own decisions:
+    what a refused read, an absent release, a bad tag, a missing or misnamed
+    asset, a sidecar, a missing digest, a stale gallery card and an unchanged
+    download each become.
+    """
+
+    CONV = {"owner": "vanipy", "android": {"apk_name_pattern": "{app}-v{version}.apk"}}
+    DATA = b"an apk, honestly"
+    SHA = hashlib.sha256(DATA).hexdigest()
+
+    def setUp(self):
+        self.saved = {name: getattr(patuh, name) for name in
+                      ["latest_release", "fetch_bytes", "check_packaged_package",
+                       "check_packaged_icon"]}
+        self.addCleanup(self.restore)
+        self.packaged = []
+        self.stub(latest_release=lambda owner, repo, prefix=None: None,
+                  fetch_bytes=lambda url: self.DATA,
+                  check_packaged_package=lambda *a: self.packaged.append("package"),
+                  check_packaged_icon=lambda *a: self.packaged.append("icon"))
+
+    def restore(self):
+        for name, value in self.saved.items():
+            setattr(patuh, name, value)
+
+    def stub(self, **values):
+        for name, value in values.items():
+            setattr(patuh, name, value)
+
+    def release(self, tag="v1.2.3", assets=None):
+        rel = {"tag_name": tag, "assets": assets if assets is not None else []}
+        self.stub(latest_release=lambda owner, repo, prefix=None: rel)
+        return rel
+
+    def asset(self, name="alpha-v1.2.3.apk", digest=None):
+        return {"name": name, "digest": "sha256:" + (digest if digest is not None else self.SHA),
+                "browser_download_url": "https://example.invalid/" + name}
+
+    def run_release(self, verify=False, cache=None, gallery=None, proj=None):
+        rep = patuh.Report()
+        rel = patuh.check_release(rep, dict({"app": "alpha", "repo": "alpha"}, **(proj or {})),
+                                  self.CONV, gallery, verify, "/tmp", cache=cache)
+        return rel, {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_a_refused_read_is_a_skip_not_a_failure(self):
+        def boom(*a, **k):
+            raise RuntimeError("403")
+        self.stub(latest_release=boom)
+        rel, rows = self.run_release()
+        self.assertEqual(rel, None)
+        self.assertEqual(rows["release"][0], patuh.SKIP)
+        self.assertIn("GitHub API error: 403", rows["release"][1])
+
+    def test_no_release_yet_is_a_skip_that_names_the_line(self):
+        rel, rows = self.run_release()
+        self.assertEqual(rows["release"], (patuh.SKIP, "no release yet"))
+        _, rows = self.run_release(proj={"release_tag_prefix": "v2"})
+        self.assertEqual(rows["release"][1], "no release yet on the v2* line")
+
+    def test_a_tag_that_is_not_vX_Y_Z_fails_and_the_release_still_comes_back(self):
+        rel = self.release(tag="1.2.3")
+        got, rows = self.run_release()
+        self.assertEqual(rows["release-tag"], (patuh.FAIL, "tag '1.2.3' is not vX.Y.Z"))
+        self.assertIs(got, rel)
+
+    def test_a_clean_release_passes_every_release_row(self):
+        self.release(assets=[self.asset()])
+        _, rows = self.run_release()
+        self.assertEqual(rows["release-tag"], (patuh.PASS, "latest release v1.2.3"))
+        self.assertEqual(rows["release-apk-name"], (patuh.PASS, "alpha-v1.2.3.apk"))
+        self.assertEqual(rows["release-sidecar"], (patuh.PASS, "no checksum sidecar asset"))
+        self.assertIn("asset digest", rows["release-digest"][1])
+
+    def test_a_prefixed_line_says_so_on_the_tag_row(self):
+        self.release(assets=[self.asset()])
+        _, rows = self.run_release(proj={"release_tag_prefix": "v1"})
+        self.assertEqual(rows["release-tag"][1], "latest release v1.2.3 (v1* line)")
+
+    def test_a_misnamed_or_absent_asset_fails_with_what_was_there(self):
+        self.release(assets=[self.asset("alpha-1.2.3.apk")])
+        _, rows = self.run_release()
+        self.assertEqual(rows["release-apk-name"][0], patuh.FAIL)
+        self.assertIn("want alpha-v1.2.3.apk", rows["release-apk-name"][1])
+
+        self.release(assets=[])
+        _, rows = self.run_release()
+        self.assertEqual(rows["release-apk-name"],
+                         (patuh.FAIL, "release has no assets; want alpha-v1.2.3.apk"))
+
+    def test_a_checksum_sidecar_is_a_fail(self):
+        self.release(assets=[self.asset(), self.asset("alpha-v1.2.3.apk.sha256")])
+        _, rows = self.run_release()
+        self.assertEqual(rows["release-sidecar"][0], patuh.FAIL)
+        self.assertIn("alpha-v1.2.3.apk.sha256", rows["release-sidecar"][1])
+
+    def test_an_asset_with_no_digest_fails_where_a_missing_asset_says_nothing(self):
+        self.release(assets=[{"name": "alpha-v1.2.3.apk", "digest": None,
+                              "browser_download_url": "https://example.invalid/x"}])
+        _, rows = self.run_release()
+        self.assertEqual(rows["release-digest"][0], patuh.FAIL)
+        self.assertIn("no sha256 digest", rows["release-digest"][1])
+
+        self.release(assets=[])
+        _, rows = self.run_release()
+        self.assertNotIn("release-digest", rows, "nothing was published to digest")
+
+    def test_a_stale_gallery_card_and_a_mismatched_checksum_fail(self):
+        self.release(assets=[self.asset()])
+        _, rows = self.run_release(gallery={"version": "1.2.2", "sha256": "0" * 64})
+        self.assertEqual(rows["gallery-version"][0], patuh.FAIL)
+        self.assertIn("gallery says 1.2.2", rows["gallery-version"][1])
+        self.assertEqual(rows["gallery-sha256"], (patuh.FAIL, "gallery checksum != published checksum"))
+
+        _, rows = self.run_release(gallery={"version": "1.2.3", "sha256": self.SHA.upper()})
+        self.assertEqual(rows["gallery-version"], (patuh.PASS, "gallery card matches release"))
+        self.assertEqual(rows["gallery-sha256"][0], patuh.PASS)
+
+        _, rows = self.run_release(gallery={"version": "1.2.3"})
+        self.assertNotIn("gallery-sha256", rows, "a card with no checksum claims nothing to compare")
+
+    def test_an_unchanged_asset_digest_skips_the_download_and_says_why(self):
+        self.release(assets=[self.asset()])
+        cache = {"apks": {"alpha": {"asset": "alpha-v1.2.3.apk", "sha256": self.SHA,
+                                    "verified_at": "2026-12-01T00:00:00Z"}}}
+        _, rows = self.run_release(verify=True, cache=cache)
+        self.assertEqual(rows["release-download"][0], patuh.PASS)
+        self.assertIn("download skipped", rows["release-download"][1])
+        self.assertEqual(rows["apk-reread"][0], patuh.INFO)
+        self.assertEqual(self.packaged, [], "the bytes were not read again")
+
+    def test_a_fresh_download_is_hashed_and_its_contents_checked(self):
+        self.release(assets=[self.asset()])
+        cache = {}
+        _, rows = self.run_release(verify=True, cache=cache)
+        self.assertEqual(rows["release-download"],
+                         (patuh.PASS, "downloaded APK sha256 matches published checksum"))
+        self.assertEqual(self.packaged, ["package", "icon"])
+        self.assertEqual(cache["apks"]["alpha"]["sha256"], self.SHA)
+
+    def test_a_download_that_does_not_match_is_a_mismatch(self):
+        self.release(assets=[self.asset(digest="0" * 64)])
+        _, rows = self.run_release(verify=True, cache={})
+        self.assertEqual(rows["release-download"], (patuh.FAIL, "downloaded APK sha256 MISMATCH"))
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
