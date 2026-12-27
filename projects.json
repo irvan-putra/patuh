@@ -609,8 +609,8 @@
       "archived": false
     },
     {
-      "app": "pythonid-10-2026",
-      "repo": "pythonid-10-2026",
+      "app": "genggam",
+      "repo": "genggam",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",

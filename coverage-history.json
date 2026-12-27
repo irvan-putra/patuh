@@ -281,7 +281,7 @@
   "patuh": true,
   "picu": false,
   "pustaka": false,
-  "pythonid-10-2026": false,
+  "genggam": false,
   "sahut": true,
   "saku": true,
   "sambung": true,
@@ -663,7 +663,7 @@
    "on": "2026-12-27",
    "why": "nothing enforces a threshold"
   },
-  "pythonid-10-2026": {
+  "genggam": {
    "gate": false,
    "manual": false,
    "on": "2026-12-27",
@@ -926,7 +926,7 @@
   "patuh": true,
   "picu": false,
   "pustaka": false,
-  "pythonid-10-2026": false,
+  "genggam": false,
   "sahut": true,
   "saku": true,
   "sambung": true,
@@ -1312,7 +1312,7 @@
   "patuh",
   "picu",
   "pustaka",
-  "pythonid-10-2026",
+  "genggam",
   "singgah",
   "skills",
   "suaka",
