@@ -7541,9 +7541,16 @@ class BinaryManifest(unittest.TestCase):
             offsets.append(len(data))
             if utf8:
                 raw = text.encode("utf-8")
-                data += bytes([len(text)]) + bytes([len(raw)]) + raw + b"\x00"
+                # a length of 0x80 or more is written in two bytes, high bit first
+                def length(n):
+                    return bytes([n]) if n < 0x80 else bytes([0x80 | (n >> 8), n & 0xFF])
+                data += length(len(text)) + length(len(raw)) + raw + b"\x00"
             else:
-                data += self.u16(len(text)) + text.encode("utf-16-le")
+                if len(text) < 0x8000:
+                    data += self.u16(len(text))
+                else:
+                    data += self.u16(0x8000 | (len(text) >> 16)) + self.u16(len(text) & 0xFFFF)
+                data += text.encode("utf-16-le")
         start = 28 + 4 * len(strings)
         head = (self.u16(0x0001) + self.u16(28) + self.u32(start + len(data))
                 + self.u32(len(strings)) + self.u32(0) + self.u32(0x100 if utf8 else 0)
@@ -7577,6 +7584,21 @@ class BinaryManifest(unittest.TestCase):
                          "com.vanipy.alpha")
         self.assertIsNone(patuh._axml_package(self.manifest(raw=0xFFFFFFFF, dtype=0x12, dval=2)),
                           "a typed value that is not a string names no package")
+
+    def test_a_long_utf8_name_is_read_from_its_two_byte_lengths(self):
+        # both the character count and the byte count cross 0x80, which is the
+        # two-byte form the reader has to follow
+        long_name = "x" * 200
+        strings = ["manifest", "package", long_name]
+        file_bytes = self.file([self.pool(strings), self.element(0, [(0xFFFFFFFF, 1, 2, 0x03, 2)])])
+        self.assertEqual(patuh._axml_package(file_bytes), long_name)
+
+    def test_a_long_utf16_name_is_read_from_its_high_bit_length(self):
+        long_name = "y" * 32768
+        strings = ["manifest", "package", long_name]
+        file_bytes = self.file([self.pool(strings, utf8=False),
+                                self.element(0, [(0xFFFFFFFF, 1, 2, 0x03, 2)])])
+        self.assertEqual(patuh._axml_package(file_bytes), long_name)
 
     def test_a_utf16_string_pool_is_read_as_well(self):
         self.assertEqual(patuh._axml_package(self.manifest(utf8=False)), "com.vanipy.alpha")
