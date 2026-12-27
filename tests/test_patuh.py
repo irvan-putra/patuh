@@ -4203,6 +4203,38 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual([], only_clean.boxes,
                          "the box counting the ones at 0 uncovered is gone (Irvan, 2026-12-27 21:46)")
 
+    def test_the_x_axis_shows_no_numbers(self):
+        # Irvan, app chat 2026-12-27 22:00: "let's don't show x-axis any number". The marks and
+        # the caption stay; every numeric label under the axis goes.
+        rows = [{"repo": n, "uncovered": u, "lines_total": 400, "commits": c,
+                 "lines": 90.0, "parts": [("#3572A5", 1.0)]}
+                for n, u, c in (("kemas", 40, 9), ("bidik", 120, 3), ("cacah", 300, 1))]
+        drawn = []
+
+        class Recorder:
+            def textlength(self, text, font=None):
+                return 6.0 * len(str(text))
+
+            def text(self, xy, text, **kw):
+                drawn.append(str(text))
+
+            def textbbox(self, xy, text=None, font=None, **kw):
+                w = 6.0 * len(str(text or ""))
+                return (xy[0], xy[1], xy[0] + w, xy[1] + 9)
+
+            def __getattr__(self, name):
+                return lambda *a, **kw: None
+
+        real = self.mod.ImageDraw.Draw
+        self.mod.ImageDraw.Draw = lambda img: Recorder()
+        self.addCleanup(setattr, self.mod.ImageDraw, "Draw", real)
+        self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertIn("rank by commits, busiest at the left", drawn,
+                      "the caption stays")
+        ranks = {str(r) for r in (1, 2, 3, 8, 16)}
+        self.assertEqual(set(), ranks & set(drawn),
+                         "no rank number is drawn under the axis: %r" % (drawn,))
+
     def test_the_zero_debt_box_is_gone_from_the_chart(self):
         # Irvan, app chat 2026-12-27 21:46: "remove 'nothing left to fix' box at combined chart".
         # The repositories at 0 uncovered stay out of the plot as before; only the box that

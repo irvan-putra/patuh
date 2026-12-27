@@ -511,13 +511,13 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None):
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).
+    # The marks stay, their numbers do not: the rank of a bubble is not something a reader
+    # needs a number for, and the caption already says what the axis is (Irvan, app chat
+    # 2026-12-27 22:00: "let's don't show x-axis any number").
     tick_ranks = sorted({1, max(1, (count + 1) // 2), count})
     for rank in tick_ranks:
         x = left + (right - left) * ((rank - 1) / float(max(1, count - 1)))
         d.line([x, bottom, x, bottom + 3], fill="#c9c9c9")
-        label = str(rank)
-        d.text((x - d.textlength(label, font=small) / 2.0, bottom + 6), label,
-               font=small, fill="#666")
     d.text((left, bottom + 18), "rank by commits, busiest at the left", font=small, fill="#666")
 
     # Ranked on the same thirty-day commit count, ties by name, so a bubble does not
