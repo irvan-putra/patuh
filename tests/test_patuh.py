@@ -5761,6 +5761,75 @@ class CommitLogs(unittest.TestCase):
         self.assertEqual(commits[0]["body"], "body here")
         self.assertEqual(commits[1]["author"], ("", ""))
 
+class IconModes(unittest.TestCase):
+    """check_icon's first decisions: a note, a custom icon, an adaptive icon, and
+    the directories the single-variant convention forbids."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clone = os.path.join(self.dir, "clone")
+        self.res = os.path.join(self.clone, "app", "src", "main", "res")
+        os.makedirs(self.res)
+        with open(os.path.join(self.clone, "app", "src", "main", "AndroidManifest.xml"),
+                  "w", encoding="utf-8") as f:
+            f.write('<manifest><application android:icon="@drawable/ic_launcher"/></manifest>')
+
+    def rows(self, proj):
+        rep = patuh.Report()
+        patuh.check_icon(rep, dict({"app": "alpha", "module": "app"}, **proj),
+                         self.clone, {"icon_family": CONV}, "1.2.3")
+        return {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_a_note_is_reported_before_the_mode(self):
+        rows = self.rows({"icon_note": "the family badge is the same, art differs"})
+        self.assertEqual(rows["icon-note"][0], patuh.INFO)
+        self.assertIn("art differs", rows["icon-note"][1])
+
+    def test_a_custom_icon_is_a_visual_review_and_nothing_more(self):
+        rows = self.rows({"icon_mode": "custom"})
+        self.assertEqual(rows["icon-custom"][0], patuh.REVIEW)
+        self.assertNotIn("icon-variants", rows, "a custom icon has no family geometry to measure")
+
+    def test_an_adaptive_icon_is_a_visual_review_and_nothing_more(self):
+        rows = self.rows({"icon_mode": "adaptive"})
+        self.assertEqual(rows["icon-adaptive"][0], patuh.REVIEW)
+        self.assertNotIn("icon-variants", rows)
+
+    def test_adaptive_icon_xml_in_the_family_mode_is_a_fail(self):
+        d = os.path.join(self.res, "mipmap-anydpi-v26")
+        os.makedirs(d)
+        with open(os.path.join(d, "ic_launcher.xml"), "w", encoding="utf-8") as f:
+            f.write("<adaptive-icon/>")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-adaptive"][0], patuh.FAIL)
+        self.assertIn("mipmap-anydpi-v26", rows["icon-adaptive"][1])
+        self.assertIn("ic_launcher.xml", rows["icon-adaptive"][1])
+
+    def test_a_density_ladder_is_a_fail_that_names_every_variant(self):
+        d = os.path.join(self.res, "drawable-xxhdpi")
+        os.makedirs(d)
+        with open(os.path.join(d, "ic_launcher.png"), "wb") as f:
+            f.write(b"png")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-variants"][0], patuh.FAIL)
+        self.assertIn("drawable-xxhdpi (ic_launcher.png)", rows["icon-variants"][1])
+        self.assertEqual(rows["icon-adaptive"], (patuh.PASS, "no adaptive icon XML"))
+
+    def test_a_monochrome_layer_is_found_in_a_file_name_and_in_an_element(self):
+        d = os.path.join(self.res, "drawable")
+        os.makedirs(d)
+        with open(os.path.join(d, "ic_launcher_monochrome.png"), "wb") as f:
+            f.write(b"png")
+        rows = self.rows({})
+        self.assertEqual(rows["icon-monochrome"][0], patuh.FAIL)
+        self.assertIn("ic_launcher_monochrome.png", rows["icon-monochrome"][1])
+
+        with open(os.path.join(d, "layers.xml"), "w", encoding="utf-8") as f:
+            f.write("<layer-list><monochrome/></layer-list>")
+        rows = self.rows({})
+        self.assertIn("layers.xml (<monochrome> element)", rows["icon-monochrome"][1])
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
