@@ -33,6 +33,11 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 W, H = 400, 520
 PLOT = (46, 58, 384, 330)          # left, top, right, bottom of the plot area
 BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
+# The axes are fixed for the chart, not computed per frame: uncovered lines from 1 to 10000 on a
+# log scale, and the rank across 20 places (Irvan, app chat 2026-12-27 23:03). Fixed ends mean a
+# frame cannot rescale under the reader and two frames can be compared by eye.
+Y_MIN, Y_MAX = 1, 10000
+X_MAX = 20
 ACTIVITY_DAYS = 30
 
 # GitHub's linguist colours, for the languages these repositories actually use.
@@ -466,11 +471,18 @@ def widest_bounds(frames):
             "count": max(counts) if counts else 1}
 
 
-def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None):
+def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
+          plot_zero=()):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f, fb, small = font(11), font(12, bold=True), font(9)
-    plotted, _at_zero = split_zero(rows)
+    plotted, at_zero = split_zero(rows)
+    # A repository that carries debt in another frame is plotted here too when this frame
+    # reads zero, on the floor line, so it cannot drop off the chart mid-animation and come
+    # back. One that never carries debt stays off the plot as before (Irvan, 2026-12-27 23:03).
+    carried = [r for r in at_zero if r["repo"] in plot_zero]
+    if carried:
+        plotted = plotted + carried
     # Layout from the bottom up: the box sits under the plot and the plot takes what is left, so
     # a long list in it cannot push a bubble off the picture (Irvan, app chat 2026-12-26 22:37).
     band_lines = _wrap_names(d, unmeasured, small, W - 46 - 12, 4)
@@ -489,44 +501,35 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None)
     # and the plot gives them as many rows as they need.
     bottom = min(box_bottom - 28, legend_top - 30)
     d.text((8, 6), "Uncovered lines against activity", font=font(14, bold=True), fill="#111")
-    d.text((8, 26), "activity rank across, busiest at the left, bubble size = lines of code",
+    # The bubble-size key is on the page under the picture, so the subtitle says only what the
+    # picture itself does not: the axis runs by activity, busiest first.
+    d.text((8, 26), "activity rank across, busiest at the left", font=small, fill="#555")
+    d.text((left + 26, 40), "uncovered lines (log scale; 1 is nothing uncovered)",
            font=small, fill="#555")
-    d.text((left + 26, 40), "uncovered lines (square-root scale)", font=small, fill="#555")
     if when:
         stamp = when.replace("T", " ").replace("Z", " UTC")
         d.text((W - 8 - d.textlength(stamp, font=small), 10), stamp, font=small, fill="#333")
     if counts_on:
         note = "commits read %s" % counts_on
-        d.text((W - 8 - d.textlength(note, font=small), 40), note, font=small, fill="#777")
+        # On the subtitle's line, not the axis caption's: the caption grew when the scale became a
+        # log with a named floor, and the two ran into each other at 400px (seen 2026-12-27 23:07).
+        d.text((W - 8 - d.textlength(note, font=small), 26), note, font=small, fill="#777")
     # The axis is uncovered lines, zero at the bottom, on a square-root scale: a linear
     # one squashes every repository but the largest into the baseline, and the scale is
     # said on the axis itself so nobody reads it as linear (Irvan, app chat 2026-12-26 20:24).
     # Repositories with nothing uncovered are not plotted at all: they are named in their own
     # box under the chart, with the count, because a bubble at zero says nothing and twenty of
     # them flattened the plot (Irvan, app chat 2026-12-26 21:21 and 22:37).
-    # One range for every frame when the caller gives one: the widest across the animation, so
-    # the axis cannot rescale under the reader (Irvan, app chat 2026-12-27 22:28). Without it the
-    # range is this frame's own, which is what a single still picture wants.
-    if bounds:
-        top_uncovered = max(1, bounds["top"])
-        low_uncovered = bounds["low"]
-    else:
-        top_uncovered = max([r["uncovered"] for r in plotted] + [1])
-        # The axis starts at the lowest plotted value, not at zero: since the repositories with
-        # nothing uncovered left the plot, nothing is drawn at zero and a zero tick labels empty
-        # space (Irvan, app chat 2026-12-26 23:59). A zero comes back if a repository with nothing
-        # uncovered is ever plotted again.
-        low_uncovered = min([r["uncovered"] for r in plotted]) if plotted else 0
-    span_uncovered = float(top_uncovered - low_uncovered) or 1.0
+    # A log scale with fixed ends, the same in every frame. A value of zero has no place on a log
+    # axis and none is plotted - a repository with nothing uncovered is kept out of the plot
+    # entirely, so nothing sits on the floor pretending to be a real position (Irvan, app chat
+    # 2026-12-27 23:03). A value past the top is drawn on the top line rather than off the picture.
+    span_log = math.log10(float(Y_MAX)) - math.log10(float(Y_MIN))
 
     def y_uncovered(value):
-        return bottom - (bottom - top) * math.sqrt(
-            max(0.0, (value - low_uncovered) / span_uncovered))
-    ticks = [t for t in (1, 10, 100, 1000, 10000) if low_uncovered <= t <= top_uncovered]
-    if low_uncovered == 0:
-        ticks.insert(0, 0)
-    if top_uncovered not in ticks:
-        ticks.append(top_uncovered)
+        v = min(max(float(value), float(Y_MIN)), float(Y_MAX))
+        return bottom - (bottom - top) * ((math.log10(v) - math.log10(float(Y_MIN))) / span_log)
+    ticks = [1, 10, 100, 1000, 10000]
     for value in sorted(set(ticks)):
         y = y_uncovered(value)
         d.line([left, y, right, y], fill="#e6e6e6")
@@ -537,7 +540,10 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None)
     # The axis is re-ranked across the repositories that are plotted: with the clean ones gone
     # there are few enough points that a rank over all of them left the chart mostly empty
     # (Irvan, app chat 2026-12-26 22:37).
-    count = max(1, bounds["count"] if bounds else len(plotted))
+    # Twenty places, the same in every frame (Irvan, app chat 2026-12-27 23:03). The chart ranks at
+    # most nineteen repositories today, so nothing is clipped; a rank past the last place would be
+    # drawn on the edge, which is why the build prints the count it ranks.
+    count = max(1, X_MAX)
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).
@@ -655,6 +661,9 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None)
     margins = [min(x - r - left, right - (x + r), y - r - top, bottom - (y + r))
                for x, y, r in (row["xy"] for row in plotted if "xy" in row)]
     img.margin = min(margins) if margins else None
+    # Where the plot's own edges are, so a test can say what is drawn below the axis rather than
+    # guessing at a pixel band.
+    img.axis = (left, top, right, bottom)
     img.named = named
     img.unnamed = unnamed
     img.names = [(name, size) for name, size, _box, _anchor, _line in placed]
@@ -747,11 +756,16 @@ def main(argv=None):
     # cannot rescale between frames (Irvan, app chat 2026-12-27 22:28).
     frame_rows = ([rows_at_index(rows, by_repo, k) for k in times] if times else [rows])
     bounds = widest_bounds(frame_rows)
+    # The repositories that carry debt somewhere in the animation: those stay on the plot
+    # in the frames where they read zero, so nothing vanishes and comes back.
+    ever_debt = {r["repo"] for frame_row in frame_rows for r in frame_row
+                 if r["uncovered"] > 0}
     images = [frame(r, stamp_at(by_repo, k), legend, unmeasured, ring_for, counts_on,
-                    bounds=bounds)
+                    bounds=bounds, plot_zero=ever_debt)
               for k, r in zip(times, frame_rows)] if times else []
     if not images:
-        images = [frame(rows, "", legend, unmeasured, ring_for, counts_on, bounds=bounds)]
+        images = [frame(rows, "", legend, unmeasured, ring_for, counts_on, bounds=bounds,
+                        plot_zero=ever_debt)]
     images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")

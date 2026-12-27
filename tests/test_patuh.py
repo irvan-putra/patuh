@@ -4246,6 +4246,69 @@ class CoverageBubbleTests(unittest.TestCase):
             self.assertGreaterEqual(img.margin, 0,
                                     "a bubble inside the plot in every frame: %r" % (img.margin,))
 
+    def test_the_y_axis_is_a_log_scale_with_fixed_ends(self):
+        # Irvan, app chat 2026-12-27 23:03: log from 1 to 10000, the same ticks in every frame.
+        rows = [{"repo": "kemas", "uncovered": 40, "lines_total": 4000, "commits": 9,
+                 "lines": 90.0, "parts": [("#3572A5", 1.0)]}]
+        drawn = []
+
+        class Recorder:
+            def textlength(self, text, font=None):
+                return 6.0 * len(str(text))
+
+            def text(self, xy, text, **kw):
+                drawn.append(str(text))
+
+            def textbbox(self, xy, text=None, font=None, **kw):
+                return (xy[0], xy[1], xy[0] + 6.0 * len(str(text or "")), xy[1] + 9)
+
+            def __getattr__(self, name):
+                return lambda *a, **kw: None
+
+        real = self.mod.ImageDraw.Draw
+        self.mod.ImageDraw.Draw = lambda img: Recorder()
+        self.addCleanup(setattr, self.mod.ImageDraw, "Draw", real)
+        self.mod.frame(rows, "", [], [], lambda repo: None)
+        for tick in ("1", "10", "100", "1000", "10000"):
+            self.assertIn(tick, drawn, "the tick at %s is drawn" % tick)
+
+    def test_a_value_past_the_top_stays_inside_the_plot(self):
+        rows = [{"repo": "kemas", "uncovered": 50000, "lines_total": 60000, "commits": 9,
+                 "lines": 10.0, "parts": [("#3572A5", 1.0)]}]
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertGreaterEqual(img.margin, 0, "a value past 10000 is drawn on the top line")
+
+    def test_a_repository_that_reaches_zero_stays_on_the_floor(self):
+        # Irvan, app chat 2026-12-27 23:03: one that carries debt in another frame must not fall
+        # off the axis mid-animation; one that never carries debt stays off the plot.
+        with_debt = [{"repo": "kemas", "uncovered": 0, "lines_total": 400, "commits": 9,
+                      "lines": 100.0, "parts": [("#3572A5", 1.0)]},
+                     {"repo": "kapan", "uncovered": 300, "lines_total": 400, "commits": 8,
+                      "lines": 25.0, "parts": [("#3572A5", 1.0)]}]
+        img = self.mod.frame(with_debt, "", [], [], lambda repo: None, plot_zero={"kemas"})
+        self.assertIn("kemas", [n for n, _s in img.names],
+                      "a repository that had debt is still on the plot at zero")
+        _left, top, _right, bottom = img.axis
+        x, y, r = [row["xy"] for row in with_debt if row["repo"] == "kemas"][0]
+        # The drawing lifts a bubble clear of the axis by its own radius, so the floor for its
+        # centre is bottom - r - 1: it sits there, not off the picture.
+        self.assertAlmostEqual(bottom - r - 1, y, delta=2,
+                               msg="it sits on the floor line, not off it")
+        alone = self.mod.frame(with_debt, "", [], [], lambda repo: None, plot_zero=set())
+        self.assertNotIn("kemas", [n for n, _s in alone.names],
+                         "a repository that never carried debt stays off the plot")
+
+    def test_the_x_axis_covers_twenty_places(self):
+        # Irvan, app chat 2026-12-27 23:03: the rank runs 1 to 20 whatever the frame holds.
+        rows = [{"repo": "r%02d" % i, "uncovered": 10 + i, "lines_total": 400, "commits": 20 - i,
+                 "lines": 50.0, "parts": [("#3572A5", 1.0)]} for i in range(3)]
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        _left, _top, right, _bottom = img.axis
+        xs = sorted(xy[0] for _n, _s, _b, xy, _l in img.placed)
+        self.assertLess(max(xs), right, "three bubbles sit in the left fifth of twenty places")
+        self.assertLess(max(xs) - min(xs), (right - _left) / 4.0,
+                        "twenty places, so three bubbles are close together")
+
     def test_the_x_axis_shows_no_numbers(self):
         # Irvan, app chat 2026-12-27 22:00: "let's don't show x-axis any number". The marks and
         # the caption stay; every numeric label under the axis goes.
@@ -4259,7 +4322,7 @@ class CoverageBubbleTests(unittest.TestCase):
                 return 6.0 * len(str(text))
 
             def text(self, xy, text, **kw):
-                drawn.append(str(text))
+                drawn.append((xy[0], xy[1], str(text)))
 
             def textbbox(self, xy, text=None, font=None, **kw):
                 w = 6.0 * len(str(text or ""))
@@ -4271,12 +4334,14 @@ class CoverageBubbleTests(unittest.TestCase):
         real = self.mod.ImageDraw.Draw
         self.mod.ImageDraw.Draw = lambda img: Recorder()
         self.addCleanup(setattr, self.mod.ImageDraw, "Draw", real)
-        self.mod.frame(rows, "", [], [], lambda repo: None)
-        self.assertIn("rank by commits, busiest at the left", drawn,
-                      "the caption stays")
-        ranks = {str(r) for r in (1, 2, 3, 8, 16)}
-        self.assertEqual(set(), ranks & set(drawn),
-                         "no rank number is drawn under the axis: %r" % (drawn,))
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        texts = [t for _x, _y, t in drawn]
+        self.assertIn("rank by commits, busiest at the left", texts, "the caption stays")
+        # The y ticks are numbers by design; what must not appear is a number drawn below the
+        # axis line, which is where the rank labels used to go.
+        _left, _top, _right, bottom = img.axis
+        below = [t for _x, y, t in drawn if bottom <= y <= bottom + 16 and t.strip().isdigit()]
+        self.assertEqual([], below, "no rank number under the axis: %r" % (below,))
 
     def test_the_zero_debt_box_is_gone_from_the_chart(self):
         # Irvan, app chat 2026-12-27 21:46: "remove 'nothing left to fix' box at combined chart".
@@ -4406,7 +4471,10 @@ class CoverageBubbleTests(unittest.TestCase):
         # uncovered, not the percentage, and the scale is said on the axis.
         import inspect
         src = inspect.getsource(self.mod)
-        self.assertIn("uncovered lines (square-root scale)", src)
+        # Irvan, app chat 2026-12-27 23:03: a log scale with fixed ends, so the caption says log
+        # and the floor is named on the axis rather than left to a reader to guess.
+        self.assertIn("uncovered lines (log scale; 1 is nothing uncovered)", src)
+        self.assertIn("Y_MIN, Y_MAX = 1, 10000", src)
         self.assertIn('"uncovered"', src)
 
     def test_a_repository_with_no_line_counts_is_named_not_put_on_zero(self):
@@ -4456,9 +4524,11 @@ class CoverageBubbleTests(unittest.TestCase):
     def test_every_bubble_keeps_its_pie_and_its_name(self):
         # A crowded frame: the pie is still a pie (no badge drawn over it) and every name is on
         # the chart, so nothing is left for a key to carry.
-        rows = [{"repo": "kemas", "uncovered": 40, "lines_total": 4000, "commits": 9,
+        # On a log axis two values a third apart sit almost on top of each other, so the two are
+        # a decade apart here: the test is about the pie and the name, not about crowding.
+        rows = [{"repo": "kemas", "uncovered": 30, "lines_total": 4000, "commits": 9,
                  "lines": 90.0, "parts": [("#3572A5", 1.0)]},
-                {"repo": "kapan", "uncovered": 30, "lines_total": 3000, "commits": 8,
+                {"repo": "kapan", "uncovered": 3000, "lines_total": 3000, "commits": 8,
                  "lines": 95.0, "parts": [("#A97BFF", 1.0)]}]
         img = self.mod.frame(rows, "", [], [], lambda repo: None)
         self.assertEqual(2, img.named, "every bubble keeps its name")
