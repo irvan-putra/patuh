@@ -12,8 +12,8 @@
       "archived": false
     },
     {
-      "app": "aiq",
-      "repo": "aiq",
+      "app": "gasing",
+      "repo": "gasing",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",
