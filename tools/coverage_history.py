@@ -1365,6 +1365,13 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         if text is None:
             try:
                 text = get("%s/repos/%s/%s/contents/coverage-history.json" % (GH_API, owner, name))
+            except RateLimited:
+                # A spent budget on the fallback is the same answer a 403 gives below: raw has
+                # already said the file is absent, so this read adds nothing and is not a failure
+                # to read it (2026-12-26 23:16). Letting it through as unread stopped a build on
+                # 2026-12-27 12:21 with 22 repositories named for the budget rather than for
+                # their files.
+                text = None
             except urllib.error.HTTPError as e:
                 # 403, 404 and 429 are the budget or the file talking, and raw has already
                 # answered that the file is absent; anything else is a read that failed and is

@@ -4417,6 +4417,22 @@ class PublicReadRetryTests(unittest.TestCase):
                 self.mod._read_public("https://x/y")
         self.assertLessEqual(sum(self.sleeps), 5.0, "the budget is what it says it is")
 
+    def test_a_spent_budget_on_the_contents_fallback_is_not_an_unread_file(self):
+        # raw answered 404, so the file is absent; the contents fallback then hits a spent budget.
+        # That is not a repository that could not be read, and on 2026-12-27 it stopped a build
+        # with 22 repositories named for the budget instead of for their files.
+        real = self.mod._read_raw
+        def raw(owner, name, path):
+            raise urllib.error.HTTPError("https://raw", 404, "not found", {}, None)
+        self.mod._read_raw = raw
+        self.addCleanup(setattr, self.mod, "_read_raw", real)
+        def get(url, token=None):
+            raise self.mod.RateLimited("%s: GitHub's hourly budget is spent" % url)
+        history = {"started": "2026-12-26", "points": [], "no_gate": []}
+        added, unread, no_gate = self.mod.collect(history, get=get, repos=[{"name": "no-gate-here"}])
+        self.assertEqual([], unread, "the budget is not a file that could not be read")
+        self.assertEqual(["no-gate-here"], no_gate, "and the repository is counted, gateless")
+
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
         self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(
