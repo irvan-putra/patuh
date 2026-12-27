@@ -6629,6 +6629,75 @@ class TestPaths(unittest.TestCase):
         patuh.check_naming(rep, {"app": "bendang", "repo": "bendang"}, self.CONV)
         self.assertNotIn("WARN", rep.text())
 
+class RegistryChecks(unittest.TestCase):
+    """live_repo_state, check_registry_coverage and check_default_branch: the
+    registry against the live owner listing, in both directions."""
+
+    def rows(self, projects, repositories, repo_state=None):
+        rep = patuh.Report()
+        patuh.check_registry_coverage(rep, projects, repositories, repo_state)
+        return rep
+
+    def test_a_404_is_the_only_answer_that_proves_deletion(self):
+        def present(url):
+            return {"name": "alpha"}
+
+        def gone(url):
+            raise urllib.error.HTTPError(url, 404, "not found", None, None)
+
+        def refused(url):
+            raise urllib.error.HTTPError(url, 500, "server error", None, None)
+
+        def offline(url):
+            raise RuntimeError("no route to host")
+
+        saved = patuh.api_get
+        self.addCleanup(lambda: setattr(patuh, "api_get", saved))
+        for fn, want in ((present, ("present", "")), (gone, ("gone", "")),
+                         (refused, ("unknown", "HTTP 500")), (offline, ("unknown", "no route to host"))):
+            patuh.api_get = fn
+            self.assertEqual(patuh.live_repo_state("vanipy", "alpha"), want)
+
+    def test_the_listing_and_the_registry_must_agree_both_ways(self):
+        projects = [{"repo": "alpha", "app": "alpha"},
+                    {"repo": "private-one", "app": "p", "visibility": "private"},
+                    {"repo": "old-one", "app": "o"}]
+        repositories = [{"name": "alpha"}, {"name": "new-one"}]
+        rep = self.rows(projects, repositories, lambda name: ("gone", ""))
+        text = rep.text()
+        self.assertIn("owner repository absent from registry", text)
+        self.assertIn("private repository, absent from the public listing as expected", text)
+        self.assertIn("registered repository no longer exists on GitHub", text)
+        self.assertIn("registry-coverage", text)
+
+    def test_an_unanswered_lookup_is_a_review_not_a_failure(self):
+        rep = self.rows([{"repo": "alpha", "app": "alpha"}], [], lambda name: ("unknown", "HTTP 500"))
+        self.assertIn("could not confirm the registered repository still exists (HTTP 500)", rep.text())
+        self.assertIn("1 registered but absent", rep.text())
+
+    def test_with_no_lookup_available_it_says_so_rather_than_guessing(self):
+        rep = self.rows([{"repo": "alpha", "app": "alpha"}], [], None)
+        self.assertIn("no repository lookup available", rep.text())
+
+    def test_a_registered_repository_that_exists_but_is_unlisted_is_not_qualified(self):
+        rep = self.rows([{"repo": "alpha", "app": "alpha"}], [], lambda name: ("present", ""))
+        self.assertIn("presence is not qualification", rep.text())
+
+    def test_agreement_passes_with_a_count(self):
+        rep = self.rows([{"repo": "alpha", "app": "alpha"}], [{"name": "alpha"}])
+        self.assertIn("1 owner repositories represented", rep.text())
+        self.assertNotIn("FAIL", rep.text())
+
+    def test_a_default_branch_that_is_not_the_expected_one_fails(self):
+        rep = patuh.Report()
+        patuh.check_default_branch(rep, [{"name": "alpha", "default_branch": "main"},
+                                         {"name": "beta", "default_branch": "master"}],
+                                   {"expected": "main"})
+        text = rep.text()
+        self.assertIn("beta", text)
+        self.assertIn("default branch is master", text)
+        self.assertNotIn("alpha", text)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
