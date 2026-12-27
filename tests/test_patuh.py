@@ -113,6 +113,13 @@ class IconGeometry(unittest.TestCase):
         self.assertFalse(results_by_id(rows)["icon-badge-version"],
                          "a one-digit-stale badge must fail")
 
+    def test_a_missing_pillow_skips_the_pixel_checks_by_name(self):
+        saved = patuh._PIL
+        self.addCleanup(lambda: setattr(patuh, "_PIL", saved))
+        patuh._PIL = ("missing", None)
+        rows = patuh.icon_pixel_checks(None, "1.0.0", CONV, FONT)
+        self.assertEqual(rows, [(None, "icon-pixels", "SKIP: Pillow 12.3.0 not available")])
+
     def test_missing_strip_fails(self):
         rows = patuh.icon_pixel_checks(make_family_icon("1.0.0", strip=False), "1.0.0", CONV, FONT)
         self.assertFalse(results_by_id(rows)["icon-strip"])
@@ -7713,6 +7720,39 @@ class PushedWithWork(unittest.TestCase):
                 return [{"sha": "one"}, {"sha": "two"}]
             return {"files": []}
         self.assertFalse(self.run_helper(get), "nothing to judge is not work")
+
+
+class RequestBudget(unittest.TestCase):
+    """_note_budget: how many requests the installation has left, remembered from
+    any response so the run can stop before it starves the deploy."""
+
+    def setUp(self):
+        self.saved = dict(patuh.BUDGET)
+        self.addCleanup(lambda: patuh.BUDGET.update(self.saved))
+        patuh.BUDGET.update({"remaining": None, "floor": 300, "stopped": 0})
+
+    def test_a_count_in_the_headers_is_remembered(self):
+        patuh._note_budget({"x-ratelimit-remaining": " 1234 "})
+        self.assertEqual(patuh.BUDGET["remaining"], 1234)
+
+    def test_no_header_leaves_the_last_known_value_alone(self):
+        patuh.BUDGET["remaining"] = 900
+        patuh._note_budget({})
+        self.assertEqual(patuh.BUDGET["remaining"], 900, "not knowing is not a reason to stop reading")
+
+    def test_headers_that_cannot_be_read_are_not_a_crash(self):
+        class BadHeaders:
+            def get(self, key, default=None):
+                raise RuntimeError("no headers")
+        patuh._note_budget(BadHeaders())
+        self.assertIsNone(patuh.BUDGET["remaining"])
+
+    def test_a_count_that_is_not_a_number_is_ignored(self):
+        patuh.BUDGET["remaining"] = 7
+        patuh._note_budget({"x-ratelimit-remaining": "lots"})
+        self.assertEqual(patuh.BUDGET["remaining"], 7)
+        patuh._note_budget({"x-ratelimit-remaining": None})
+        self.assertEqual(patuh.BUDGET["remaining"], 7)
 
 
 if __name__ == "__main__":
