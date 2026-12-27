@@ -6914,6 +6914,24 @@ class BadgeReading(unittest.TestCase):
         badge = [row for row in out if row[1] == "icon-badge-version"]
         self.assertEqual(badge[0][0], False)
         self.assertIn("sha256 mismatch", badge[0][2])
+
+    def test_an_icon_with_no_version_asked_for_is_not_version_checked(self):
+        """Nothing to compare against means no badge-version row at all, and the
+        safe-circle check that follows it still runs."""
+        out = patuh.icon_pixel_checks(make_family_icon("1.2.3"), "", CONV, FONT)
+        self.assertNotIn("icon-badge-version", results_by_id(out),
+                         "no version was asked for, so there is nothing to compare")
+        self.assertIn("icon-safe-circle", results_by_id(out),
+                      "skipping the version row must not skip the rest of the checks")
+
+    def test_an_icon_too_narrow_to_read_a_badge_is_not_version_checked(self):
+        """Below 144px the characters cannot be separated, so the version row is
+        left out rather than guessed from a smear."""
+        from PIL import Image
+        img = make_family_icon("1.2.3").resize((128, 128), Image.LANCZOS)
+        out = patuh.icon_pixel_checks(img, "1.2.3", CONV, FONT)
+        self.assertNotIn("icon-badge-version", results_by_id(out))
+
 class DamagedIcons(unittest.TestCase):
     """icon_pixel_checks on icons that are the family shape but not a clean badge.
 
@@ -7676,6 +7694,20 @@ class BinaryManifest(unittest.TestCase):
     def test_a_manifest_with_no_package_attribute_is_none(self):
         file_bytes = self.file([self.pool(self.STRINGS), self.element(0, [])])
         self.assertIsNone(patuh._axml_package(file_bytes))
+
+    def test_an_element_chunk_with_no_string_pool_before_it_is_none(self):
+        """A file whose first chunk is the element itself carries no names, so
+        the reader gives up instead of reading a package out of nothing."""
+        file_bytes = self.file([self.element(0, [(0xFFFFFFFF, 1, 2, 0x03, 2)])])
+        self.assertIsNone(patuh._axml_package(file_bytes))
+
+    def test_an_attribute_ahead_of_package_is_stepped_over(self):
+        """package is not always the first attribute on <manifest>: the reader
+        walks past the ones it does not want and still finds it."""
+        strings = ["manifest", "versionName", "package", "com.vanipy.alpha"]
+        attrs = [(0xFFFFFFFF, 1, 0xFFFFFFFF, 0x03, 1), (0xFFFFFFFF, 2, 3, 0x03, 3)]
+        file_bytes = self.file([self.pool(strings), self.element(0, attrs)])
+        self.assertEqual(patuh._axml_package(file_bytes), "com.vanipy.alpha")
 
 
 class IsoTimestamps(unittest.TestCase):
