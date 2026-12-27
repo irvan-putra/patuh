@@ -5413,6 +5413,97 @@ class ModuleCheck(unittest.TestCase):
         rows = self.check(label_expected="alpha")
         self.assertEqual(rows["label"], (patuh.WARN, "no android:label found"))
 
+class RepoChecks(unittest.TestCase):
+    """check_repo_hygiene and check_local_checks: what a clone says about itself."""
+
+    CONV = {"commit_author": {"email": "irvan@vanipy.com", "names": ["Irvan Putra", "Irvan"]}}
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.clone = os.path.join(self.dir, "clone")
+        os.makedirs(self.clone)
+
+    def write(self, path, text):
+        full = os.path.join(self.clone, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.clone] + list(args),
+                              capture_output=True, text=True, check=True)
+
+    def commit(self, author):
+        self.git("init", "-q")
+        self.write("f.txt", "x")
+        self.git("add", "f.txt")
+        self.git("-c", "user.name=someone", "-c", "user.email=someone@example.com",
+                 "commit", "-q", "-m", "a commit", "--author=" + author)
+
+    def rows(self, fn, *args):
+        rep = patuh.Report()
+        fn(rep, {"app": "alpha"}, self.clone, self.CONV, *args)
+        return {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_a_missing_readme_fails_and_a_present_one_passes(self):
+        self.write("README", "hello")
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["readme"], (patuh.PASS, "README present"))
+        os.remove(os.path.join(self.clone, "README"))
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["readme"], (patuh.FAIL, "no README"))
+
+    def test_the_last_commit_by_the_owner_passes(self):
+        self.write("README.md", "hello")
+        self.commit("Irvan Putra <irvan@vanipy.com>")
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["commit-author"],
+                         (patuh.PASS, "last commit by Irvan Putra <irvan@vanipy.com>"))
+
+    def test_a_deploy_commit_by_the_bot_passes_too(self):
+        self.write("README.md", "hello")
+        self.commit("github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>")
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["commit-author"][0], patuh.PASS)
+        self.assertIn("deploy commit", rows["commit-author"][1])
+
+    def test_a_commit_by_someone_else_warns(self):
+        self.write("README.md", "hello")
+        self.commit("Someone Else <someone@example.com>")
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["commit-author"][0], patuh.WARN)
+        self.assertIn("Someone Else", rows["commit-author"][1])
+
+    def test_a_clone_that_is_not_a_repository_warns_without_naming_an_author(self):
+        self.write("README.md", "hello")
+        rows = self.rows(patuh.check_repo_hygiene, True)
+        self.assertEqual(rows["commit-author"], (patuh.WARN, "last commit by unknown"))
+
+    def test_a_repository_with_no_local_checks_workflow_is_not_flagged(self):
+        self.assertEqual(self.rows(patuh.check_local_checks), {})
+
+    def test_the_local_checks_workflow_must_read_the_pull_request_head_and_pass_the_range(self):
+        self.write(".github/workflows/local-checks.yml",
+                   "on: pull_request\n"
+                   "jobs:\n  checks:\n    steps:\n"
+                   "      - uses: actions/checkout@v4\n"
+                   "        with: { ref: ${{ github.event.pull_request.head.sha }} }\n"
+                   "      - run: sh ci/local-checks.sh\n"
+                   "        env: { CHECKS_BASE: ${{ github.event.pull_request.base.sha }}, CHECKS_HEAD: HEAD }\n")
+        rows = self.rows(patuh.check_local_checks)
+        self.assertEqual(rows["local-checks-ref"][0], patuh.PASS)
+        self.assertEqual(rows["local-checks-range"][0], patuh.PASS)
+
+    def test_a_workflow_that_reads_neither_is_a_fail_on_both_counts(self):
+        self.write(".github/workflows/local-checks.yml",
+                   "on: push\njobs:\n  checks:\n    steps:\n      - run: sh ci/local-checks.sh\n")
+        rows = self.rows(patuh.check_local_checks)
+        self.assertEqual(rows["local-checks-ref"][0], patuh.FAIL)
+        self.assertIn("merge commit", rows["local-checks-ref"][1])
+        self.assertEqual(rows["local-checks-range"][0], patuh.FAIL)
+        self.assertIn("CHECKS_BASE/CHECKS_HEAD", rows["local-checks-range"][1])
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
