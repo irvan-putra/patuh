@@ -4745,11 +4745,70 @@ class CoverageHistoryTests(unittest.TestCase):
 
     def test_tests_without_a_gate_are_named_and_the_plain_list_is_gone(self):
         # Irvan, app chat 2026-12-27 00:07: the "no coverage gate, so no line" block goes. The
-        # tests-without-a-gate finding stays, because it answers a different question.
-        self.history["no_gate"] = ["denting", "tumpuk"]
+        # tests-without-a-gate finding stays, because it answers a different question. Both
+        # halves now come from the measurement: which repositories are gated, and which have
+        # tests at all.
+        self.history["gated"] = {"denting": False, "kemas": True}
+        self.history["has_tests"] = {"denting": True, "kemas": True}
         page = self.mod.render(self.history)
-        self.assertIn("Tests but no coverage gate", page)
+        self.assertIn("Tests but no coverage gate, which is a different finding: denting.", page)
         self.assertNotIn("No coverage gate, so no line", page)
+
+    def test_a_repository_with_no_tests_and_no_gate_is_not_named(self):
+        # Irvan, 2026-12-27: the finding is about tests nobody measures, so a repository with
+        # neither must not be in the sentence.
+        self.history["gated"] = {"tumpuk": False}
+        self.history["has_tests"] = {"tumpuk": False}
+        page = self.mod.render(self.history)
+        self.assertNotIn("Tests but no coverage gate", page)
+
+    def test_a_gate_the_probe_could_not_read_says_so(self):
+        # The recorded list stands in where the probe cannot tell, and the page says which lines
+        # those are rather than presenting a hand note as a measurement.
+        self.history["gated"] = {"kemas": True, "tindak": True}
+        self.history["gate_unread"] = ["tindak"]
+        page = self.mod.render(self.history)
+        self.assertIn("The gate probe could not read tindak", page)
+        self.assertIn("rather than a measurement", page)
+
+    def test_node_test_coverage_flags_are_a_gate(self):
+        # naung, 2026-12-27: the thresholds live in Node's own flags, and no script file is named
+        # for the file-reading probe to find.
+        self.raw_files({".github/workflows/tests.yml":
+                        "jobs:\n  unit:\n    steps:\n      - run: node --test "
+                        "--experimental-test-coverage --test-coverage-lines=100 "
+                        "--test-coverage-branches=100 --test-coverage-functions=100\n"})
+        get = self.tree_get([".github/workflows/tests.yml"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "naung"))
+
+    def test_node_test_coverage_flags_split_over_continued_lines_are_a_gate(self):
+        # naung's real shape: the command is a YAML block scalar continued with backslashes, so
+        # the flag and the thresholds are on different physical lines.
+        self.raw_files({".github/workflows/tests.yml":
+                        "jobs:\n  unit:\n    steps:\n      - run: |\n"
+                        "          node --test --experimental-test-coverage \\\n"
+                        "            --test-coverage-exclude='*.test.cjs' \\\n"
+                        "            --test-coverage-lines=100 \\\n"
+                        "            --test-coverage-branches=100\n"})
+        get = self.tree_get([".github/workflows/tests.yml"])
+        self.assertTrue(self.mod.has_gate(get, "irvan-putra", "naung"))
+
+    def test_node_test_coverage_without_a_threshold_is_not_a_gate(self):
+        # It measures and fails nothing, so it is not a gate.
+        self.raw_files({".github/workflows/tests.yml":
+                        "jobs:\n  unit:\n    steps:\n      - run: node --test "
+                        "--experimental-test-coverage\n"})
+        get = self.tree_get([".github/workflows/tests.yml"])
+        self.assertFalse(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
+
+    def test_tests_are_read_from_the_tree(self):
+        # A hand-written list of which repositories have tests was wrong within a day, so the
+        # answer comes from the paths: a test directory, a spec file, a JUnit-style class.
+        self.assertTrue(self.mod.tree_has_tests(["app/src/test/java/A.java"]))
+        self.assertTrue(self.mod.tree_has_tests(["tools/v8-coverage.test.cjs"]))
+        self.assertTrue(self.mod.tree_has_tests(["pkg/handler_test.py"]))
+        self.assertTrue(self.mod.tree_has_tests(["app/src/androidTest/java/MainTest.kt"]))
+        self.assertFalse(self.mod.tree_has_tests(["docs/index.html", "README.md"]))
 
     def test_a_point_with_no_measurable_lines_is_not_drawn_as_zero(self):
         # Irvan, app chat 2026-12-27 00:42: a percentage of nothing is not a measurement. bayang

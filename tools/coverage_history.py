@@ -352,15 +352,23 @@ def render(history, generated_at=None):
         rows.sort(key=lambda p: p["run_at"])
     latest = {repo: [p for p in rows if p.get("lines") is not None][-1]
               for repo, rows in by_repo.items() if any(p.get("lines") is not None for p in rows)}
-    # The count comes from the gate list, not from the repositories that happen to write a
-    # point: a gated repository with no point yet is still gated (Irvan, 2026-12-26 21:26).
-    gated = sorted(GATES)
+    # The count comes from the gate answer, not from the repositories that happen to write a
+    # point: a gated repository with no point yet is still gated (Irvan, 2026-12-26 21:26). The
+    # answer is the probe's, recorded by the collect pass that ran with --check-gates; the
+    # hand-written list is only what the page falls back to where the probe could not read a
+    # repository, and the page says which those are.
+    measured = history.get("gated") or {}
+    gate_unread = sorted(history.get("gate_unread") or [])
+    gated = (sorted(n for n, ok in measured.items() if ok) if measured else sorted(GATES))
     at_hundred = sorted(r for r in gated if r in latest and latest[r]["lines"] >= 100)
     # A repository whose file could not be read is named, never dropped: a
     # silent skip on this page reads as a clean line (Irvan, 2026-12-26).
     unread = sorted(history.get("unread", []))
     pending = sorted(r for r in gated if r not in latest)
-    ungated_with_tests = sorted(r for r in history.get("no_gate", []) if r in NO_GATE_WITH_TESTS)
+    has_tests = history.get("has_tests") or {}
+    ungated = (sorted(n for n, ok in measured.items() if not ok) if measured
+               else sorted(history.get("no_gate", [])))
+    ungated_with_tests = sorted(r for r in ungated if has_tests.get(r))
     disagreements = history.get("gate_disagreements") or []
     reasons = history.get("pending_reasons") or {}
     series = {}
@@ -478,6 +486,7 @@ def render(history, generated_at=None):
 <p class="note">%(tests_nogate)s</p>
 <p class="note">%(onepage)s</p>
 <p class="note">%(disagree)s</p>
+<p class="note">%(gatefallback)s</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
@@ -496,6 +505,9 @@ def render(history, generated_at=None):
                    '</figure>' % {"q": "'", "size": _chart_size()}),
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
+       "gatefallback": ("The gate probe could not read %s, so those lines carry the recorded "
+                        "list's answer rather than a measurement." % ", ".join(gate_unread))
+                       if gate_unread else "",
        "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
                    "a second point yet, so there is no trend to walk. The animation starts when "
                    "a repository records its second point.")
@@ -571,11 +583,24 @@ GATES = {
     "tindak": "gradle jacoco verification", "tumbuh": "gradle jacoco verification",
     "cetakan": "gradle jacoco verification", "kemas": "tools/coverage-gate.py",
 }
-# Tests but no coverage gate at all: a different finding from "gated but not measured", and it
-# keeps its own line (Irvan, 2026-12-26 21:31). The other ungated repositories have nothing to
-# measure.
-NO_GATE_WITH_TESTS = ("denting", "munyuk", "naung", "pangkas", "patuh",
-                      "sumo", "tangkai", "wanda")
+# Which repositories carry tests is read from the tree, not remembered. A hand-written list of it
+# was wrong within a day: four of the eight names in it had gained a gate by lunchtime on
+# 2026-12-27, and the page kept publishing the list's answer as if it were a measurement.
+_TEST_DIRS = ("test", "tests", "spec", "specs", "__tests__", "androidtest", "testdebug", "unittest")
+_TEST_FILE = re.compile(
+    r"(^test_.*\.py$|.*_test\.py$|.*\.test\.[cm]?[jt]s$|.*\.spec\.[cm]?[jt]s$|"
+    r".*(?:Test|Tests)\.(?:java|kt)$)")
+
+
+def tree_has_tests(tree):
+    """Whether a repository carries tests, read from the paths it actually has."""
+    for path in tree:
+        parts = path.lower().split("/")
+        if any(p in _TEST_DIRS for p in parts[:-1]):
+            return True
+        if _TEST_FILE.search(parts[-1]):
+            return True
+    return False
 GATE_CACHE_DAYS = 7
 _UNREAD = object()
 # A command that runs one of these is a gate when the file it names is itself one.
@@ -678,7 +703,7 @@ def _tree_paths(get, owner, name):
     return [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
 
 
-def probe_gate(owner, name, raw=None, get=None):
+def probe_gate(owner, name, raw=None, get=None, tree=None):
     """(gated, manual, evidence) for one repository.
 
     gated: something in the repository exits non-zero when coverage is below its threshold.
@@ -687,7 +712,8 @@ def probe_gate(owner, name, raw=None, get=None):
     """
     read = raw or (lambda path: _read_raw(owner, name, path))
     try:
-        tree = _tree_paths(get, owner, name) if get else []
+        if tree is None:
+            tree = _tree_paths(get, owner, name) if get else []
     except urllib.error.HTTPError as e:
         # 404 is a repository with no files, 409 an empty Git repository: neither is a read
         # that failed, so neither leaves a gate unknown (gotong, kunjung).
@@ -741,7 +767,23 @@ def probe_gate(owner, name, raw=None, get=None):
         if m:
             default_wd = m.group(1).strip("'\"")
         step_wd = default_wd
+        # A run: line can be a block scalar whose command is continued with backslashes; the
+        # thresholds can sit on any of those lines (naung's node --test call does), so the
+        # physical lines are joined into the one command they are before anything reads them.
+        logical = []
+        joined = ""
         for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            joined = (joined + " " + stripped).strip() if joined else stripped
+            if joined.endswith("\\"):
+                continue
+            logical.append(joined)
+            joined = ""
+        if joined:
+            logical.append(joined)
+        for line in logical:
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
@@ -757,6 +799,12 @@ def probe_gate(owner, name, raw=None, get=None):
     manual_only = {p: _on_is_dispatch_only(texts.get(p)) for p in workflows}
     manual = False
     def check_command(path, line, wd=""):
+        # Node's own coverage, which names no script file for _RUNS to find: the thresholds live in
+        # flags beside --experimental-test-coverage (naung, 2026-12-27). The flag without a
+        # threshold measures and fails nothing, so it is not a gate.
+        if re.search(r"--experimental-test-coverage\b", line) and re.search(
+                r"--test-coverage-(?:lines|branches|functions)\s*=\s*\d+", line):
+            return (path, line, "node --test with its own coverage thresholds")
         for script in _RUNS.findall(line):
             script = script.lstrip("./")
             base = script.rsplit("/", 1)[-1]
@@ -837,13 +885,13 @@ def probe_gate(owner, name, raw=None, get=None):
     return (None if unknown else False), manual, "nothing enforces a threshold"
 
 
-def has_gate(get, owner, name, raw=None):
+def has_gate(get, owner, name, raw=None, tree=None):
     """Backwards-compatible wrapper: True, False, or None when it could not be read."""
-    gated, _manual, _why = probe_gate(owner, name, raw=raw, get=get)
+    gated, _manual, _why = probe_gate(owner, name, raw=raw, get=get, tree=tree)
     return gated
 
 
-def gate_of(get, owner, name, cache, raw=None):
+def gate_of(get, owner, name, cache, raw=None, tree=None):
     """The gate answer, re-probed only when the cached one is a week old.
 
     A probe is up to ten reads per repository, and the audit beside it shares one
@@ -857,7 +905,7 @@ def gate_of(get, owner, name, cache, raw=None):
     # re-probed rather than trusted (found 2026-12-26 21:36: a stale entry named munyuk gated).
     if fresh and isinstance(entry.get("gate"), bool) and entry.get("why"):
         return entry["gate"]
-    gated, manual, why = probe_gate(owner, name, raw=raw, get=get)
+    gated, manual, why = probe_gate(owner, name, raw=raw, get=get, tree=tree)
     if gated is not None:
         cache[name] = {"gate": gated, "on": datetime.date.today().isoformat(),
                        "manual": manual, "why": why}
@@ -1138,14 +1186,31 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         return added, unread, sorted(no_gate)
     cache = history.setdefault("gates", {})
     disagreements = []
+    gated_now = {}
+    gate_unread = []
+    has_tests = {}
     for name in sorted({r["name"] for r in repos} - {AGGREGATOR}):
-        answer = gate_of(get, owner, name, cache)
+        # One tree read per repository, used twice: the probe reads it for the gate, and
+        # tree_has_tests reads it for whether there are tests to gate.
+        try:
+            tree = _tree_paths(get, owner, name)
+        except Exception:
+            tree = []
+        has_tests[name] = tree_has_tests(tree)
+        answer = gate_of(get, owner, name, cache, tree=tree)
         if answer is None:
-            continue
+            # The probe could not tell. The recorded list stands in, and the page says so rather
+            # than presenting a hand note as a measurement.
+            gate_unread.append(name)
+            answer = name in GATES
+        gated_now[name] = answer
         if answer != (name in GATES):
             disagreements.append({"repo": name, "probe": answer, "listed": name in GATES,
                                   "why": (cache.get(name) or {}).get("why", "")})
     history["gate_disagreements"] = disagreements
+    history["gated"] = gated_now
+    history["gate_unread"] = gate_unread
+    history["has_tests"] = has_tests
     # Why each gated repository with no point has none: a red gate records nothing, and the
     # page says which it is rather than leaving the reader to ask (Irvan, 2026-12-26 22:49).
     have = {p.get("repo") for p in history.get("points", [])}
