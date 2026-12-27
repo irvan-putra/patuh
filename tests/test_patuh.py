@@ -6812,6 +6812,73 @@ class RegistryChecks(unittest.TestCase):
         self.assertIn("default branch is master", text)
         self.assertNotIn("alpha", text)
 
+class IdleWorkflows(unittest.TestCase):
+    """check_idle_workflows: a workflow GitHub disabled, and a scheduled one in a
+    repository that has gone quiet. Fail closed when the list cannot be read."""
+
+    RULE = {"owner": "irvan-putra", "idle_days": 45}
+
+    def repo(self, name="alpha", pushed="2026-01-01T00:00:00Z", archived=False):
+        return {"name": name, "pushed_at": pushed, "archived": archived, "default_branch": "main"}
+
+    def getter(self, workflows=None, source="on:\n  schedule:\n    - cron: '0 0 * * *'\n",
+               fail_list=False, fail_blob=False):
+        def get(url):
+            if "/actions/workflows" in url:
+                if fail_list:
+                    raise RuntimeError("403 on the workflow list")
+                return {"workflows": workflows if workflows is not None else []}
+            if fail_blob:
+                raise RuntimeError("404 on the contents")
+            return {"content": base64.b64encode(source.encode()).decode()}
+        return get
+
+    def run_check(self, repositories, projects=None, **kw):
+        rep = patuh.Report()
+        patuh.check_idle_workflows(rep, projects or [], repositories, self.RULE, self.getter(**kw))
+        return rep.text()
+
+    def test_a_workflow_list_that_cannot_be_read_fails_closed(self):
+        text = self.run_check([self.repo()], fail_list=True)
+        self.assertIn("workflow list not verified", text)
+        self.assertIn("403 on the workflow list", text)
+
+    def test_a_workflow_github_disabled_for_inactivity_fails(self):
+        text = self.run_check([self.repo()],
+                              workflows=[{"name": "weekly.yml", "state": "disabled_inactivity", "path": "x"}])
+        self.assertIn("weekly.yml is disabled by GitHub for inactivity", text)
+
+    def test_a_scheduled_workflow_in_a_quiet_repository_fails(self):
+        text = self.run_check([self.repo()],
+                              workflows=[{"name": "weekly.yml", "state": "active", "path": ".github/workflows/weekly.yml"}])
+        self.assertIn("is scheduled but the repository has been inactive 45+ days", text)
+
+    def test_a_scheduled_workflow_in_an_active_repository_is_left_alone(self):
+        text = self.run_check([self.repo(pushed="2099-01-01T00:00:00Z")],
+                              workflows=[{"name": "weekly.yml", "state": "active", "path": "x"}])
+        self.assertNotIn("inactive", text)
+        self.assertIn("no workflow disabled for inactivity", text)
+
+    def test_a_quiet_repository_whose_workflow_cannot_be_read_is_passed_over(self):
+        text = self.run_check([self.repo()],
+                              workflows=[{"name": "weekly.yml", "state": "active", "path": "x"}],
+                              fail_blob=True)
+        self.assertNotIn("is scheduled but", text)
+
+    def test_a_quiet_repository_whose_push_time_cannot_be_read_is_passed_over(self):
+        text = self.run_check([self.repo(pushed="not a date")],
+                              workflows=[{"name": "weekly.yml", "state": "active", "path": "x"}])
+        self.assertNotIn("is scheduled but", text)
+
+    def test_an_archived_repository_is_not_audited_at_all(self):
+        text = self.run_check([self.repo(archived=True)], fail_list=True)
+        self.assertNotIn("workflow list not verified", text)
+
+    def test_a_registered_private_repository_is_excluded_by_name(self):
+        text = self.run_check([], projects=[{"repo": "secret", "visibility": "private"}])
+        self.assertIn("private repository, excluded from the idle-workflows check", text)
+        self.assertIn("1 private excluded", text)
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
