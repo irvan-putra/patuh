@@ -206,8 +206,8 @@
       "archived": false
     },
     {
-      "app": "haskell-intro",
-      "repo": "haskell-intro",
+      "app": "tunda",
+      "repo": "tunda",
       "kind": "inventory",
       "source_type": "repository",
       "coverage": "inventory-only",

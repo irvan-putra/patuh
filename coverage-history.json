@@ -248,7 +248,7 @@
   "gasing": false,
   "gotong": false,
   "hackathonmerdeka.id": false,
-  "haskell-intro": false,
+  "tunda": false,
   "himpun": true,
   "irvan-putra": false,
   "irvan-putra.github.io": false,
@@ -465,7 +465,7 @@
    "on": "2026-12-27",
    "why": "nothing enforces a threshold"
   },
-  "haskell-intro": {
+  "tunda": {
    "gate": false,
    "manual": false,
    "on": "2026-12-27",
@@ -893,7 +893,7 @@
   "gasing": false,
   "gotong": false,
   "hackathonmerdeka.id": false,
-  "haskell-intro": false,
+  "tunda": false,
   "himpun": true,
   "irvan-putra": false,
   "irvan-putra.github.io": false,
@@ -1294,7 +1294,7 @@
   "denting",
   "gotong",
   "hackathonmerdeka.id",
-  "haskell-intro",
+  "tunda",
   "irvan-putra",
   "irvan-putra.github.io",
   "jasa",
