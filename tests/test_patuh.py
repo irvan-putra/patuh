@@ -5288,6 +5288,28 @@ class PublicReadRetryTests(unittest.TestCase):
         self.assertEqual(["kawung"], history.get("gate_unasked"),
                          "the registered repository the probe never answered for is named")
 
+    def test_the_aggregate_drops_an_answer_for_a_repository_the_registry_does_not_call_public(self):
+        # A probe can answer for a private repository whose tree its token can read; the answer was
+        # committed and the page listed it (found 2026-12-27 21:37, satpam on the public page). The
+        # registry is the only thing that knows, so the aggregate drops the rest here.
+        import sys as _sys
+        _sys.path.insert(0, "tools")
+        import aggregate_coverage as _agg
+        real = self.mod.public_repo_names
+        self.mod.public_repo_names = lambda *a, **k: {"kemas"}
+        self.addCleanup(setattr, self.mod, "public_repo_names", real)
+        merged = _agg.merge(
+            {"gated": {"kemas": True, "satpam": True},
+             "gate_unread": ["kemas", "satpam"],
+             "gate_unasked": ["satpam"],
+             "has_tests": {"satpam": True},
+             "points": []},
+            {}, "2026-12-27T00:00:00Z")
+        self.assertEqual({"kemas": True}, merged["gated"])
+        self.assertEqual(["kemas"], merged["gate_unread"])
+        self.assertEqual([], merged["gate_unasked"])
+        self.assertEqual({}, merged["has_tests"])
+
     def test_a_collect_that_runs_out_of_budget_names_the_file_and_stops(self):
         self.mod.RETRY_BUDGET = 5.0
         self.mod.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(

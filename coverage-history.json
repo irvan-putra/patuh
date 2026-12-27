@@ -689,7 +689,6 @@
     "sanggup": true,
     "sapa": true,
     "ajuk": true,
-    "satpam": true,
     "semestanya": true,
     "senyap": true,
     "simak": true,
@@ -1106,12 +1105,6 @@
       "on": "2026-12-27",
       "why": ".github/workflows/coverage.yml: run: python3 tools/coverage-gate.py -> tools/coverage-gate.py"
     },
-    "satpam": {
-      "gate": true,
-      "manual": false,
-      "on": "2026-12-27",
-      "why": ".github/workflows/python-checks.yml: python3 ci/check-coverage.py --report coverage.json 2>&1 | tee coverage-gate.txt -> ci/check-coverage.py"
-    },
     "semestanya": {
       "gate": true,
       "manual": false,
@@ -1334,7 +1327,6 @@
     "sanggup": true,
     "sapa": true,
     "ajuk": true,
-    "satpam": true,
     "semestanya": true,
     "senyap": true,
     "simak": true,
@@ -1752,10 +1744,6 @@
     "patuh": {
       "detail": "nothing in the workflow writes a point",
       "reason": "no writer"
-    },
-    "satpam": {
-      "detail": "its gate workflow could not be read",
-      "reason": "unknown"
     },
     "sumo": {
       "detail": "nothing in the workflow writes a point",
