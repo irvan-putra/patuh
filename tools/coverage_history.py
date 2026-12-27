@@ -614,11 +614,20 @@ _EXITS = re.compile(r"--fail-under|fail_under|fail-under-lines|\breturn 1\b|\bex
 # from a page build is not a gate (found 2026-12-26 21:48: this page's own coverage_bubbles.py
 # read as one).
 _THRESHOLD = re.compile(r"--fail-under|fail_under|fail-under-lines|check-coverage|minimum|"
-                        r"threshold|below|unexecuted|not covered|ratchet|short", re.I)
+                        r"threshold|below|unexecuted|not covered|ratchet|short|"
+                        # A Go script says it in plain words: sumo's ci/coverage.sh opens
+                        # "Run the tests under coverage, and fail under 100%" and then fails
+                        # from an awk that exits on any block no run reached (found 2026-12-27:
+                        # it read as ungated with a 100% gate in the file).
+                        r"fail under|under 100|below 100|every block|no test", re.I)
 _RATCHET = "coverage-ratchet"
 # Kotlin DSL: register<JacocoCoverageVerification>("name"); Groovy: register('name', JacocoCoverageVerification)
-_VERIFY_TASK = re.compile(r"register<JacocoCoverageVerification>\(\"([^\"]+)\"\)|"
-                          r"register\(\s*['\"]([\w.-]+)['\"]\s*,\s*JacocoCoverageVerification")
+# The generic is often written fully qualified - pangkas has
+# register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>("coverageVerify") - so the
+# package prefix is optional (found 2026-12-27: the unqualified form only, and pangkas read as
+# ungated with a 100% verification in its build).
+_VERIFY_TASK = re.compile(r"register<(?:[\w.]+\.)?JacocoCoverageVerification>\(\"([^\"]+)\"\)|"
+                          r"register\(\s*['\"]([\w.-]+)['\"]\s*,\s*(?:[\w.]+\.)?JacocoCoverageVerification")
 _COVER_NAME = re.compile(r"coverage|jacoco|lcov|(^|[-_.])cover|(^|[-_.])gate([-_.]|$)", re.I)
 # A script that records a point is not a gate, however it names itself: it writes the number,
 # it does not fail on it (tindak's coverage_point.py and this page's own collector both read
@@ -701,6 +710,40 @@ def _tree_paths(get, owner, name):
     """Every file path in the repository, from one tree read."""
     tree = json.loads(get("%s/repos/%s/%s/git/trees/main?recursive=1" % (GH_API, owner, name)))
     return [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+
+
+def _gradle_gate_tasks(body, verify):
+    """The tasks in one Gradle build file that reach a coverage verification.
+
+    A verification is often wrapped rather than run directly: pangkas registers coverageGate,
+    which depends on coverageFigure and is finalised by coverageVerify, so a workflow that runs
+    :app:coverageGate is running the gate even though the word verify never appears on the line.
+    Follow dependsOn and finalizedBy transitively from every registered task to the
+    verifications (found 2026-12-27: pangkas read as ungated with a 100% gate in its build).
+    """
+    edges = {}
+    current = None
+    for raw in body.splitlines():
+        m = re.search(r'tasks\.register(?:<[^>]*>)?\(\s*["\']([\w.-]+)["\']', raw)
+        if m:
+            current = m.group(1)
+            edges.setdefault(current, set())
+            continue
+        if current is None:
+            continue
+        for ref in re.findall(r'(?:dependsOn|finalizedBy)\(\s*["\']([\w.:-]+)["\']', raw):
+            edges[current].add(ref.split(":")[-1])
+        for ref in re.findall(r'(?:dependsOn|finalizedBy)\s+["\']([\w.:-]+)["\']', raw):
+            edges[current].add(ref.split(":")[-1])
+    targets = set(verify)
+    changed = True
+    while changed:
+        changed = False
+        for name, deps in edges.items():
+            if name not in targets and deps & targets:
+                targets.add(name)
+                changed = True
+    return sorted(targets)
 
 
 def probe_gate(owner, name, raw=None, get=None, tree=None):
@@ -849,7 +892,6 @@ def probe_gate(owner, name, raw=None, get=None, tree=None):
                     if re.search(r"(check|test)", group):
                         return (path, line, "%s runs the coverage script in %s" % (group, cfg_path))
         if "gradlew" in line or "gradle " in line:
-            tasks = re.findall(r"(?::[\w.-]+)*:?([\w]+)(?=\s|$)", line)
             for gpath in gradles:
                 body = texts.get(gpath)
                 if not isinstance(body, str):
@@ -857,7 +899,10 @@ def probe_gate(owner, name, raw=None, get=None, tree=None):
                 verify = [a or b for a, b in _VERIFY_TASK.findall(body)]
                 if not verify:
                     continue
-                if any(t in line for t in verify) or re.search(r"\b(check|build)\b", line):
+                reachable = _gradle_gate_tasks(body, verify)
+                if (any(re.search(r"(?<![\w.-])%s(?![\w.-])" % re.escape(t), line)
+                        for t in reachable)
+                        or re.search(r"\b(check|build)\b", line)):
                     return (path, line, "%s (%s)" % (verify[0], gpath))
         return None
 
