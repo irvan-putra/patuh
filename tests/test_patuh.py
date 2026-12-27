@@ -2706,6 +2706,14 @@ class RulesRegistryTests(unittest.TestCase):
         self.assertEqual([], self.severities(rep, "rule-not-run"))
         self.assertEqual(["PASS"], self.severities(rep, "rules-registry"))
 
+    def test_a_run_whose_workflow_is_not_here_fails(self):
+        runs = {"weekly": {"workflow": ".github/workflows/missing.yml", "invokes": ["patuh.py"]}}
+        rep = patuh.Report()
+        patuh.check_rules(rep, {"runs": runs, "rules": [self.rule()]}, root=self.root,
+                          source='"default-branch"')
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unwired"))
+        self.assertIn("is not in this repository", rep.text())
+
     def test_a_registry_with_no_runs_fails(self):
         rep = patuh.Report()
         patuh.check_rules(rep, {"rules": [self.rule()]}, root=self.root)
@@ -5116,6 +5124,21 @@ class ConventionsLintTests(unittest.TestCase):
                              "a bare URL would fail MD034: %r" % line[:60])
 
 
+class GalleryDocumentTests(unittest.TestCase):
+    """load_json_url and gallery_cards: the two shapes the catalog arrives in."""
+
+    def test_a_url_is_fetched_and_parsed(self):
+        real = patuh.fetch_bytes
+        patuh.fetch_bytes = lambda url: b'{"apps": [{"name": "x"}]}'
+        self.addCleanup(setattr, patuh, "fetch_bytes", real)
+        self.assertEqual({"apps": [{"name": "x"}]},
+                         patuh.load_json_url("https://example.invalid/apps.json"))
+
+    def test_a_document_with_an_apps_list_and_a_bare_list_are_both_read(self):
+        self.assertEqual([{"name": "x"}], patuh.gallery_cards({"apps": [{"name": "x"}]}))
+        self.assertEqual([{"name": "x"}], patuh.gallery_cards([{"name": "x"}]))
+
+
 class PublicReadRetryTests(unittest.TestCase):
     """A 5xx on a public read is GitHub being briefly unavailable, not a missing file.
 
@@ -6255,6 +6278,101 @@ class MainEntry(unittest.TestCase):
         code, text = self.run_main(["--rules", "--conventions", self.conventions])
         self.assertEqual(code, 1)
         self.assertIn("rules.json could not be read", text)
+
+    def test_commit_day_writes_its_report_when_asked(self):
+        self.stub(check_commit_day=lambda rep, rule: rep.add("(patuh)", patuh.PASS, "commit-day", "the day is clean"),
+                  check_rules=lambda *a, **k: None)
+        report = os.path.join(self.dir, "commit-day.json")
+        code, text = self.run_main(["--commit-day", "--json", report, "--conventions", self.conventions])
+        self.assertEqual(code, 0)
+        rows = json.load(open(report, encoding="utf-8"))
+        self.assertEqual(["commit-day"], [row["check"] for row in rows])
+
+    def test_a_listing_over_one_page_is_paged_through(self):
+        self.quiet_stubs()
+        pages = []
+
+        def api_get(url):
+            pages.append(url)
+            if "/users/" not in url:
+                return []
+            if url.endswith("page=1"):
+                return [{"name": "r%d" % i, "pushed_at": ""} for i in range(100)]
+            return [{"name": "last", "pushed_at": ""}]
+
+        self.stub(api_get=api_get)
+        self.run_main(self.base_argv())
+        self.assertEqual(2, len([u for u in pages if "/users/" in u]),
+                         "a full page is followed by the next one")
+
+    def test_a_scoped_run_passes_only_that_apps_repositories(self):
+        self.quiet_stubs()
+        self.stub(api_get=lambda url: [{"name": "alpha", "pushed_at": ""},
+                                       {"name": "other", "pushed_at": ""}])
+        seen = []
+        self.stub(check_issue_recorded=lambda rep, repos, rule, **k:
+                  seen.extend(r["name"] for r in repos))
+        self.run_main(self.base_argv() + ["--only", "alpha"])
+        self.assertEqual(["alpha"], seen, "the other repository is outside a scoped run")
+
+    def test_a_release_that_is_not_found_does_not_stop_the_next_app(self):
+        self.quiet_stubs()
+        self.projects([{"app": "alpha", "repo": "alpha", "kind": "android-app"},
+                       {"app": "beta", "repo": "beta", "kind": "android-app"}])
+        answers = {"alpha": False, "beta": True}
+        calls = []
+
+        def check_release(rep, proj, conv, card, apk, workdir, cache=None):
+            calls.append(proj["app"])
+            return answers[proj["app"]]
+
+        self.stub(check_release=check_release)
+        self.run_main(self.base_argv())
+        self.assertEqual(["alpha", "beta"], calls)
+
+    def test_a_rules_registry_that_cannot_be_read_fails_the_weekly_run(self):
+        self.quiet_stubs()
+
+        def boom(*a, **k):
+            raise RuntimeError("rules.json is not there")
+
+        self.stub(check_rules=boom)
+        code, text = self.run_main(self.base_argv())
+        self.assertEqual(1, code)
+        self.assertIn("rules.json could not be read", text)
+
+    def test_a_run_that_stopped_on_the_budget_floor_says_so(self):
+        self.quiet_stubs()
+        saved = dict(patuh.BUDGET)
+        patuh.BUDGET["stopped"] = 3
+        patuh.BUDGET["remaining"] = 1
+        self.addCleanup(lambda: patuh.BUDGET.update(saved))
+        code, text = self.run_main(self.base_argv())
+        self.assertIn("budget floor", text)
+
+    def test_an_offline_candidate_that_cannot_be_verified_is_a_skip(self):
+        self.quiet_stubs()
+        os.makedirs(os.path.join(self.workdir, "clones", "alpha", ".git"))
+
+        def boom(*a, **k):
+            raise RuntimeError("no history in this checkout")
+
+        self.stub(check_commit_identity=boom, check_push_guard=boom)
+        code, text = self.run_main(self.base_argv() + ["--offline", "--only", "alpha"])
+        self.assertIn("candidate identities not verified", text)
+        self.assertIn("candidate push guard not verified", text)
+
+    def test_the_script_entry_point_runs_as_main(self):
+        import runpy
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "patuh.py")
+        saved_argv = sys.argv
+        sys.argv = ["patuh.py", "--help"]
+        self.addCleanup(setattr, sys, "argv", saved_argv)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as caught:
+            runpy.run_path(path, run_name="__main__")
+        self.assertEqual(0, caught.exception.code)
+        self.assertIn("usage", out.getvalue().lower())
 
     def test_commit_day_runs_its_own_check(self):
         self.stub(check_commit_day=lambda rep, rule: rep.add("(patuh)", patuh.PASS, "commit-day", "the day is clean"))
