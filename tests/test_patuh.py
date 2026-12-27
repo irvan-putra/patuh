@@ -1822,6 +1822,23 @@ class BranchDriftTests(unittest.TestCase):
         self.assertIn("no dead branch", rows[0][3])
         self.assertIn("rewritten history", rows[0][3])
 
+    def test_a_branch_whose_last_commit_date_cannot_be_read_fails(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "not a date", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("last commit date could not be read", rows[0][3])
+
+    def test_a_branch_older_than_the_grace_fails_with_its_age(self):
+        rows = self.run_check(
+            self.REPO,
+            {"a": [{"name": "main"}, {"name": "topic"}]},
+            {"a": {"topic": {"tip": "2026-11-01T00:00:00+00:00", "live": 0}}})
+        self.assertEqual([row[1] for row in rows], [patuh.FAIL])
+        self.assertIn("has had no commit for", rows[0][3])
+        self.assertIn("delete it or open a pull request", rows[0][3])
+
     def test_old_merged_branch_fails(self):
         rows = self.run_check(
             self.REPO,
