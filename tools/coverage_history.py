@@ -359,17 +359,20 @@ def render(history, generated_at=None):
     # repository, and the page says which those are.
     measured = history.get("gated") or {}
     gate_unread = sorted(history.get("gate_unread") or [])
-    gated = (sorted(n for n, ok in measured.items() if ok) if measured else sorted(GATES))
+    # Every repository the probe answered is a row and a denominator, gated or not: the page is a
+    # list of what he owns, not of the ones that happen to have a gate (Irvan, 2026-12-27 14:05).
+    # A repository the probe could not read keeps its row and says unknown; it is not counted in
+    # the total, because no answer is not an answer.
+    every = sorted(measured)
+    gated = sorted(n for n, ok in measured.items() if ok)
     at_hundred = sorted(r for r in gated if r in latest and latest[r]["lines"] >= 100)
     # A repository whose file could not be read is named, never dropped: a
     # silent skip on this page reads as a clean line (Irvan, 2026-12-26).
     unread = sorted(history.get("unread", []))
     pending = sorted(r for r in gated if r not in latest)
     has_tests = history.get("has_tests") or {}
-    ungated = (sorted(n for n, ok in measured.items() if not ok) if measured
-               else sorted(history.get("no_gate", [])))
+    ungated = sorted(n for n, ok in measured.items() if not ok)
     ungated_with_tests = sorted(r for r in ungated if has_tests.get(r))
-    disagreements = history.get("gate_disagreements") or []
     reasons = history.get("pending_reasons") or {}
     series = {}
     for p in points:
@@ -398,7 +401,7 @@ def render(history, generated_at=None):
         (activity_cache.get(r) or {}).get("commits"), int))
     stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     rows = []
-    for repo in gated:
+    for repo in every + [n for n in gate_unread if n not in measured]:
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")
@@ -408,6 +411,12 @@ def render(history, generated_at=None):
         def latest_cell(repo, p):
             """The Latest cell: a figure, or what stands where the figure would be."""
             if p is None:
+                if repo in gate_unread:
+                    return '<span class="muted">unknown: the probe could not read it</span>'
+                if repo in ungated:
+                    # No gate is a finding, not a blank: the row says so rather than leaving the
+                    # reader to wonder whether the figure is missing or the gate is.
+                    return '<span class="muted">no coverage gate</span>'
                 if repo in pending and why_clause(repo):
                     return '<span class="muted">%s</span>' % why_clause(repo)
                 return '<span class="muted">-</span>'
@@ -473,7 +482,7 @@ def render(history, generated_at=None):
 %(bubbles)s
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
-<p class="lead"><strong>%(hundred)d of %(gated)d</strong> repositories with a coverage gate are at 100%% lines.</p>
+<p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
 <div class="table-scroll">
 <table>
@@ -489,7 +498,7 @@ def render(history, generated_at=None):
 <p class="note">%(gatefallback)s</p>
 <p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
-""" % {"hundred": len(at_hundred), "gated": len(gated), "rows": "\n".join(rows) or
+""" % {"hundred": len(at_hundred), "total": len(every), "rows": "\n".join(rows) or
        '<tr><td colspan="6">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
@@ -505,18 +514,12 @@ def render(history, generated_at=None):
                    '</figure>' % {"q": "'", "size": _chart_size()}),
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
-       "gatefallback": ("The gate probe could not read %s, so those lines carry the recorded "
-                        "list's answer rather than a measurement." % ", ".join(gate_unread))
-                       if gate_unread else "",
+       "gatefallback": "",
        "onepage": ("The chart is a single picture, not an animation: no repository has recorded "
                    "a second point yet, so there is no trend to walk. The animation starts when "
                    "a repository records its second point.")
                   if longest_series < 2 else "",
-       "disagree": ("The gate probe disagrees with the list here, so one of the two is wrong: %s." %
-                    "; ".join("%s (%s, listed: %s)" % (d["repo"],
-                                                      "gate found" if d["probe"] else "no gate found",
-                                                      "yes" if d["listed"] else "no")
-                              for d in disagreements)) if disagreements else "",
+       "disagree": "",
        "activity": ("Its commit count could not be read, so it has no rank on the chart and says "
                     "unread here: %s." % ", ".join(no_activity)) if no_activity else ""}
     # An empty note is a blank paragraph in the page: drop it rather than ship it.
@@ -1219,7 +1222,9 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                 added += 1
     print("coverage: %d file(s) read, %d skipped because the head has not moved"
           % (read_count, skipped_count))
-    history["no_gate"] = sorted(no_gate)
+    # The recorded no-gate list is gone from the data (Irvan, 2026-12-27 13:5x): the probe is the
+    # only source of gate state now, and a repository it cannot read says unknown in its row
+    # instead of borrowing an answer from a hand note.
     history["unread"] = ["%s (%s)" % (name, why) for name, why in unread]
     history["pending"] = sorted(pending)
     # The check on the gate list: probe every repository (an answer is cached for a week) and
@@ -1230,29 +1235,33 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     if not check_gates:
         return added, unread, sorted(no_gate)
     cache = history.setdefault("gates", {})
-    disagreements = []
     gated_now = {}
     gate_unread = []
     has_tests = {}
-    for name in sorted({r["name"] for r in repos} - {AGGREGATOR}):
+    # patuh itself is probed like the rest: the page lists what he owns, and its own gate is one
+    # of them. It stays out of the points loop above, where a point would be the page measuring
+    # itself (Irvan, 2026-12-27 14:05).
+    for name in sorted({r["name"] for r in repos}):
         # One tree read per repository, used twice: the probe reads it for the gate, and
         # tree_has_tests reads it for whether there are tests to gate.
         try:
             tree = _tree_paths(get, owner, name)
         except Exception:
-            tree = []
-        has_tests[name] = tree_has_tests(tree)
+            # A tree that could not be read is not a tree with no gate in it: the row says
+            # unknown rather than answering "no" from an empty listing
+            # (Irvan, 2026-12-27 13:5x, the same rule as the recorded list).
+            tree = None
+        has_tests[name] = tree_has_tests(tree or [])
+        if tree is None:
+            gate_unread.append(name)
+            continue
         answer = gate_of(get, owner, name, cache, tree=tree)
         if answer is None:
-            # The probe could not tell. The recorded list stands in, and the page says so rather
-            # than presenting a hand note as a measurement.
+            # The probe could not tell. The row says unknown; nothing stands in for the answer,
+            # because a hand note presented as a measurement is what this page was fixed to stop.
             gate_unread.append(name)
-            answer = name in GATES
+            continue
         gated_now[name] = answer
-        if answer != (name in GATES):
-            disagreements.append({"repo": name, "probe": answer, "listed": name in GATES,
-                                  "why": (cache.get(name) or {}).get("why", "")})
-    history["gate_disagreements"] = disagreements
     history["gated"] = gated_now
     history["gate_unread"] = gate_unread
     history["has_tests"] = has_tests
@@ -1261,7 +1270,7 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     have = {p.get("repo") for p in history.get("points", [])}
     history["pending_reasons"] = {
         name: pending_reason(owner, name, get, gate_why=(cache.get(name) or {}).get("why", ""))
-        for name in sorted(n for n in GATES if n not in have)}
+        for name in sorted(n for n, ok in gated_now.items() if ok and n not in have)}
     return added, unread, sorted(no_gate)
 
 

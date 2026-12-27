@@ -4237,7 +4237,11 @@ class CoverageHistoryTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("patuh_coverage_history", path)
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
-        self.history = {"started": "2026-12-26", "points": [], "no_gate": []}
+        # The probe's answers are the only source of gate state now, so the fixture carries them
+        # the way collect() records them: every repository answered, gated or not
+        # (Irvan, 2026-12-27 14:05).
+        self.history = {"started": "2026-12-26", "points": [],
+                        "gated": {name: True for name in self.mod.GATES}}
 
     def point(self, repo="kemas", run_id=1, when="2026-12-26T11:00:00Z", lines=99.5):
         return {"repo": repo, "run_id": run_id, "run_at": when,
@@ -4298,13 +4302,17 @@ class CoverageHistoryTests(unittest.TestCase):
         svg = self.mod._sparkline(pts)
         self.assertEqual(2, svg.count("<polyline"), "a four-day gap must break the line")
 
-    def test_the_count_at_the_top_counts_gated_repositories_at_one_hundred(self):
-        # The denominator is the gate list, not the repositories that write a point
-        # (Irvan, 2026-12-26 21:26: three different counts for one set).
+    def test_the_count_at_the_top_is_against_every_repository_not_only_the_gated_ones(self):
+        # Irvan, 2026-12-27 14:05: the headline reads against everything he owns, so a repository
+        # with no gate is in the denominator and one the probe could not read is not.
+        self.history["gated"] = {"kemas": True, "tuju": True, "tumpuk": False, "kostum": False}
+        self.history["gate_unread"] = ["kaca"]
         self.history["points"] = [self.point(repo="kemas", run_id=1, lines=100.0),
                                   self.point(repo="tuju", run_id=1, lines=99.5)]
         page = self.mod.render(self.history)
-        self.assertIn("<strong>1 of %d</strong>" % len(self.mod.GATES), page)
+        self.assertIn("<strong>1 of 4</strong>", page,
+                      "four answered repositories, the unread one left out of the count")
+        self.assertIn("repositories are at 100% lines", page)
 
     def test_the_headline_says_when_the_newest_point_was_recorded(self):
         # Irvan, app chat 2026-12-27 00:11: a count that moves says since when. WIB is UTC+7.
@@ -4366,10 +4374,9 @@ class CoverageHistoryTests(unittest.TestCase):
         added, unread, no_gate = self.mod.collect(
             self.history, get=get, repos=[{"name": "kemas"}, {"name": "tumpuk"}])
         self.assertEqual(1, added)
-        self.assertEqual(["tumpuk"], no_gate, "a missing file is recorded as having no gate")
-        self.assertIn("tumpuk", self.history["no_gate"],
-                      "the fact stays in the file even though the page no longer says it")
-        self.assertNotIn("No coverage gate", self.mod.render(self.history))
+        self.assertEqual(["tumpuk"], no_gate, "a missing file is still named to the caller")
+        self.assertNotIn("no_gate", self.history,
+                         "the recorded fallback list is gone from the data (Irvan, 2026-12-27 13:5x)")
 
     def test_the_collector_does_not_read_its_own_merged_file(self):
         # patuh's own coverage-history.json holds every repository's points; reading it as
@@ -4652,8 +4659,12 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIsNone(self.mod.has_gate(get, "irvan-putra", "tumpuk"))
         added, unread, no_gate = self.mod.collect(self.history, get=get, repos=[{"name": "tumpuk"}],
                                                   check_gates=True)
-        self.assertEqual([], self.history["gate_disagreements"],
-                         "an unread repository is not a disagreement")
+        self.assertNotIn("gate_disagreements", self.history,
+                         "the disagreement record went with the recorded list")
+        self.assertIn("tumpuk", self.history["gate_unread"],
+                      "an unread repository is named as unread")
+        self.assertNotIn("tumpuk", self.history["gated"],
+                         "and gets no answer, because there was none to give")
 
     def test_a_gated_repository_with_no_file_yet_is_named_as_pending(self):
         # tuju is gated (tools/check.sh) and has written no point.
@@ -4736,12 +4747,17 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIsNone(self.mod._figure_from_log("Total lines 100.00%", "x"))
         self.assertEqual("41.67%", self.mod._figure_from_log("Total lines 41.67%", "x"))
 
-    def test_a_probe_that_disagrees_with_the_list_is_named_on_the_page(self):
-        self.history["gate_disagreements"] = [{"repo": "tindak", "probe": False,
-                                               "listed": True, "why": "nothing enforces"}]
+    def test_a_probe_answer_is_what_the_page_shows_and_no_disagreement_sentence_remains(self):
+        # The recorded list is gone, so there is nothing left to disagree with: the probe's "no"
+        # is the row's answer and the paragraph that compared the two is gone with the list
+        # (Irvan, 2026-12-27 13:5x).
+        self.history["gated"] = {"kemas": True, "tindak": False}
         page = self.mod.render(self.history)
-        self.assertIn("The gate probe disagrees with the list", page)
-        self.assertIn("tindak", page)
+        self.assertNotIn("The gate probe disagrees with the list", page)
+        self.assertNotIn("gate_disagreements", open("tools/coverage_history.py").read())
+        start = page.index('href="https://github.com/irvan-putra/tindak"')
+        row = page[start:page.index("</tr>", start)]
+        self.assertIn("no coverage gate", row)
 
     def test_tests_without_a_gate_are_named_and_the_plain_list_is_gone(self):
         # Irvan, app chat 2026-12-27 00:07: the "no coverage gate, so no line" block goes. The
@@ -4763,13 +4779,15 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("Tests but no coverage gate", page)
 
     def test_a_gate_the_probe_could_not_read_says_so(self):
-        # The recorded list stands in where the probe cannot tell, and the page says which lines
-        # those are rather than presenting a hand note as a measurement.
-        self.history["gated"] = {"kemas": True, "tindak": True}
+        # Nothing stands in for an answer the probe could not give: the row keeps its place and
+        # says unknown (Irvan, 2026-12-27 13:5x, and the page carries no fallback note).
+        self.history["gated"] = {"kemas": True}
         self.history["gate_unread"] = ["tindak"]
         page = self.mod.render(self.history)
-        self.assertIn("The gate probe could not read tindak", page)
-        self.assertIn("rather than a measurement", page)
+        start = page.index('href="https://github.com/irvan-putra/tindak"')
+        row = page[start:page.index("</tr>", start)]
+        self.assertIn("unknown: the probe could not read it", row)
+        self.assertNotIn("rather than a measurement", page)
 
     def test_node_test_coverage_flags_are_a_gate(self):
         # naung, 2026-12-27: the thresholds live in Node's own flags, and no script file is named
