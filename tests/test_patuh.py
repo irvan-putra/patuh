@@ -7716,6 +7716,21 @@ class RoadmapSection(unittest.TestCase):
         self.assertFalse(patuh.issue_is_recorded({"number": 7, "title": ""}, "- nothing"),
                          "an issue with no title is only recorded by its number")
 
+    def test_the_raw_fallback_tries_main_then_master(self):
+        tried = []
+
+        def fetch(url):
+            tried.append(url)
+            if url.endswith("/main/README.md"):
+                raise RuntimeError("404 on main")
+            return b"from master\n"
+
+        def get(url):
+            raise RuntimeError("403")
+
+        self.assertEqual(patuh._repo_file(get, fetch, "me", "a", "README.md"), "from master\n")
+        self.assertTrue(any(u.endswith("/master/README.md") for u in tried))
+
     def test_the_file_is_read_through_the_api_first_and_raw_as_the_fallback(self):
         calls = []
 
@@ -7819,6 +7834,34 @@ class RequestBudget(unittest.TestCase):
         self.assertEqual(patuh.BUDGET["remaining"], 7)
         patuh._note_budget({"x-ratelimit-remaining": None})
         self.assertEqual(patuh.BUDGET["remaining"], 7)
+
+class BoardItems(unittest.TestCase):
+    """_board_items: a board read page by page, and a GraphQL error that must not
+    read as an empty board."""
+
+    def test_every_page_is_read(self):
+        pages = [
+            {"data": {"node": {"items": {"nodes": [{"n": 1}], "pageInfo": {"hasNextPage": True, "endCursor": "c1"}}}}},
+            {"data": {"node": {"items": {"nodes": [{"n": 2}], "pageInfo": {"hasNextPage": False}}}}},
+        ]
+        seen = []
+
+        def post(query, variables):
+            seen.append(variables.get("after"))
+            return pages[len(seen) - 1]
+
+        self.assertEqual(patuh._board_items(post, "P1"), [{"n": 1}, {"n": 2}])
+        self.assertEqual(seen, [None, "c1"], "the second read asks for the page after the first")
+
+    def test_a_graphql_error_raises_rather_than_reading_as_an_empty_board(self):
+        def post(query, variables):
+            return {"errors": [{"message": "Could not resolve to a node"}]}
+        with self.assertRaises(RuntimeError) as caught:
+            patuh._board_items(post, "P1")
+        self.assertIn("Could not resolve to a node", str(caught.exception))
+
+    def test_a_reply_with_no_data_is_an_empty_board(self):
+        self.assertEqual(patuh._board_items(lambda q, v: {}, "P1"), [])
 
 
 if __name__ == "__main__":
