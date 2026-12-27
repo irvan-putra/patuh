@@ -3664,6 +3664,44 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertTrue(self.mod._segment_hits_circle((0, 0), (100, 0), (50, 0, 10)))
         self.assertFalse(self.mod._segment_hits_circle((0, 0), (100, 0), (50, 40, 10)))
 
+    # The numbered key is gone (Irvan, app chat 2026-12-27 08:19: it put a black badge over the
+    # pie and added a box of its own, so a crowded corner read worse than the crowding). A name
+    # with no room beside its bubble moves further out at full size instead.
+    def test_a_crowded_name_moves_further_out_instead_of_taking_a_number(self):
+        boxes = [(0, 0, 400, 320)]
+        got = self.mod.place_far_label("kemas", 100, 100, 10, boxes, [],
+                                       bounds=(0, 0, 400, 400), measure_fn=self.fake_measure())
+        self.assertIsNotNone(got, "the name is placed, not hidden behind a number")
+        self.assertEqual(11, got[0], "it keeps its size by moving out")
+        self.assertGreater(got[1][1], 320, "and it sits in the free part of the plot")
+
+    def test_a_far_name_is_not_put_behind_another_pie(self):
+        boxes = [(0, 0, 400, 320)]
+        bounds = (0, 0, 200, 400)
+        reachable = self.mod.place_far_label("kemas", 100, 100, 10, boxes, [], bounds=bounds,
+                                             measure_fn=self.fake_measure())
+        self.assertIsNotNone(reachable, "the free strip below the bubble is reachable")
+        behind_a_pie = self.mod.place_far_label("kemas", 100, 100, 10, boxes, [(100, 250, 60)],
+                                                bounds=bounds, measure_fn=self.fake_measure())
+        self.assertIsNone(behind_a_pie, "a leader through a pie is refused, not drawn")
+
+    def test_every_bubble_keeps_its_pie_and_its_name(self):
+        # A crowded frame: the pie is still a pie (no badge drawn over it) and every name is on
+        # the chart, so nothing is left for a key to carry.
+        rows = [{"repo": "kemas", "uncovered": 40, "lines_total": 4000, "commits": 9,
+                 "lines": 90.0, "parts": [("#3572A5", 1.0)]},
+                {"repo": "kapan", "uncovered": 30, "lines_total": 3000, "commits": 8,
+                 "lines": 95.0, "parts": [("#A97BFF", 1.0)]}]
+        img = self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertEqual(2, img.named, "every bubble keeps its name")
+        self.assertEqual([], img.unnamed, "and none is dropped for a key to carry")
+        px = img.load()
+        for row in rows:
+            x, y, _r = row["xy"]
+            self.assertEqual((0x35, 0x72, 0xA5) if row["repo"] == "kemas" else (0xA9, 0x7B, 0xFF),
+                             px[int(x), int(y)],
+                             "the bubble is its pie, not a badge drawn over it")
+
     def test_the_chart_says_which_day_its_commit_counts_were_read(self):
         cache = {"kemas": {"commits": 5, "on": "2026-12-26"}, "kapan": {"commits": 2, "on": "2026-12-25"}}
         self.assertEqual("2026-12-26", self.mod.activity_read_date(cache, ["kemas", "kapan"]))
