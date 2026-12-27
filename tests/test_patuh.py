@@ -5698,6 +5698,70 @@ class CommitLogs(unittest.TestCase):
         self.assertEqual(commits[1]["author"], ("", ""), "a line with no identities is padded, not dropped")
 
 
+    def test_repo_commit_messages_reads_subject_and_body_from_the_same_clone(self):
+        origin = self.repo(commits=1)
+        workdir = os.path.join(self.dir, "work4")
+        # the identity check clones first; the message reader must reuse that clone
+        patuh.repo_commit_log("vanipy", "alpha", workdir, url="file://" + origin)
+        commits = patuh.repo_commit_messages("vanipy", "alpha", workdir, url="file:///nowhere")
+        self.assertEqual(len(commits), 1)
+        self.assertEqual(commits[0]["subject"], "commit 0")
+        self.assertEqual(commits[0]["body"], "")
+        self.assertTrue(commits[0]["author_date"])
+        self.assertTrue(commits[0]["date"])
+
+    def test_a_body_that_runs_over_several_lines_survives(self):
+        path = self.repo("bodies", commits=1)
+        with open(os.path.join(path, "f.txt"), "w", encoding="utf-8") as f:
+            f.write("y")
+        subprocess.run(["git", "-C", path, "add", "f.txt"], check=True)
+        subprocess.run(["git", "-C", path, "-c", "user.name=Irvan", "-c", "user.email=irvan@vanipy.com",
+                        "commit", "-q", "-m", "a subject\n\nfirst paragraph\n\nsecond paragraph"],
+                       check=True)
+        commits = patuh.repo_commit_messages("vanipy", "bodies", os.path.join(self.dir, "work5"),
+                                             url="file://" + path)
+        self.assertEqual(commits[0]["subject"], "a subject")
+        self.assertIn("first paragraph", commits[0]["body"])
+        self.assertIn("second paragraph", commits[0]["body"])
+
+    def test_no_commits_and_a_directory_that_is_not_a_repository(self):
+        empty = os.path.join(self.dir, "empty2")
+        os.makedirs(empty)
+        subprocess.run(["git", "-C", empty, "init", "-q"], check=True)
+        self.assertEqual(patuh.repo_commit_messages("vanipy", "empty2",
+                                                    os.path.join(self.dir, "work6"),
+                                                    url="file://" + empty), [])
+        dest = os.path.join(self.dir, "work7", "identities-broken2")
+        os.makedirs(os.path.join(dest, ".git"))
+        with self.assertRaises(RuntimeError):
+            patuh.repo_commit_messages("vanipy", "broken2", os.path.join(self.dir, "work7"))
+
+    def test_a_record_with_only_a_sha_is_padded_and_a_blank_record_skipped(self):
+        real = patuh.subprocess
+
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(*a, **k):
+                class Result:
+                    returncode = 0
+                    stderr = ""
+                    stdout = ("\nsha1\x1fIrvan\x1firvan@vanipy.com\x1f2026-01-01T00:00:00Z"
+                              "\x1f2026-01-01T00:00:00Z\x1f  subject here  \x1f  body here  \x1e"
+                              "\n\x1e"
+                              "\nsha2\x1e")
+                return Result()
+
+        patuh.subprocess = Fake
+        self.addCleanup(lambda: setattr(patuh, "subprocess", real))
+        commits = patuh.repo_commit_messages("vanipy", "alpha", self.dir)
+        self.assertEqual(len(commits), 2)
+        self.assertEqual(commits[0]["subject"], "subject here")
+        self.assertEqual(commits[0]["body"], "body here")
+        self.assertEqual(commits[1]["author"], ("", ""))
+
+
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
     # it silently unrun, which is how the coverage tests went unrun on 2026-12-26.
