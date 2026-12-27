@@ -1911,6 +1911,55 @@ class BranchGitFactsTests(unittest.TestCase):
     """Real git: a rewritten default branch must not make an old leftover
     branch look like unmerged work."""
 
+    def facts(self, fail_log=False, fail_cherry=False):
+        """branch_git_facts with git replaced, for the two arms real git rarely
+        reaches: a branch that cannot be read, and one that cannot be compared."""
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir, True)
+        os.makedirs(os.path.join(workdir, "branches-a", ".git"))
+        saved = patuh.subprocess
+
+        class Fake:
+            CalledProcessError = subprocess.CalledProcessError
+
+            @staticmethod
+            def run(args, **k):
+                class Result:
+                    returncode = 0
+                    stdout = ""
+                    stderr = ""
+                result = Result()
+                if "log" in args:
+                    result.stdout = "2026-01-01T00:00:00+00:00\n"
+                    if fail_log:
+                        result.returncode = 1
+                        result.stderr = "fatal: bad revision"
+                elif "cherry" in args:
+                    result.stdout = "+ abc123\n"
+                    if fail_cherry:
+                        result.returncode = 1
+                        result.stderr = "fatal: unknown revision"
+                return result
+
+        patuh.subprocess = Fake
+        self.addCleanup(lambda: setattr(patuh, "subprocess", saved))
+        return lambda: patuh.branch_git_facts("me", "a", ["topic"], "main", workdir)
+
+    def test_a_branch_that_cannot_be_read_raises_with_the_branch_name(self):
+        with self.assertRaises(RuntimeError) as caught:
+            self.facts(fail_log=True)()
+        self.assertIn("branch topic not readable", str(caught.exception))
+        self.assertIn("bad revision", str(caught.exception))
+
+    def test_a_branch_that_cannot_be_compared_raises_with_both_names(self):
+        with self.assertRaises(RuntimeError) as caught:
+            self.facts(fail_cherry=True)()
+        self.assertIn("cannot be compared with main", str(caught.exception))
+
+    def test_a_readable_branch_reports_its_tip_and_its_live_commits(self):
+        facts = self.facts()()
+        self.assertEqual(facts, {"topic": {"tip": "2026-01-01T00:00:00+00:00", "live": 1}})
+
     def git(self, *args, cwd):
         return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com"] + list(args),
                               cwd=cwd, capture_output=True, text=True, check=True).stdout
@@ -7502,6 +7551,31 @@ class BinaryManifest(unittest.TestCase):
     def test_a_manifest_with_no_package_attribute_is_none(self):
         file_bytes = self.file([self.pool(self.STRINGS), self.element(0, [])])
         self.assertIsNone(patuh._axml_package(file_bytes))
+
+
+class IsoTimestamps(unittest.TestCase):
+    """_parse_iso: every shape a timestamp arrives in, and the shapes that are
+    not timestamps at all."""
+
+    def test_a_timestamp_with_a_z_is_utc(self):
+        when = patuh._parse_iso("2026-12-27T10:00:00Z")
+        self.assertEqual(when.isoformat(), "2026-12-27T10:00:00+00:00")
+
+    def test_a_timestamp_with_an_offset_keeps_it(self):
+        when = patuh._parse_iso("2026-12-27T10:00:00+07:00")
+        self.assertEqual(when.utcoffset().total_seconds(), 7 * 3600)
+
+    def test_a_timestamp_with_no_zone_is_read_as_utc(self):
+        when = patuh._parse_iso("2026-12-27T10:00:00")
+        self.assertEqual(when.tzinfo, datetime.timezone.utc)
+
+    def test_surrounding_space_is_tolerated(self):
+        self.assertEqual(patuh._parse_iso("  2026-12-27T10:00:00Z  ").hour, 10)
+
+    def test_nothing_and_nonsense_are_both_none(self):
+        self.assertIsNone(patuh._parse_iso(""))
+        self.assertIsNone(patuh._parse_iso(None))
+        self.assertIsNone(patuh._parse_iso("not a date"))
 
 
 if __name__ == "__main__":
