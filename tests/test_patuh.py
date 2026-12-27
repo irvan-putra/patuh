@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import patuh  # noqa: E402
@@ -5997,6 +5998,85 @@ class ReleaseCheck(unittest.TestCase):
         self.release(assets=[self.asset(digest="0" * 64)])
         _, rows = self.run_release(verify=True, cache={})
         self.assertEqual(rows["release-download"], (patuh.FAIL, "downloaded APK sha256 MISMATCH"))
+
+class PackagedIcon(unittest.TestCase):
+    """check_packaged_icon: the launcher icon that actually ships inside the APK."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        from PIL import Image
+        self.Image = Image
+        self.saved = {name: getattr(patuh, name) for name in ["pil"]}
+        self.addCleanup(lambda: [setattr(patuh, k, v) for k, v in self.saved.items()])
+
+    def png(self, size=192, color=(58, 140, 100, 255)):
+        buf = io.BytesIO()
+        self.Image.new("RGBA", (size, size), color).save(buf, "PNG")
+        return buf.getvalue()
+
+    def apk(self, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name, data in entries.items():
+                z.writestr(name, data)
+        return buf.getvalue()
+
+    def rows(self, apk_bytes, proj=None):
+        rep = patuh.Report()
+        patuh.check_packaged_icon(rep, dict({"app": "alpha"}, **(proj or {})),
+                                  {"icon_family": CONV}, apk_bytes, "1.2.3")
+        return {row[2]: (row[1], row[3]) for row in rep.rows}
+
+    def test_a_custom_icon_is_not_measured_and_a_missing_pillow_skips(self):
+        apk = self.apk({"res/drawable/ic_launcher.png": self.png()})
+        self.assertEqual(self.rows(apk, {"icon_mode": "custom"}), {},
+                         "a custom icon has no family geometry to measure")
+
+        patuh.pil = lambda: ("missing",)
+        rows = self.rows(apk)
+        self.assertEqual(rows["apk-icon"][0], patuh.SKIP)
+        self.assertIn("Pillow", rows["apk-icon"][1])
+
+    def test_extra_variants_inside_the_apk_are_a_fail(self):
+        apk = self.apk({"res/drawable/ic_launcher.png": self.png(),
+                        "res/mipmap-xxhdpi/ic_launcher.png": self.png(144)})
+        rows = self.rows(apk)
+        self.assertEqual(rows["apk-icon-variants"][0], patuh.FAIL)
+        self.assertIn("mipmap-xxhdpi/ic_launcher.png", rows["apk-icon-variants"][1])
+
+    def test_the_single_drawable_is_measured_against_the_convention(self):
+        rows = self.rows(self.apk({"res/drawable/ic_launcher.png": self.png(192)}))
+        self.assertEqual(rows["apk-icon-variants"],
+                         (patuh.PASS, "APK ships only the single drawable launcher icon"))
+        self.assertEqual(rows["apk-icon-size"], (patuh.PASS, "packaged drawable is 192x192"))
+
+        rows = self.rows(self.apk({"res/drawable/ic_launcher.png": self.png(96)}))
+        self.assertEqual(rows["apk-icon-size"][0], patuh.FAIL)
+        self.assertIn("want 192x192", rows["apk-icon-size"][1])
+
+    def test_obfuscated_paths_fall_back_to_the_density_sized_square(self):
+        apk = self.apk({"res/aB.png": self.png(192), "res/cD.png": self.png(432)})
+        rows = self.rows(apk)
+        self.assertEqual(rows["apk-icon"][0], patuh.INFO)
+        self.assertIn("resource paths obfuscated", rows["apk-icon"][1])
+        self.assertIn("192px", rows["apk-icon"][1])
+
+    def test_a_square_that_is_not_a_density_size_still_gets_read(self):
+        # 200px is not a launcher density, so it sorts after the known sizes
+        apk = self.apk({"res/aB.png": self.png(200)})
+        rows = self.rows(apk)
+        self.assertEqual(rows["apk-icon"][0], patuh.INFO)
+        self.assertIn("200px", rows["apk-icon"][1])
+
+    def test_an_entry_that_is_not_an_image_is_passed_over(self):
+        apk = self.apk({"res/aB.png": b"not a png at all", "res/cD.png": self.png(192)})
+        rows = self.rows(apk)
+        self.assertIn("192px", rows["apk-icon"][1])
+
+    def test_an_apk_with_no_icon_at_all_fails(self):
+        rows = self.rows(self.apk({"res/values/strings.xml": b"<resources/>"}))
+        self.assertEqual(rows["apk-icon"], (patuh.FAIL, "no launcher icon found inside APK"))
 
 
 if __name__ == "__main__":
