@@ -406,6 +406,17 @@ def _parse_stamp(stamp):
         return None
 
 
+def _probe_stamp(value):
+    """The moment the gate answers were recorded, in the page's own words."""
+    try:
+        when = datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc) + datetime.timedelta(hours=7)
+    except (TypeError, ValueError):
+        return value
+    return "%d %s %d %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.year,
+                                       when.hour, when.minute)
+
+
 def render(history, generated_at=None, judged=None):
     points = history.get("points", [])
     by_repo = {}
@@ -428,6 +439,10 @@ def render(history, generated_at=None, judged=None):
     # A repository the probe could not read keeps its row and says unknown; it is not counted in
     # the total, because no answer is not an answer.
     every = sorted(measured)
+    # The probe answers only what it was asked about: a repository registered after the last probe
+    # has no answer at all, and a missing row reads as a repository that does not exist
+    # (Irvan, 2026-12-27 19:28). It gets a row that says so, and it stays out of the total.
+    unasked = sorted(n for n in (history.get("gate_unasked") or []) if n not in measured)
     gated = sorted(n for n, ok in measured.items() if ok)
     at_hundred = sorted(r for r in gated if r in latest and latest[r]["lines"] >= 100)
     # A repository whose file could not be read is named, never dropped: a
@@ -473,7 +488,7 @@ def render(history, generated_at=None, judged=None):
         "irvan-putra.github.io": "irvan-putra.<wbr>github.io",
     }
     rows = []
-    for repo in every + [n for n in gate_unread if n not in measured]:
+    for repo in every + unasked + [n for n in gate_unread if n not in measured]:
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")
@@ -483,6 +498,8 @@ def render(history, generated_at=None, judged=None):
         def latest_cell(repo, p):
             """The Latest cell: a figure, or what stands where the figure would be."""
             if p is None:
+                if repo in unasked:
+                    return '<span class="muted">not yet checked</span>'
                 if repo in gate_unread:
                     return '<span class="muted">unknown: the probe could not read it</span>'
                 if repo in ungated:
@@ -552,30 +569,19 @@ def render(history, generated_at=None, judged=None):
     since when (Irvan, app chat 2026-12-27 00:11). */
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
- /* A phone gets the stacked-row form of the table rather than a scroll box: the rows become
-    blocks, each value is labelled from its cell's data-label, and nothing is off-screen or
-    hidden. It is the pattern CSS-Tricks documents in "Responsive Data Tables"
-    (https://css-tricks.com/responsive-data-tables/), with the roles kept on the table, rows
-    and cells as Adrian Roselli sets out in "Tables, CSS Display Properties, and ARIA"
-    (https://adrianroselli.com/2018/02/tables-css-display-properties-and-aria.html) so the
-    display change does not take the table's semantics with it. */
+ /* A phone keeps the table a table: it gets denser rather than turning into a list. The type
+    drops a size, the padding tightens, the header labels are short enough not to be the widest
+    thing in the row, and the sparkline takes what is left instead of a fixed width, so the four
+    columns fit 411px with no scroll anywhere (Irvan, 2026-12-27 19:31: "noooo that is bad, i
+    don't want stacking"). */
  @media (max-width: 520px) {
-   body { padding: 14px; }
-   .table-scroll { overflow-x: visible; max-width: none; }
-   table, tbody, tr, th, td { display: block; }
+   body { padding: 12px; }
+   .table-scroll { max-width: none; overflow-x: visible; }
    table { max-width: none; }
-   /* The column headers are for the wide form; in this one every value carries its own
-      label, and the header row stays in the accessibility tree rather than being cut out. */
-   thead { position: absolute; width: 1px; height: 1px; overflow: hidden;
-           clip: rect(0 0 0 0); clip-path: inset(50%%); white-space: nowrap; }
-   tr { padding: 10px 0 12px; border-bottom: 1px solid #e5e5e5; }
-   th, td { padding: 0; border: 0; white-space: normal; }
-   th[scope="row"] { font-weight: 600; margin-bottom: 2px; }
-   th[scope="row"] a { overflow-wrap: anywhere; }
-   td { margin-top: 4px; font-size: .9rem; }
-   td::before { content: attr(data-label); display: block; color: #555; font-size: .8rem; }
-   td.num { text-align: left; }
+   th, td { padding: 3px 4px; font-size: .78rem; }
+   thead th { white-space: normal; line-height: 1.15; }
    .spark-cell { width: auto; }
+   .spark { width: 100%%; max-width: 92px; height: auto; }
  }
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
@@ -584,15 +590,17 @@ def render(history, generated_at=None, judged=None):
 %(shapes)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
+<p class="stamp">%(probe)s</p>
 <div class="table-scroll">
 <table role="table">
-<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Repository</th><th scope="col" role="columnheader">Lines over time</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Commits (30d)</th></tr></thead>
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Repository</th><th scope="col" role="columnheader">Lines over time</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Commits</th></tr></thead>
 <tbody>
 %(rows)s
 </tbody></table>
 </div>
 <p class="note">%(activity)s</p>
 <p class="note">%(tests_nogate)s</p>
+<p class="note">Commits are the count in the last 30 days.</p>
 <p class="note">%(onepage)s</p>
 <p class="note">%(disagree)s</p>
 <p class="note">%(judged)s</p>
@@ -603,6 +611,8 @@ def render(history, generated_at=None, judged=None):
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
+       "probe": ("the gate answers this table lists were recorded %s"
+                 % _probe_stamp(history.get("gate_probe_on"))) if history.get("gate_probe_on") else "",
        "shapes": ('<ul class="key">%s%s</ul>' % (
            "".join("<li>%s%s</li>" % (_ring_svg(colour), label)
                    for label, colour in RING_STATES),
@@ -1430,6 +1440,8 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
     # installation's hourly API budget with the audit beside it.
     if not check_gates:
         return added, unread, sorted(no_gate)
+    history["gate_probe_on"] = datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
     cache = history.setdefault("gates", {})
     gated_now = {}
     gate_unread = []
@@ -1472,6 +1484,9 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             continue
         gated_now[name] = answer
     history["gated"] = gated_now
+    # A repository that is registered and was never asked about is its own state, not "no gate":
+    # the page lists it and says it is not yet checked (Irvan, 2026-12-27 19:28).
+    history["gate_unasked"] = sorted(set(local_repo_names()) - set(gated_now))
     history["gate_stale"] = sorted(stale)
     history["gate_unread"] = gate_unread
     history["has_tests"] = has_tests

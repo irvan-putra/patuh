@@ -5286,7 +5286,7 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["ranks"] = {"kemas": 3}
         page = self.mod.render(self.history)
         headers = __import__("re").findall(r'<th scope="col"[^>]*>([^<]+)</th>', page)
-        self.assertEqual(["Repository", "Lines over time", "Latest", "Commits (30d)"], headers)
+        self.assertEqual(["Repository", "Lines over time", "Latest", "Commits"], headers)
         rows = __import__("re").findall(r"<tr role=\"row\"><th scope=\"row\".*?</tr>", page,
                                         __import__("re").S)
         self.assertTrue(rows)
@@ -5296,6 +5296,27 @@ class CoverageHistoryTests(unittest.TestCase):
         kemas = [r for r in rows if ">kemas<" in r][0]
         self.assertNotIn(">3<", kemas, "the rank stays in the chart, not in the table")
 
+    def test_a_repository_the_probe_never_answered_for_is_listed_as_not_yet_checked(self):
+        # kawung was registered at 18:41 and the probe had last answered at 10:17, so it had no row
+        # at all and a reader could not tell that from a repository that does not exist
+        # (Irvan, 2026-12-27 19:28).
+        self.history["gated"] = {"kemas": True}
+        self.history["gate_unasked"] = ["kawung"]
+        page = self.mod.render(self.history)
+        self.assertIn('href="https://github.com/irvan-putra/kawung"', page, "it has a row")
+        start = page.index('href="https://github.com/irvan-putra/kawung"')
+        row = page[start:page.index("</tr>", start)]
+        self.assertIn("not yet checked", row)
+        self.assertNotIn("no coverage gate", row, "no answer is not the same as no gate")
+        self.assertIn("0 of 1</strong> repositories are at 100% lines.", page,
+                      "and it is not in the total")
+
+    def test_the_page_says_when_the_gate_answers_were_recorded(self):
+        self.history["gated"] = {"kemas": True}
+        self.history["gate_probe_on"] = "2026-12-27T02:17:00Z"
+        page = self.mod.render(self.history)
+        self.assertIn("recorded 27 Dec 2026 09:17 WIB", page)
+
     def test_each_value_carries_its_column_name_for_the_stacked_view(self):
         # The narrow form labels every value from the cell itself, so a reader on a phone never
         # has to guess which column a figure belongs to (Irvan, 2026-12-27 19:11).
@@ -5304,15 +5325,19 @@ class CoverageHistoryTests(unittest.TestCase):
         for label in ("Lines over time", "Latest", "Commits (30d)"):
             self.assertIn('data-label="%s"' % label, page)
 
-    def test_the_narrow_layout_stacks_rows_instead_of_scrolling(self):
+    def test_the_narrow_layout_stays_a_table_and_gets_denser(self):
         # At 411px the table was 442px inside a 368px scroll box with nothing marking the scroll,
-        # so the commits column was invisible. The stacked form has no scroll box at all.
+        # so the commits column was invisible. He said no to stacked rows for this page
+        # (Irvan, 2026-12-27 19:31), so the table stays a table and loses width instead: smaller
+        # type, tighter cells, a short header and a sparkline that takes what is left.
         page = self.mod.render(self.history)
         self.assertIn("@media (max-width: 520px)", page)
         narrow = page[page.index("@media (max-width: 520px)"):]
         self.assertIn("overflow-x: visible", narrow)
-        self.assertIn("table, tbody, tr, th, td { display: block; }", narrow)
+        self.assertNotIn("display: block", narrow, "no stacking")
         self.assertNotIn("display: none", narrow, "nothing is hidden at 411px")
+        self.assertIn("font-size: .78rem", narrow)
+        self.assertIn(".spark-cell { width: auto; }", narrow)
         self.assertIn('role="table"', page)
         self.assertIn('role="cell"', page)
 
