@@ -4362,6 +4362,18 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertLess(start, page.index('class="table-scroll"'),
                         "the stamp sits with the headline, not at the foot of the page")
 
+    def test_the_page_says_when_it_was_built_in_his_timezone(self):
+        # Irvan, 2026-12-27 18:03: the page carries the time it was updated, at the top right,
+        # as a date and a time in WIB. Not a relative phrase, not a bare date, not UTC.
+        page = self.mod.render(self.history, generated_at="2026-12-27 11:05 UTC")
+        self.assertIn("updated 27 Dec 2026 18:05 WIB", page)
+        self.assertIn("Built 27 Dec 2026 18:05 WIB", page,
+                      "the footnote reads the same instant in the same form")
+        self.assertLess(page.index("updated 27 Dec 2026 18:05 WIB"),
+                        page.index('class="table-scroll"'),
+                        "the build time sits at the top, not at the foot of the page")
+        self.assertNotIn("UTC", page, "one timezone on the page, and it is his")
+
     def test_a_page_with_no_points_carries_no_stamp(self):
         self.assertNotIn('class="stamp"', self.mod.render(self.history))
 

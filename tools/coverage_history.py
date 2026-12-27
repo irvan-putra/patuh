@@ -335,6 +335,33 @@ def newest_point(points):
     return "%d %s %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.hour, when.minute)
 
 
+def build_stamp(generated_at=None):
+    """When this page was built, as it reads at the top of the page.
+
+    "27 Dec 2026 18:05 WIB": the date and the time, in the timezone he reads the page in, with
+    the label, because a bare date cannot say whether a fix has deployed and "5 minutes ago"
+    is not a fact once the page is cached or forwarded (Irvan, 2026-12-27 18:03).
+    WIB is UTC+7 with no daylight saving, so the offset is fixed rather than looked up.
+    """
+    when = None
+    if isinstance(generated_at, datetime.datetime):
+        when = generated_at
+    elif isinstance(generated_at, str):
+        for fmt in ("%Y-%m-%d %H:%M UTC", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                when = datetime.datetime.strptime(generated_at, fmt)
+                break
+            except ValueError:
+                continue
+    if when is None:
+        when = datetime.datetime.now(datetime.timezone.utc)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    when = when.astimezone(datetime.timezone(datetime.timedelta(hours=7)))
+    return "%d %s %d %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.year,
+                                       when.hour, when.minute)
+
+
 def _parse_stamp(stamp):
     try:
         return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -400,7 +427,9 @@ def render(history, generated_at=None):
     ranks = history.get("ranks") or {}
     no_activity = sorted(r for r in gated if not isinstance(
         (activity_cache.get(r) or {}).get("commits"), int))
-    stamp = generated_at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    # The page's own build time, not the newest point's: the two answer different questions, and
+    # the one at the top is when this page updated (Irvan, 2026-12-27 18:03).
+    stamp = build_stamp(generated_at)
     # These breaks are HTML markup, not characters in the repository names. Copying
     # either link's text therefore keeps the repository name byte-for-byte intact.
     repo_labels = {
@@ -457,6 +486,11 @@ def render(history, generated_at=None):
 <style>
  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; color: #111; background: #fff; }
  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+ /* The build time, top right. It sits on the title's line when the two fit, and drops to its
+    own line right aligned when they do not, which is what happens at 411px. */
+ .top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+ .top h1 { margin: 0; }
+ .updated { color: #666; font-size: .85rem; margin: 0 0 0 auto; white-space: nowrap; }
  p.lead { margin: 0 0 18px; font-size: 1.05rem; }
  table { border-collapse: collapse; width: 100%%; max-width: 780px; }
  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400;
@@ -491,7 +525,7 @@ def render(history, generated_at=None):
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
 </style></head><body>
-<h1>Coverage over time</h1>
+<div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
@@ -509,7 +543,7 @@ def render(history, generated_at=None):
 <p class="note">%(onepage)s</p>
 <p class="note">%(disagree)s</p>
 <p class="note">%(gatefallback)s</p>
-<p class="note">Generated %(stamp)s from <code>coverage-history.json</code>.</p>
+<p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(at_hundred), "total": len(every), "rows": "\n".join(rows) or
        '<tr><td colspan="6">no measurement recorded yet</td></tr>',
