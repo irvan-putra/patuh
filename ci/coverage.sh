@@ -17,3 +17,9 @@ cd "$root"
 
 python3 -m coverage run --branch --source=patuh tests/test_patuh.py
 python3 -m coverage report --fail-under=100 --show-missing
+
+# The guard copies and the gate's inner ref are the same fact in two places, and nothing made them
+# agree: on 2026-12-27 a guard copy changed twice after the inner ref was moved once, and 46
+# callers' gates went red comparing their new copy against the ref's old one. This fails at the
+# moment the copy changes without the ref moving, rather than when someone reads a caller's gate.
+python3 tools/check_inner_pin.py
