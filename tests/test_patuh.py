@@ -2706,6 +2706,59 @@ class RulesRegistryTests(unittest.TestCase):
         self.assertEqual([], self.severities(rep, "rule-not-run"))
         self.assertEqual(["PASS"], self.severities(rep, "rules-registry"))
 
+    def test_a_registry_with_no_runs_fails(self):
+        rep = patuh.Report()
+        patuh.check_rules(rep, {"rules": [self.rule()]}, root=self.root)
+        self.assertEqual(["FAIL"], self.severities(rep, "rules-registry"))
+        self.assertIn("describes no run", rep.text())
+
+    def test_a_source_that_cannot_be_read_does_not_crash(self):
+        # no patuh.py under this root: the reader falls back to an empty source,
+        # and a check it cannot find in it is reported rather than raised
+        rep = patuh.Report()
+        patuh.check_rules(rep, {"runs": self.RUNS, "rules": [self.rule()]}, root=self.root)
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unknown-check"))
+
+    def test_an_entry_that_is_not_an_object_fails(self):
+        rep = self.run_rules(["not an object"])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-malformed"))
+
+    def test_an_entry_with_no_id_fails(self):
+        rep = self.run_rules([self.rule(id="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-malformed"))
+        self.assertIn("no id", rep.text())
+
+    def test_an_entry_with_no_rule_text_fails(self):
+        rep = self.run_rules([self.rule(rule="")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-malformed"))
+        self.assertIn("no rule text", rep.text())
+
+    def test_a_judgement_naming_a_signal_patuh_does_not_emit_fails(self):
+        rep = self.run_rules([self.rule(kind="judgement", reason="it is a judgement",
+                                        check="", signal="patuh:no-such-check")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unknown-check"))
+        self.assertIn("does not emit", rep.text())
+
+    def test_a_kind_that_is_neither_check_nor_judgement_fails(self):
+        rep = self.run_rules([self.rule(kind="opinion")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-malformed"))
+        self.assertIn("neither a check nor a judgement", rep.text())
+
+    def test_a_check_reference_of_the_wrong_shape_fails(self):
+        rep = self.run_rules([self.rule(check="patuh:Default Branch")])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unchecked"))
+        self.assertIn("neither patuh:", rep.text())
+
+    def test_a_run_named_as_a_string_is_read_as_one_run(self):
+        rep = self.run_rules([self.rule(where="weekly")], mode="weekly",
+                             emitted=("default-branch",))
+        self.assertEqual([], self.severities(rep, "rule-unwired"))
+
+    def test_a_rule_that_names_no_run_fails(self):
+        rep = self.run_rules([self.rule(where=[])])
+        self.assertEqual(["FAIL"], self.severities(rep, "rule-unwired"))
+        self.assertIn("which run enforces it", rep.text())
+
     def test_a_rule_with_no_check_fails(self):
         rep = self.run_rules([self.rule(check="")])
         self.assertEqual(["FAIL"], self.severities(rep, "rule-unchecked"))
@@ -2848,6 +2901,13 @@ class WorkflowTokenTests(unittest.TestCase):
         self.write("b.yml", "env:\n  T: ${{ secrets.PRIVATE_READ_TOKEN }}\n")
         self.assertEqual("FAIL", self.run_check()["workflow-token"])
 
+    def test_a_repository_with_no_workflows_directory_fails(self):
+        bare = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, bare)
+        rep = patuh.Report()
+        patuh.check_workflow_tokens(rep, root=bare)
+        self.assertEqual("FAIL", {cid: sev for _, sev, cid, _ in rep.rows}["workflow-token"])
+
     def test_no_workflows_fails_rather_than_passing_on_nothing(self):
         self.assertEqual("FAIL", self.run_check()["workflow-token"])
 
@@ -2918,6 +2978,14 @@ class RepoWriteTests(unittest.TestCase):
         self.write(".github/workflows/a.yml",
                    "      - uses: someone/other/.github/workflows/gate.yml@%s\n" % ("a" * 40))
         self.assertEqual(["FAIL"], self.severities(self.run_check()))
+
+    def test_an_exception_that_names_no_repository_fails(self):
+        conv = {"repo_writes": {"owner": "irvan-putra",
+                                "exceptions": [{"what": "no repo named here",
+                                                "approved": "2026-10-24"}]}}
+        rep = self.run_check(conv)
+        self.assertEqual(["FAIL"], self.severities(rep))
+        self.assertIn("names no repository", rep.text())
 
     def test_a_pin_inside_the_account_passes(self):
         self.write(".github/workflows/a.yml",
@@ -3186,6 +3254,28 @@ class DeclaredWriteTests(unittest.TestCase):
         self.write("tools/discover.py",
                    'api_write("POST", "%s/repos/o/patuh/issues" % base, {"title": "t"})\n')
         self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_root_with_no_tools_directory_reads_only_patuh_py(self):
+        bare = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, bare)
+        with open(os.path.join(bare, "patuh.py"), "w", encoding="utf-8") as f:
+            f.write("def api_get(url):\n    pass\n")
+        rep = patuh.Report()
+        patuh.check_declared_writes(rep, root=bare)
+        self.assertEqual(["PASS"], [s for _, s, c, _ in rep.rows if c == "declared-writes"])
+
+    def test_a_tools_entry_that_is_not_a_file_is_passed_over(self):
+        os.makedirs(os.path.join(self.root, "tools", "notes.py"))
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_registry_write_is_counted_as_its_own_kind(self):
+        self.write("tools/record.py", 'open("projects.json", "w")\n')
+        self.assertEqual(["PASS"], self.severities(self.run_check()))
+
+    def test_a_final_line_ending_in_a_backslash_is_still_returned(self):
+        lines = patuh._logical_lines("first \\\n")
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0][1].startswith("first "), lines)
 
     def test_a_write_to_another_repository_fails(self):
         self.write("tools/discover.py",
