@@ -538,12 +538,21 @@ GATE_FILES = (".c8rc.json", ".c8rc", ".c8rc.yml", "package.json", "tools/check.s
 # count: the list is the count, the probe is the check that the list stays true.
 GATES = {
     # A ratchet: a file that falls below its recorded count fails the run.
-    "bidik": "ratchet", "cabang": "ratchet", "jin": "ratchet",
-    "jumpa": "ratchet", "kokok": "ratchet", "menit": "ratchet", "onda": "ratchet",
-    "saku": "ratchet", "sapa": "ratchet", "simak": "ratchet", "tengok": "ratchet",
-    "kapan": "ratchet", "sapi": "ratchet", "unggah": "ratchet", "nada": "ratchet",
-    "sambung": "ratchet", "sanggup": "ratchet", "semestanya": "ratchet", "tagih": "ratchet",
-    "tampung": "ratchet",
+    "bidik": "ratchet",
+    # tools/coverage-gate.py: instructions, branches, functions and lines, all four at 100, with
+    # no exclusions, no ignore lists and no baseline to sit on. Nineteen of these were recorded
+    # as ratchets in the inventory of 2026-12-26 21:31 and corrected on 2026-12-27 by reading
+    # each repository's gate: every one of them runs this script, and only bidik ratchets.
+    "cabang": "tools/coverage-gate.py", "jin": "tools/coverage-gate.py",
+    "jumpa": "tools/coverage-gate.py", "kokok": "tools/coverage-gate.py",
+    "menit": "tools/coverage-gate.py", "onda": "tools/coverage-gate.py",
+    "saku": "tools/coverage-gate.py", "sapa": "tools/coverage-gate.py",
+    "simak": "tools/coverage-gate.py", "tengok": "tools/coverage-gate.py",
+    "kapan": "tools/coverage-gate.py", "sapi": "tools/coverage-gate.py",
+    "unggah": "tools/coverage-gate.py", "nada": "tools/coverage-gate.py",
+    "sambung": "tools/coverage-gate.py", "sanggup": "tools/coverage-gate.py",
+    "semestanya": "tools/coverage-gate.py", "tagih": "tools/coverage-gate.py",
+    "tampung": "tools/coverage-gate.py",
     # A threshold script that fails below 100.
     "bayang": "ci/check-coverage.py", "cacah": "ci/check-coverage.py",
     "mini-pycon-jkt-site": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
@@ -787,8 +796,10 @@ def probe_gate(owner, name, raw=None, get=None):
             manual = True
             first = "%s: %s -> %s" % (found[0], found[1][:110], found[2])
     if gate_workflows:
-        # Every workflow that carries this gate runs only on a dispatch: it fails when run,
-        # but nothing runs it on a push (jin, Irvan's ruling 2026-12-26 21:31).
+        # Every workflow that carries this gate runs only on a dispatch: it fails when run, but
+        # nothing runs it on a push. That is a finding about the repository, not a mechanism:
+        # tindak and tumbuh are the two it holds for (2026-12-27). jin was the first case and no
+        # longer is - its gate moved to every push to main on 2026-12-27.
         return True, True, first
     # A threshold kept in a config file is a gate: c8, nyc and coverage.py read it themselves
     # when the suite runs, so the exit lives in the tool rather than in the workflow.
