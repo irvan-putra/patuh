@@ -6316,6 +6316,42 @@ class SmallHelpers(unittest.TestCase):
         self.assertEqual(patuh.pil()[0], "ok")
         self.assertEqual(patuh.pil(), patuh._PIL, "the answer is remembered, not recomputed")
 
+class BadgeReading(unittest.TestCase):
+    """read_badge and icon_pixel_checks when the pixels are not a clean badge.
+
+    A masked-out badge, a badge made of noise, a font that is missing or is not
+    the pinned one: each is a state the weekly run can meet on a real icon, and
+    each has to end as a SKIP or a FAIL with its reason rather than a crash.
+    """
+
+    def test_no_text_pixels_at_all_reads_as_nothing_with_no_confidence(self):
+        self.assertEqual(patuh.read_badge(set(), 192, CONV, FONT), (None, 0.0))
+
+    def test_a_mask_that_is_noise_reads_as_nothing_rather_than_a_wrong_reading(self):
+        import random
+        rnd = random.Random(7)
+        mask = set((rnd.randrange(120, 180), rnd.randrange(150, 190)) for _ in range(400))
+        text, confidence = patuh.read_badge(mask, 192, CONV, FONT)
+        self.assertIsNone(text, "noise is not a badge character")
+        self.assertLess(confidence, 0.4)
+
+    def test_a_missing_pinned_font_skips_the_badge_reading(self):
+        from PIL import Image
+        img = make_family_icon("1.2.3")
+        out = patuh.icon_pixel_checks(img, "1.2.3", CONV,
+                                      os.path.join(os.path.dirname(FONT), "no-such-font.ttf"))
+        badge = [row for row in out if row[1] == "icon-badge-version"]
+        self.assertEqual(badge[0][0], None)
+        self.assertIn("pinned font missing", badge[0][2])
+
+    def test_a_font_that_is_not_the_pinned_one_fails(self):
+        img = make_family_icon("1.2.3")
+        out = patuh.icon_pixel_checks(img, "1.2.3", CONV, os.path.join(os.path.dirname(FONT), "..",
+                                                                     "conventions.json"))
+        badge = [row for row in out if row[1] == "icon-badge-version"]
+        self.assertEqual(badge[0][0], False)
+        self.assertIn("sha256 mismatch", badge[0][2])
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
