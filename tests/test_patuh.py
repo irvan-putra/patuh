@@ -6481,6 +6481,18 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(3, key.count("<li>"))
         self.assertLess(len(key), 200, "a key block, not a paragraph")
 
+    def test_the_page_credits_the_palette_under_the_chart(self):
+        # Irvan, app chat 2026-12-28 10:08: the colours are a published scheme and the page says
+        # so, linking the Kaji page that carries the sources and the measurements rather than
+        # the scheme's PDF.
+        page = self.mod.render(self.history)
+        self.assertIn("Colours: <a href=\"https://vanipy.com/kaji/colour-palettes/\">"
+                      "Paul Tol's muted qualitative scheme</a>, from Colour Schemes, "
+                      "SRON/EPS/TN/09-002, nine of the ten colours", page)
+        self.assertLess(page.index('class="bubbles"'), page.index('class="credit"'),
+                        "the credit sits under the chart")
+        self.assertNotIn("tol-colors", page.lower(), "the Kaji page is the reference, not the PDF")
+
     def test_every_row_has_a_cell_for_every_column(self):
         # Found 2026-12-27 00:10 on the served page: the rank and the point count shared one
         # cell, so the table promised six columns and drew five. The two columns that carried

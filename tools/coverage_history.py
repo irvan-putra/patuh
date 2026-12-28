@@ -617,6 +617,10 @@ def render(history, generated_at=None, judged=None, scheduled=None):
  ul.key li svg { display: block; flex: none; }
 
  .note { color: #555; font-size: .9rem; margin-top: 20px; max-width: 780px; }
+ /* Where the chart's colours come from: a reference under the chart, not a paragraph about it
+    (Irvan, app chat 2026-12-28 10:08). */
+ .credit { color: #777; font-size: .78rem; margin: 0 0 14px; max-width: 780px; }
+ .credit a { color: inherit; }
  /* When the newest point was recorded, right under the headline: a count that moves says
     since when (Irvan, app chat 2026-12-27 00:11). */
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
@@ -640,6 +644,7 @@ def render(history, generated_at=None, judged=None, scheduled=None):
 %(bubbles)s
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
+%(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
 %(scheduled)s
@@ -681,6 +686,11 @@ def render(history, generated_at=None, judged=None, scheduled=None):
                    'recorded samples" %(size)s'
                    'onerror="this.src=%(q)scoverage-bubbles.png%(q)s">'
                    '</figure>' % {"q": "'", "size": _chart_size()}),
+       "credit": ('<p class="credit">Colours: <a href="https://vanipy.com/kaji/colour-palettes/">'
+                  "Paul Tol's muted qualitative scheme</a>, from Colour Schemes, "
+                  "SRON/EPS/TN/09-002, nine of the ten colours, chosen so the closest pair is as "
+                  "far apart as the measurements allow across normal vision and the three "
+                  "colour-blindnesses.</p>"),
        "tests_nogate": ("Tests but no coverage gate, which is a different finding: %s." %
                         ", ".join(ungated_with_tests)) if ungated_with_tests else "",
        "gatefallback": "",
