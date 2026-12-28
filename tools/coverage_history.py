@@ -538,15 +538,17 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
     # One alphabetical list of every repository, with its state in the Latest column: the page's
     # rule, not one build's (Irvan, 28 December 2026 16:25).
     listed = sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured})
-    # The headline counts his repositories, not the registry's rows. A reader checks the number
-    # against GitHub, so the main figure is the public ones and the private ones are named
-    # separately (Irvan, 28 December 2026 16:38: the registry read 97 while GitHub had 94 public,
-    # because one repository was listed twice and two are private).
+    # The page counts public repositories and says nothing about the others (Irvan, 28 December
+    # 2026 16:58: "He does not want private repositories mentioned at all"). So the registry's
+    # public flag decides the row set as well as the headline: a private repository is not a row
+    # and not a word on this page. A name GitHub no longer answers to itself, like the old name of
+    # a renamed repository, is not in the registry's public set either, so it leaves with them.
     public_names = None
     if registry is not None:
         public_names = {e.get("repo") for e in registry if e.get("public")}
+    if public_names is not None:
+        listed = [r for r in listed if r in public_names]
     counted = [r for r in listed if public_names is None or r in public_names]
-    private_listed = [r for r in listed if public_names is not None and r not in public_names]
     hundred_counted = [r for r in at_hundred if r in counted]
     gate_counted = [r for r in gated if r in counted]
     stamp = build_stamp(generated_at)
@@ -675,7 +677,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 %(shapes)s
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> %(what)srepositories are at 100%% lines.
-%(with_gate)d of the %(total)d have a coverage gate.%(private)s</p>
+%(with_gate)d of the %(total)d have a coverage gate.</p>
 <p class="stamp">%(newest)s</p>
 %(scheduled)s
 <p class="stamp">%(probe)s</p>
@@ -699,9 +701,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 """ % {"hundred": len(hundred_counted), "total": len(counted),
        "what": "public " if public_names is not None else "",
        "with_gate": len(gate_counted),
-       "private": (" Private %s counted separately: %s." % (
-           "repository is" if len(private_listed) == 1 else "repositories are",
-           ", ".join(private_listed))) if private_listed else "",
        "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
@@ -857,7 +856,7 @@ GATES = {
     "menit": "tools/coverage-gate.py", "onda": "tools/coverage-gate.py",
     "saku": "tools/coverage-gate.py", "sapa": "tools/coverage-gate.py",
     "simak": "tools/coverage-gate.py", "tengok": "tools/coverage-gate.py",
-    "kapan": "tools/coverage-gate.py", "sapi": "tools/coverage-gate.py",
+    "kapan": "tools/coverage-gate.py",
     "unggah": "tools/coverage-gate.py", "nada": "tools/coverage-gate.py",
     "sambung": "tools/coverage-gate.py", "sanggup": "tools/coverage-gate.py",
     "semestanya": "tools/coverage-gate.py", "tagih": "tools/coverage-gate.py",

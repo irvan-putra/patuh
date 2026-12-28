@@ -6224,10 +6224,14 @@ class CoverageHistoryTests(unittest.TestCase):
 
     # The gate list is the count and the probe is the check (Irvan, 2026-12-26 21:26: the
     # probe counted 25, the inventory 45, the page drew 30 points for one set).
-    def test_the_gate_list_holds_the_inventory_of_forty_five(self):
-        self.assertEqual(45, len(self.mod.GATES))
+    def test_the_gate_list_holds_the_inventory_of_forty_four(self):
+        # Forty five until 28 December 2026, when sapi left: it is ajuk's old name, GitHub answers
+        # it with a redirect to ajuk, and a gate entry under a name nothing answers to put a
+        # second, private-looking row on the page.
+        self.assertEqual(44, len(self.mod.GATES))
         self.assertTrue(all(self.mod.GATES.values()), "every entry names its mechanism")
-        self.assertEqual(45, len(set(self.mod.GATES)))
+        self.assertEqual(44, len(set(self.mod.GATES)))
+        self.assertNotIn("sapi", self.mod.GATES)
 
     def test_a_pending_entry_says_why_there_is_no_point(self):
         # Irvan, app chat 2026-12-26 22:49: a red gate records nothing, and the page says so

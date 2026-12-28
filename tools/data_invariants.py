@@ -93,7 +93,7 @@ def _moment(text):
         return None
 
 
-def coverage_history_problems(doc):
+def coverage_history_problems(doc, registry=None):
     """Invariants for `coverage-history.json`, the page's aggregate.
 
     1. Every point names a repository and a run id: a point without either cannot be
@@ -110,6 +110,10 @@ def coverage_history_problems(doc):
     6. A point claims no more covered lines than total lines.
     7. No point was read after the file was aggregated: `aggregated_at` is not earlier than any
        point's `run_at`. A point from the future would sort to the top of a sparkline.
+    8. Every name the gate lists mention is a repository the registry still has. A name left
+       behind by a rename is not a second repository: `sapi` was `ajuk`'s old name and the page
+       listed it as a separate, private one (28 December 2026 16:58). Given the registry's names,
+       a gate list naming anything else is a name nothing answers to.
     """
     problems = []
     points = doc.get("points")
@@ -161,6 +165,15 @@ def coverage_history_problems(doc):
     both = sorted(set(doc.get("gate_unread") or []) & set(doc.get("gate_unasked") or []))
     if both:
         problems.append("gate_unread and gate_unasked both name %s" % ", ".join(both))
+    if registry is not None:
+        for field in ("gated", "gate_unread", "gate_unasked"):
+            names = doc.get(field) or {}
+            if isinstance(names, dict):
+                names = list(names)
+            stray = sorted(set(names) - set(registry))
+            if stray:
+                problems.append("%s names repositories the registry does not have: %s"
+                                % (field, ", ".join(stray)))
     unknown = sorted(set(doc.get("gate_unread") or []) - set(gated))
     if unknown:
         problems.append("gate_unread names repositories the probe never answered for: %s"
@@ -241,7 +254,19 @@ def check(subject, path=None, exists=None):
         raise FileNotFoundError("this subject is another repository's file; pass --path")
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
-    return spec["check"](doc, exists=exists) if subject == "registry" else spec["check"](doc), path
+    if subject == "registry":
+        return spec["check"](doc, exists=exists), path
+    if subject == "coverage-history":
+        # The registry next to the file is what "registered" means; without it this one invariant
+        # is skipped rather than guessed, and the others still run.
+        names = None
+        try:
+            with open(os.path.join(os.path.dirname(path) or ".", "projects.json"), encoding="utf-8") as f:
+                names = {e.get("repo") for e in (json.load(f).get("projects") or [])}
+        except (OSError, ValueError):
+            names = None
+        return spec["check"](doc, registry=names), path
+    return spec["check"](doc), path
 
 
 def main(argv=None):
