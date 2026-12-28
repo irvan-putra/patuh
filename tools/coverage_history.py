@@ -629,7 +629,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
     ends. --topline-h is its height, and the table's own sticky head starts below that, so the two
     never sit on each other (Irvan, 28 December 2026 16:24 and 17:00: the line was scrolling away
     with the title because it lived in an ordinary flex row). */
- :root { --topline-h: 30px; }
+ :root { --topline-h: 41px; }
  .top { position: sticky; top: 0; z-index: 5; background: #fff;
         display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px;
         min-height: var(--topline-h); box-sizing: border-box;
@@ -683,7 +683,11 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    table { max-width: none; }
    th, td { padding: 3px 4px; font-size: .78rem; }
    thead th { white-space: normal; line-height: 1.15; }
-   :root { --topline-h: 34px; }
+   /* Measured, not guessed: at 411 and at 360 the title and the updated line take two rows and
+      the block is 58.6px tall, so the table's head sticks at 59 and not at the desktop 41. The
+      first values (30 and 34) were too short and the head overlapped the line by 10px on a wide
+      window and 25px on a phone (28 December 2026 17:08). */
+   :root { --topline-h: 59px; }
    .top { padding: 3px 0 4px; }
    .spark-cell { width: auto; }
    .spark { width: 100%%; max-width: 92px; height: auto; }
