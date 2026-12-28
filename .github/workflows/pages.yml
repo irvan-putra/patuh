@@ -16,11 +16,12 @@ on:
     workflows: ["patuh consistency check", "patuh repo discovery"]
     types: [completed]
   push:
-    # Two runs finishing together used to race for coverage-history.json; one
-    # writer at a time, so the second waits instead of losing its point.
-    concurrency:
-      group: coverage-record-${{ github.repository }}
-      cancel-in-progress: false
+    # No concurrency key here. 95fad77b put one inside this trigger to give the coverage
+    # record "one writer at a time", and a push trigger has no concurrency field: GitHub
+    # rejected the whole file, so every run of this workflow from 14:16 WIB on 28 December
+    # failed with no jobs and the page stopped publishing. The writer it meant is
+    # aggregate-coverage.yml, which already carries exactly that group with
+    # cancel-in-progress false; nothing needs to be repeated here.
     branches: [main]
     paths:
       - "patuh.py"
