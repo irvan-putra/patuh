@@ -21,6 +21,7 @@ reads the network: "the entry still exists" is answered by the caller, which is 
 tests stub GitHub without the check ever reaching it.
 """
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -82,6 +83,16 @@ def registry_problems(doc, exists=None):
     return problems
 
 
+def _moment(text):
+    """An ISO instant from the file, or None when it is not one."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
 def coverage_history_problems(doc):
     """Invariants for `coverage-history.json`, the page's aggregate.
 
@@ -94,6 +105,11 @@ def coverage_history_problems(doc):
        averages wrong without failing.
     4. `gated`, `gate_unread` and `gate_unasked` name no repository twice and do not
        contradict each other about the same one.
+    5. A percentage lies between 0 and 100: a 130% line figure is a parse that went wrong, and
+       the page averages these, so one broken point moves a number nobody looks at again.
+    6. A point claims no more covered lines than total lines.
+    7. No point was read after the file was aggregated: `aggregated_at` is not earlier than any
+       point's `run_at`. A point from the future would sort to the top of a sparkline.
     """
     problems = []
     points = doc.get("points")
@@ -119,6 +135,24 @@ def coverage_history_problems(doc):
             if value is not None and not isinstance(value, (int, float)):
                 problems.append("%r run %s has a non-numeric %s: %r"
                                 % (repo, run_id, field, value))
+        for field in ("lines", "statements", "branches", "functions"):
+            value = point.get(field)
+            if isinstance(value, (int, float)) and not 0 <= value <= 100:
+                problems.append("%r run %s has a %s outside 0-100: %r"
+                                % (repo, run_id, field, value))
+        covered, total = point.get("lines_covered"), point.get("lines_total")
+        if isinstance(covered, int) and isinstance(total, int) and covered > total:
+            problems.append("%r run %s covers %d of %d lines"
+                            % (repo, run_id, covered, total))
+        run_at = _moment(point.get("run_at"))
+        if point.get("run_at") and run_at is None:
+            problems.append("%r run %s has an unreadable run_at: %r"
+                            % (repo, run_id, point.get("run_at")))
+        elif run_at is not None:
+            read_at = _moment(doc.get("aggregated_at"))
+            if read_at is not None and run_at > read_at:
+                problems.append("%r run %s was read at %s, after the file was aggregated at %s"
+                                % (repo, run_id, point.get("run_at"), doc.get("aggregated_at")))
     gated = doc.get("gated") or {}
     for field in ("gate_unread", "gate_unasked"):
         names = doc.get(field) or []

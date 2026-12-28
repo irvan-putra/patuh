@@ -6744,6 +6744,36 @@ class CoverageHistoryTests(unittest.TestCase):
                             for p in problems),
                         "refused without naming the value that broke it: %r" % (problems,))
 
+    def test_a_coverage_point_outside_its_own_bounds_is_refused(self):
+        # Second pass over coverage-history.json (28 December 2026 16:52): the first pass held a
+        # point to a name, a run id and a number, and said nothing about the number's range or its
+        # date. The page averages these, so one point at 130% or one dated after the aggregate
+        # moves a figure nobody reads again.
+        good = {
+            "aggregated_at": "2026-12-28T09:22:13Z",
+            "points": [{"repo": "daya", "run_id": "52257514637", "run_at": "2026-12-28T08:32:58Z",
+                        "statements": 100.0, "branches": None, "functions": None, "lines": 100.0,
+                        "lines_covered": 810, "lines_total": 810, "source": "repo"}],
+            "gated": {}, "gate_unread": [], "gate_unasked": [],
+        }
+        self.assertEqual([], self.invariants.coverage_history_problems(good), "the real shape passes")
+        faults = {
+            "a percentage above 100": lambda d: d["points"][0].update({"lines": 130.0}),
+            "a negative percentage": lambda d: d["points"][0].update({"statements": -1.0}),
+            "more covered lines than total": lambda d: d["points"][0].update(
+                {"lines_covered": 900, "lines_total": 810}),
+            "a point read after the aggregate": lambda d: d["points"][0].update(
+                {"run_at": "2099-01-01T00:00:00Z"}),
+            "an unreadable run_at": lambda d: d["points"][0].update({"run_at": "last tuesday"}),
+        }
+        for label, mutate in faults.items():
+            doc = json.loads(json.dumps(good))
+            mutate(doc)
+            problems = self.invariants.coverage_history_problems(doc)
+            self.assertTrue(problems, "%s was accepted" % label)
+            self.assertTrue(any("daya" in p for p in problems),
+                            "%s was refused without naming the point: %r" % (label, problems))
+
     def test_ambang_s_twin_house_facts_each_name_a_source_line_and_a_value(self):
         # ambang draws its worked example from numbers copied out of another repository, and the
         # page's whole claim is that they are copied rather than measured: a fact with no source
