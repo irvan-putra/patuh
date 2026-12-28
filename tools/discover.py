@@ -13,7 +13,7 @@ on its own; Irvan gets the first word on what a new project is (WhatsApp
 2026-11-23 13:13). The weekly patuh.yml run stays the loud backstop: an
 unregistered repo fails registry-missing there.
 
-Runs daily via .github/workflows/discover.yml and on demand. Needs the
+Runs hourly via .github/workflows/discover.yml and on demand. Needs the
 run's own GITHUB_TOKEN, with issues:write on this repository and
 actions:read for the scheduled-run catch-up.
 """

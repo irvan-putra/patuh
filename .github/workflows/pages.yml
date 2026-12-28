@@ -8,7 +8,12 @@ name: patuh report page
 
 on:
   workflow_run:
-    workflows: ["patuh consistency check"]
+    # Discovery registers a new public repository by committing projects.json, and it pushes
+    # that commit with the run's own GITHUB_TOKEN. A push made with that token starts no
+    # workflow, so without this the row a registration creates would wait for this workflow's
+    # own daily build, which is the second half of "the page does not pick up new repositories"
+    # (Irvan, 28 December 2026 15:03). The consistency check is here for the same reason.
+    workflows: ["patuh consistency check", "patuh repo discovery"]
     types: [completed]
   push:
     # Two runs finishing together used to race for coverage-history.json; one
