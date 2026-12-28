@@ -1932,8 +1932,16 @@ def repo_commit_messages(owner, repo, workdir, url=None):
             return []
         first = (out.stderr or "").strip().splitlines()
         raise RuntimeError((first[0][:200] if first else "git log failed"))
+    return _commit_records(out.stdout)
+
+
+COMMIT_LOG_FORMAT = "%H%x1f%an%x1f%ae%x1f%aI%x1f%cI%x1f%s%x1f%b%x1e"
+
+
+def _commit_records(text):
+    """The commits in one git log written with COMMIT_LOG_FORMAT."""
     commits = []
-    for record in out.stdout.split("\x1e"):
+    for record in text.split("\x1e"):
         if not record.strip():
             continue
         parts = (record.lstrip("\n").split("\x1f") + [""] * 7)[:7]
@@ -1941,6 +1949,25 @@ def repo_commit_messages(owner, repo, workdir, url=None):
                         "author_date": parts[3], "date": parts[4],
                         "subject": parts[5].strip(), "body": parts[6].strip()})
     return commits
+
+
+def clone_commit_messages(clone):
+    """Every commit's subject and body, read from a clone the gate already has.
+
+    The registry path clones a repository of its own to read its history; the
+    per-repository gate is handed the checkout it is judging, so reading the
+    same history costs one `git log` and no clone at all. That is what makes it
+    affordable to judge commit kinds on every push rather than in a later
+    registry run (2026-12-29: `fix:` landed on bendang with every gate green,
+    because the per-repository gate never ran the check)."""
+    out = subprocess.run(["git", "-C", clone, "log", "--all", "--format=" + COMMIT_LOG_FORMAT],
+                         capture_output=True, text=True, timeout=900)
+    if out.returncode != 0:
+        if "does not have any commits" in (out.stderr or ""):
+            return []
+        first = (out.stderr or "").strip().splitlines()
+        raise RuntimeError((first[0][:200] if first else "git log failed"))
+    return _commit_records(out.stdout)
 
 
 def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rule=None):
@@ -2617,6 +2644,13 @@ def check_source_tree(rep, proj, conv, workdir, offline):
     merged.update(local)
 
     check_repo_hygiene(rep, merged, clone, conv, offline)
+    # The kind of work a commit is, judged where the commit is pushed rather
+    # than in a later registry run: a rule enforced somewhere other than where
+    # the mistake is made is not enforced (2026-12-29, `fix:` on bendang).
+    check_commit_type(rep, [offline_repo_entry(proj["repo"], [proj])],
+                      conv.get("commit_type", {"owner": conv["owner"]}), workdir,
+                      vocabulary=conv.get("vocabulary"),
+                      log=lambda owner, name, wd: clone_commit_messages(clone))
     check_local_checks(rep, merged, clone, conv)
     check_naming(rep, merged, conv)
     check_test_paths(rep, merged, clone, conv)

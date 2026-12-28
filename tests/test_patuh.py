@@ -4069,6 +4069,42 @@ class CommitTypeTests(unittest.TestCase):
         rep = self.run_check([self.commit("chore(deps): bump", author=("dependabot[bot]", "bot@github"))])
         self.assertEqual(["PASS"], self.severities(rep))
 
+    def clone_with(self, subjects):
+        """A clone with one commit per subject, read the way the per-repository
+        gate reads the checkout it was handed."""
+        d = tempfile.mkdtemp()
+        env = dict(os.environ, GIT_AUTHOR_NAME="Irvan Putra", GIT_AUTHOR_EMAIL="irvan.putra@gmail.com",
+                   GIT_COMMITTER_NAME="Irvan Putra", GIT_COMMITTER_EMAIL="irvan.putra@gmail.com",
+                   GIT_AUTHOR_DATE="2026-12-29T02:00:00+07:00",
+                   GIT_COMMITTER_DATE="2026-12-29T02:00:00+07:00")
+        subprocess.run(["git", "init", "-q", "-b", "main", d], check=True)
+        for i, subject in enumerate(subjects):
+            pathlib.Path(d, "f%d" % i).write_text("x")
+            subprocess.run(["git", "-C", d, "add", "."], check=True)
+            subprocess.run(["git", "-C", d, "commit", "-q", "-m", subject], check=True, env=env)
+        return d
+
+    def run_on_clone(self, clone):
+        rep = patuh.Report()
+        patuh.check_commit_type(rep, [{"name": "patuh"}], self.RULE, "/tmp",
+                                vocabulary=self.VOCAB,
+                                log=lambda owner, name, workdir: patuh.clone_commit_messages(clone))
+        return rep
+
+    def test_a_wrong_kind_fails_the_repository_gate(self):
+        """`fix:` is not one of the six, and it landed green on 2026-12-29
+        because only the registry run judged kinds. The per-repository gate
+        reads the clone it already has and refuses it here."""
+        rep = self.run_on_clone(self.clone_with(["bug: one thing (#1)", "fix: another thing (#2)"]))
+        self.assertIn("FAIL", self.severities(rep))
+        self.assertIn("fix: another thing", " ".join(m for _, _, c, m in rep.rows if c == "commit-type"))
+
+    def test_every_kind_from_the_vocabulary_passes_the_repository_gate(self):
+        rep = self.run_on_clone(self.clone_with(
+            ["bug: one (#1)", "feature: two (#2)", "test: three (#3)",
+             "docs: four (#4)", "chore: five (#5)", "refactor: six (#6)"]))
+        self.assertEqual(["PASS"], self.severities(rep))
+
     def test_a_merge_commit_is_exempt(self):
         rep = self.run_check([self.commit("Merge pull request #9 from x/y")])
         self.assertEqual(["PASS"], self.severities(rep))
