@@ -550,7 +550,8 @@ def render(history, generated_at=None, judged=None, scheduled=None):
     # (28 December 2026 16:25). The rule is the page's, not today's fix: alphabetical, one list,
     # every repository in it, and a state in the column that carries state. A later grouping may
     # not move a row out of alphabetical order - tests/test_patuh.py fails if it does.
-    for repo in sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured}):
+    listed = sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured})
+    for repo in listed:
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")
@@ -660,7 +661,8 @@ def render(history, generated_at=None, judged=None, scheduled=None):
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
 %(credit)s
-<p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
+<p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
+%(with_gate)d of the %(total)d have a coverage gate.</p>
 <p class="stamp">%(newest)s</p>
 %(scheduled)s
 <p class="stamp">%(probe)s</p>
@@ -681,7 +683,8 @@ def render(history, generated_at=None, judged=None, scheduled=None):
 <p class="note">%(gatefallback)s</p>
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
-""" % {"hundred": len(at_hundred), "total": len(every), "rows": "\n".join(rows) or
+""" % {"hundred": len(at_hundred), "total": len(listed), "with_gate": len(gated),
+       "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",

@@ -5777,16 +5777,20 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("99.0%", row, "and still shows the figure")
 
     def test_the_count_at_the_top_is_against_every_repository_not_only_the_gated_ones(self):
-        # Irvan, 2026-12-27 14:05: the headline reads against everything he owns, so a repository
-        # with no gate is in the denominator and one the probe could not read is not.
+        # Irvan, 2026-12-28 16:27: the denominator is the repository set the page lists, all of
+        # them, so a repository with no gate counts in the total rather than dropping out of the
+        # sum. That supersedes the 2026-12-27 rule that left an unreadable repository out of the
+        # count: the page lists it, so it is in the total, and its row says why it has no figure.
         self.history["gated"] = {"kemas": True, "tuju": True, "tumpuk": False, "kostum": False}
         self.history["gate_unread"] = ["kaca"]
         self.history["points"] = [self.point(repo="kemas", run_id=1, lines=100.0),
                                   self.point(repo="tuju", run_id=1, lines=99.5)]
         page = self.mod.render(self.history)
-        self.assertIn("<strong>1 of 4</strong>", page,
-                      "four answered repositories, the unread one left out of the count")
+        self.assertIn("<strong>1 of 5</strong>", page,
+                      "every repository the page lists is in the denominator")
         self.assertIn("repositories are at 100% lines", page)
+        self.assertIn("2 of the 5 have a coverage gate", page,
+                      "how many have a gate at all is its own number, with its own words")
 
     def test_the_headline_says_when_the_newest_point_was_recorded(self):
         # Irvan, app chat 2026-12-27 00:11: a count that moves says since when. WIB is UTC+7.
@@ -6526,8 +6530,8 @@ class CoverageHistoryTests(unittest.TestCase):
         row = page[start:page.index("</tr>", start)]
         self.assertIn("not yet checked", row)
         self.assertNotIn("no coverage gate", row, "no answer is not the same as no gate")
-        self.assertIn("0 of 1</strong> repositories are at 100% lines.", page,
-                      "and it is not in the total")
+        self.assertIn("0 of 2</strong> repositories are at 100% lines.", page,
+                      "and it counts in the total: the page lists every repository it knows")
 
     def test_the_table_is_one_alphabetical_list_of_every_repository(self):
         # The page had the probed repositories alphabetically and then a second block of "not yet
@@ -6551,6 +6555,27 @@ class CoverageHistoryTests(unittest.TestCase):
         for repo in ("ambang", "kawung", "sabet"):
             row = [r for r in rows if "github.com/irvan-putra/%s\"" % repo in r][0]
             self.assertIn("not yet checked", row, "its state is in the Latest column, not a block")
+
+    def test_the_denominator_the_row_count_and_the_repositories_agree(self):
+        # Irvan, 2026-12-28 16:27: the headline said "27 of 89" while he has 94 public
+        # repositories, because 89 was the registry's count and the five newest were missing from
+        # it. The denominator must be the set the page lists, so these three numbers agree: the
+        # denominator in the sentence, the number of rows, and the repositories the page knows.
+        self.history["gated"] = {"ayak": True, "bendang": False, "kemas": True}
+        self.history["gate_unasked"] = ["ambang", "sabet"]
+        self.history["gate_unread"] = ["kawung"]
+        self.history["points"] = [self.point(repo="kemas", lines=100.0)]
+        page = self.mod.render(self.history)
+        rows = __import__("re").findall(r"<tr role=\"row\"><th scope=\"row\".*?</tr>", page,
+                                        __import__("re").S)
+        known = {"ayak", "bendang", "kemas", "ambang", "sabet", "kawung"}
+        match = __import__("re").search(r"<strong>\d+ of (\d+)</strong> repositories", page)
+        self.assertIsNotNone(match, "the headline carries a denominator")
+        self.assertEqual(len(known), int(match.group(1)),
+                         "the denominator is the repository set the page lists")
+        self.assertEqual(len(known), len(rows), "and one row per repository")
+        self.assertIn("2 of the 6 have a coverage gate", page,
+                      "the gate count is separate and uses its own words")
 
     def test_a_stale_aggregate_fails_the_page_build_and_names_the_aggregate_job(self):
         # The page renders the aggregate, so an old one is the scheduled job's fault and not the
