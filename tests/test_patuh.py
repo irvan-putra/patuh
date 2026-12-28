@@ -11,8 +11,10 @@ import base64
 import contextlib
 import datetime
 import io
+import itertools
 import hashlib
 import json
+import math
 import os
 import time
 import pathlib
@@ -4139,14 +4141,15 @@ class CoverageBubbleTests(unittest.TestCase):
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
 
-    def test_the_pie_is_sliced_by_language_bytes_in_githubs_colours(self):
+    def test_the_pie_is_sliced_by_language_bytes_in_the_palettes_colours(self):
         parts = self.mod.slices({"Kotlin": 750, "Python": 250})
         self.assertEqual(2, len(parts))
-        self.assertEqual("#A97BFF", parts[0][0])
+        self.assertEqual(self.mod.PALETTE["teal"]["light"], parts[0][0], "Kotlin's slot")
         self.assertAlmostEqual(0.75, parts[0][1])
 
     def test_a_single_language_repository_is_one_slice(self):
-        self.assertEqual([("#3572A5", 1.0)], self.mod.slices({"Python": 10}))
+        self.assertEqual([(self.mod.PALETTE["green"]["light"], 1.0)],
+                         self.mod.slices({"Python": 10}))
 
     def test_an_unknown_language_takes_the_other_colour(self):
         self.assertEqual(self.mod.OTHER, self.mod.slices({"Whitespace": 5})[0][0])
@@ -4163,7 +4166,8 @@ class CoverageBubbleTests(unittest.TestCase):
         counts = {"HTML": 900, "Kotlin": 500, "Pkl": 40, "Nim": 20}
         palette = self.mod.palette_for(counts)
         self.assertEqual({"HTML", "Kotlin", "Pkl", "Nim"}, set(palette))
-        self.assertEqual("#e34c26", palette["HTML"], "GitHub's colour is kept where it has one")
+        self.assertEqual(self.mod.PALETTE["orange"]["dark"], palette["HTML"],
+                         "a language is drawn in the slot the palette gives it")
         self.assertEqual(self.mod.EXTRA_COLOURS[0], palette["Nim"],
                          "an unnamed language takes the stated order, by name")
         self.assertNotEqual(palette["Pkl"], palette["Nim"],
@@ -4173,6 +4177,139 @@ class CoverageBubbleTests(unittest.TestCase):
         parts = self.mod.slices({"Pkl": 1, "Nim": 1, "HTML": 2}, palette)
         self.assertEqual({palette["Pkl"], palette["Nim"], palette["HTML"]},
                          {colour for colour, _ in parts})
+
+    # Irvan, app chat 2026-12-28 08:26: the languages pie's segments sat too close in hue to tell
+    # apart, and the palette that replaced them is measured here rather than described in a
+    # comment. Hue is the first channel; where two slices land on one lightness the separation
+    # a deuteranope or protanope still has is the second, and both numbers are held.
+    @staticmethod
+    def _lab(colour):
+        def lin(c):
+            c = c / 255.0
+            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        r, g, b = (lin(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
+        x = r * 0.4124564 + g * 0.3575761 + b * 0.1804375
+        y = r * 0.2126729 + g * 0.7151522 + b * 0.0721750
+        z = r * 0.0193339 + g * 0.1191920 + b * 0.9503041
+
+        def f(t):
+            return t ** (1 / 3) if t > (6 / 29) ** 3 else t / (3 * (6 / 29) ** 2) + 4 / 29
+        fx, fy, fz = f(x / 0.95047), f(y), f(z / 1.08883)
+        return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+
+    def _seen_as(self, colour, kind):
+        """A colour as a deuteranope or a protanope sees it (Machado, Oliveira and Fernandes)."""
+        m = {"deuter": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413),
+                        (-0.011820, 0.042940, 0.968881)),
+             "protan": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216),
+                        (-0.003882, -0.048116, 1.051998))}[kind]
+
+        def lin(c):
+            c = c / 255.0
+            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+        def enc(v):
+            v = max(0.0, min(1.0, v))
+            return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+        rgb = [lin(int(colour[i:i + 2], 16)) for i in (1, 3, 5)]
+        out = [m[i][0] * rgb[0] + m[i][1] * rgb[1] + m[i][2] * rgb[2] for i in range(3)]
+        return "#%02x%02x%02x" % tuple(int(round(enc(v) * 255)) for v in out)
+
+    def _hue(self, colour):
+        _, a, b = self._lab(colour)
+        return math.degrees(math.atan2(b, a)) % 360
+
+    def _hue_gap(self, one, other):
+        gap = abs(self._hue(one) - self._hue(other)) % 360
+        return min(gap, 360 - gap)
+
+    def _separation(self, one, other):
+        """The colour difference a colour-blind reader keeps: the worse of the two kinds."""
+        return min(math.dist(self._lab(self._seen_as(one, kind)),
+                             self._lab(self._seen_as(other, kind)))
+                   for kind in ("deuter", "protan"))
+
+    def test_the_palette_is_eight_families_three_lightnesses_apart(self):
+        palette = self.mod.PALETTE
+        self.assertEqual(8, len(palette), "eight families, which is what the pies need")
+        for family, levels in palette.items():
+            self.assertEqual({"dark", "mid", "light"}, set(levels), family)
+            lightness = [self._lab(levels[l])[0] for l in ("dark", "mid", "light")]
+            self.assertGreaterEqual(min(lightness[1] - lightness[0], lightness[2] - lightness[1]),
+                                    10, "%s's levels are told apart by lightness" % family)
+        hues = [self._hue(levels["dark"]) for levels in palette.values()]
+        for one, other in itertools.combinations(hues, 2):
+            gap = min(abs(one - other) % 360, 360 - abs(one - other) % 360)
+            self.assertGreaterEqual(gap, 40, "two families sit too close in hue to tell apart")
+        colours = {c for levels in palette.values() for c in levels.values()}
+        self.assertEqual(24, len(colours), "twenty-four colours, no two the same")
+
+    def test_no_two_touching_slices_share_a_hue_family(self):
+        with open(os.path.join(patuh.REPO_DIR, "coverage-history.json")) as f:
+            history = json.load(f)
+        languages = history.get("languages", {})
+        recorded = {name for entry in languages.values()
+                    for name in (((entry or {}).get("bytes")) or {})}
+        self.assertEqual(set(), recorded - set(self.mod.LANGUAGE_SLOTS),
+                         "every language in the data has a palette slot")
+        gaps, seps, touching = [], [], 0
+        for repo, entry in languages.items():
+            bytes_by = (entry or {}).get("bytes") or {}
+            order = [name for name, _ in sorted(bytes_by.items(), key=lambda kv: (-kv[1], kv[0]))]
+            for one, other in zip(order, order[1:] + order[:1]):
+                self.assertNotEqual(self.mod.LANGUAGE_SLOTS[one][0],
+                                    self.mod.LANGUAGE_SLOTS[other][0],
+                                    "%s: %s and %s touch in one family" % (repo, one, other))
+                gaps.append(self._hue_gap(self.mod.slot_colour(one), self.mod.slot_colour(other)))
+                seps.append(self._separation(self.mod.slot_colour(one),
+                                             self.mod.slot_colour(other)))
+                touching += 1
+        self.assertGreaterEqual(touching, 20, "the recorded data still has pies to check")
+        self.assertGreaterEqual(min(gaps), 40, "the closest two touching slices in hue")
+        self.assertGreaterEqual(min(seps), 18,
+                                "the closest two touching slices as a colour-blind reader sees them")
+
+    def test_a_language_added_tomorrow_does_not_move_one_that_is_drawn(self):
+        before = self.mod.palette_for({"HTML": 1, "Python": 1})
+        after = self.mod.palette_for({"HTML": 1, "Python": 1, "Nim": 1})
+        self.assertEqual(before["HTML"], after["HTML"])
+        self.assertEqual(before["Python"], after["Python"])
+        self.assertNotIn(after["Nim"], before.values(), "and it takes a colour nobody has")
+
+    def test_a_boundary_between_two_slices_is_drawn_white(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (40, 40), "white")
+        d = ImageDraw.Draw(img)
+        one, other = self.mod.PALETTE["red"]["dark"], self.mod.PALETTE["teal"]["dark"]
+        self.mod.draw_pie(d, 20, 20, 12, [(one, 0.5), (other, 0.5)], None)
+        self.assertEqual((255, 255, 255), img.getpixel((20, 12)),
+                         "the boundary between the halves is drawn")
+        self.assertEqual(tuple(int(one[i:i + 2], 16) for i in (1, 3, 5)),
+                         img.getpixel((25, 20)), "and the slices are not")
+        self.assertEqual(tuple(int(other[i:i + 2], 16) for i in (1, 3, 5)),
+                         img.getpixel((15, 20)))
+
+    def test_the_smallest_bubbles_get_no_boundary_line(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (40, 40), "white")
+        d = ImageDraw.Draw(img)
+        one, other = self.mod.PALETTE["red"]["dark"], self.mod.PALETTE["teal"]["dark"]
+        self.mod.draw_pie(d, 20, 20, 5, [(one, 0.5), (other, 0.5)], None)
+        self.assertNotIn((255, 255, 255), [img.getpixel((20, 17)), img.getpixel((20, 23))],
+                         "a line that wide would be most of a five-pixel bubble")
+
+    def test_a_sliver_keeps_its_pixel_instead_of_being_lined_away(self):
+        # kaji's pie is 98% HTML: a line on each side of the 2% JavaScript sliver erased it and
+        # the pie read as a white gap beside the purple (seen 2026-12-28 08:36).
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (40, 40), "white")
+        d = ImageDraw.Draw(img)
+        one, other = self.mod.PALETTE["purple"]["dark"], self.mod.PALETTE["teal"]["light"]
+        self.mod.draw_pie(d, 20, 20, 12, [(one, 0.98), (other, 0.02)], None)
+        fill = tuple(int(one[i:i + 2], 16) for i in (1, 3, 5))
+        self.assertNotEqual((255, 255, 255), img.getpixel((20, 12)),
+                            "no line where it would be most of a slice")
+        self.assertEqual(fill, img.getpixel((26, 20)), "the 98% slice is still one colour")
 
     def test_a_frame_that_shows_nothing_new_is_dropped(self):
         # Irvan, app chat 2026-12-27 00:42: thirteen identical frames held one picture for

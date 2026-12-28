@@ -4,7 +4,7 @@
 Irvan, app chat 2026-12-26 19:50, 19:54 and 19:55: a Gapminder-style bubble chart
 as the page's first view. Vertical is coverage, horizontal is commits in the last
 thirty days, bubble size is the lines of code the repository records, the bubble
-itself is a pie of its languages in GitHub's own colours, and the ring around it is
+itself is a pie of its languages in one fixed colour per language, and the ring around it is
 the gate: green passing, red failing, grey for a gate with no point yet. It plays as
 a looping GIF over every recorded sample, with the still frame beside it, and a grey
 band underneath for the repositories with a gate and nothing measured.
@@ -40,37 +40,73 @@ Y_MIN, Y_MAX = 1, 10000
 X_MAX = 20
 ACTIVITY_DAYS = 30
 
-# GitHub's linguist colours, for the languages these repositories actually use.
-LINGUIST = {
-    "Kotlin": "#A97BFF", "Java": "#b07219", "Python": "#3572A5", "TypeScript": "#3178c6",
-    "JavaScript": "#f1e05a", "HTML": "#e34c26", "CSS": "#563d7c", "SCSS": "#c6538c",
-    "Shell": "#89e051", "Dart": "#00B4AB", "Go": "#00ADD8", "Ruby": "#701516",
-    "C": "#555555", "C++": "#f34b7d", "C#": "#178600", "Swift": "#F05138",
-    "Rust": "#dea584", "PHP": "#4F5D95", "Dockerfile": "#384d54", "Makefile": "#427819",
-    "Jupyter Notebook": "#DA5B0B", "Vue": "#41b883", "TeX": "#3D6117", "HCL": "#844FBA",
-    "PowerShell": "#012456", "Batchfile": "#C1F12E", "Groovy": "#4298b8",
-    "Objective-C": "#438eff", "Perl": "#0298c3", "R": "#198CE7", "Lua": "#000080",
-    "Haskell": "#5e5086", "Elixir": "#6e4a7e", "Clojure": "#db5855", "Assembly": "#6E4C13",
-    "CMake": "#DA3434", "Procfile": "#3B2F63", "AIDL": "#6F4E37", "JSON": "#8b8b8b",
-    "Markdown": "#083fa1", "Gherkin": "#5B2063", "Jinja": "#a52a22", "Nix": "#7e7eff",
+# The pie's palette: eight hue families about forty-five degrees apart, each at three
+# lightness levels (L* 48, 60 and 72), built to be told apart rather than to look coordinated
+# (Irvan, app chat 2026-12-28 08:26: several segments of the languages pie sat too close in hue
+# to tell apart). Hue separates one family from the next; the lightness level separates two
+# slices of different families that land next to each other, which is the case that matters on
+# a 390px phone. The colours are generated in CIE Lab at those hues and lightnesses, so the
+# spacing is measured rather than eyeballed.
+PALETTE = {
+    "red": {"dark": "#d72c4e", "mid": "#f06070", "light": "#ff9096"},
+    "orange": {"dark": "#ac5e01", "mid": "#ce7d2d", "light": "#eda05a"},
+    "yellow": {"dark": "#6b7902", "mid": "#8a9920", "light": "#adb853"},
+    "green": {"dark": "#00834c", "mid": "#00a663", "light": "#52c587"},
+    "teal": {"dark": "#007f82", "mid": "#00a1a5", "light": "#10c4c8"},
+    "cyan": {"dark": "#0a7ba2", "mid": "#109ccd", "light": "#16bef8"},
+    "blue": {"dark": "#356be2", "mid": "#6f8af4", "light": "#9fabff"},
+    "purple": {"dark": "#bf3aa5", "mid": "#d768be", "light": "#f290da"},
+}
+# One fixed slot per language, so a language is the same colour in every pie and in the key, and
+# a language that turns up tomorrow takes a spare rather than moving a colour that is already
+# drawn. The slots are picked so that two slices that touch in a pie are never in one family:
+# over the languages in coverage-history.json every touching pair is at least 44 degrees apart in
+# hue and at least 21 apart in colour under simulated deuteranopia and protanopia, and
+# tests/test_patuh.py holds both numbers.
+LANGUAGE_SLOTS = {
+    "C": ("yellow", "mid"),
+    "CMake": ("red", "mid"),
+    "CSS": ("purple", "dark"),
+    "Dockerfile": ("blue", "mid"),
+    "Go": ("red", "light"),
+    "HTML": ("orange", "dark"),
+    "Java": ("red", "dark"),
+    "JavaScript": ("yellow", "light"),
+    "Kotlin": ("teal", "light"),
+    "Makefile": ("orange", "mid"),
+    "Nix": ("purple", "mid"),
+    "Pkl": ("cyan", "light"),
+    "Python": ("green", "light"),
+    "Rust": ("cyan", "mid"),
+    "Shell": ("blue", "dark"),
+    "TypeScript": ("green", "dark"),
+    "Vue": ("cyan", "dark"),
+    "XSLT": ("purple", "light"),
 }
 OTHER = "#8b8b8b"
 PASSING, FAILING, NO_POINT = "#2c974b", "#cb2431", "#9a9a9a"
-# Languages GitHub's palette does not name take a colour from this order, by name, so the same
+# A language the table does not name takes a colour from this order, by name, so the same
 # language is the same colour in every pie and in the key, and a new one is a new colour rather
-# than the shared grey it used to fall into (Irvan, app chat 2026-12-27 00:13). None of these
-# is OTHER, which is kept for a repository with no language data at all.
-EXTRA_COLOURS = ("#7b3294", "#0b6e4f", "#b5651d", "#1f6feb", "#8a6d3b", "#a4243b",
-                 "#2f4858", "#6a4c93", "#4f772d", "#9c6644", "#4361ee", "#ad1457")
+# than the shared grey it used to fall into (Irvan, app chat 2026-12-27 00:13). These are the
+# palette colours no language has taken, in an order that alternates families, so two unnamed
+# languages are never one colour. None of them is OTHER, which is kept for a repository with no
+# language data at all.
+EXTRA_COLOURS = ("#6b7902", "#007f82", "#00a663", "#9fabff", "#00a1a5", "#eda05a")
+
+
+def slot_colour(name):
+    """The colour a language is drawn in, or the grey for one with no slot."""
+    family, level = LANGUAGE_SLOTS.get(name, (None, None))
+    return PALETTE[family][level] if family else OTHER
 
 
 def palette_for(counts):
-    """One fixed colour per language: GitHub's, or the next of EXTRA_COLOURS by name."""
+    """One fixed colour per language: its palette slot, or the next of EXTRA_COLOURS by name."""
     palette, spare = {}, list(EXTRA_COLOURS)
-    taken = {LINGUIST[name] for name in counts if name in LINGUIST}
+    taken = {slot_colour(name) for name in counts if name in LANGUAGE_SLOTS}
     for name in sorted(counts):
-        if name in LINGUIST:
-            palette[name] = LINGUIST[name]
+        if name in LANGUAGE_SLOTS:
+            palette[name] = slot_colour(name)
             continue
         for colour in spare:
             if colour not in taken:
@@ -148,15 +184,15 @@ def slices(langs, palette=None):
     """The pie: (colour, fraction) for each language, largest first.
 
     The colour comes from the palette, which is one fixed colour per language, so a slice and
-    its key entry can never disagree. Without a palette the GitHub table is used, which is what
-    a caller with no key to match is asking for.
+    its key entry can never disagree. Without a palette the language's own slot is used, which
+    is what a caller with no key to match is asking for.
     """
     total = sum(v for v in langs.values() if isinstance(v, (int, float)) and v > 0)
     if not total:
         return [(OTHER, 1.0)]
     parts = sorted(((k, v) for k, v in langs.items() if v > 0), key=lambda kv: -kv[1])
     if palette is None:
-        return [(LINGUIST.get(name, OTHER), value / total) for name, value in parts]
+        return [(slot_colour(name), value / total) for name, value in parts]
     return [(palette.get(name, OTHER), value / total) for name, value in parts]
 
 
@@ -173,10 +209,25 @@ def draw_pie(draw, cx, cy, r, parts, ring):
         draw.ellipse(box, fill=parts[0][0])
     else:
         start = -90.0
+        edges = []
         for colour, fraction in parts:
             end = start + 360.0 * fraction
             draw.pieslice(box, start=start, end=end, fill=colour)
+            edges.append(start)
             start = end
+        # A hairline on every boundary, so two slices are two slices even where the palette
+        # puts them in one family or one lightness, and at the 8px a small bubble gives them.
+        # Not where it would be most of a slice: a one-pixel line on each side of a one-pixel
+        # sliver erases it, which read as a white gap in the pie (seen 2026-12-28 08:36 on
+        # kaji's 98% HTML pie). Not on the smallest bubbles either.
+        if r >= 6:
+            widths = [2 * math.pi * r * fraction for _colour, fraction in parts]
+            for i, angle in enumerate(edges):
+                if min(widths[i], widths[i - 1]) < 4:
+                    continue
+                rad = math.radians(angle)
+                draw.line([cx, cy, cx + r * math.cos(rad), cy + r * math.sin(rad)],
+                          fill="white", width=1)
     if ring:
         draw.ellipse([cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2], outline=ring, width=2)
 
@@ -690,11 +741,6 @@ def main(argv=None):
             latest[p["repo"]] = p
     activity = history.setdefault("activity", {})
     languages = history.setdefault("languages", {})
-    counts = {}
-    for repo in latest:
-        for name, n in (((languages.get(repo) or {}).get("bytes")) or {}).items():
-            counts[name] = counts.get(name, 0) + n
-    palette = palette_for(counts)
     rows, unread = [], []
     for repo, p in sorted(latest.items()):
         commits, capped = activity_of(get, args.owner, repo, activity)
@@ -711,7 +757,17 @@ def main(argv=None):
             continue
         rows.append({"repo": repo, "commits": commits, "capped": capped,
                      "coverage": p["lines"], "lines_total": total,
-                     "uncovered": max(0, total - covered), "parts": slices(langs, palette)})
+                     "uncovered": max(0, total - covered), "langs": langs})
+    # The palette is built from every language this build read, after the reads: a language read
+    # inside the loop used to be missing from it, so its slice was drawn in the grey that means
+    # "no language data" and the key never named it (found 2026-12-28).
+    counts = {}
+    for repo in latest:
+        for name, n in (((languages.get(repo) or {}).get("bytes")) or {}).items():
+            counts[name] = counts.get(name, 0) + n
+    palette = palette_for(counts)
+    for row in rows:
+        row["parts"] = slices(row.pop("langs"), palette)
     badges = history.setdefault("badges", {})
     for repo in latest:
         if repo not in badges:
