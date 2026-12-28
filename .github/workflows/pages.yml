@@ -11,6 +11,11 @@ on:
     workflows: ["patuh consistency check"]
     types: [completed]
   push:
+    # Two runs finishing together used to race for coverage-history.json; one
+    # writer at a time, so the second waits instead of losing its point.
+    concurrency:
+      group: coverage-record-${{ github.repository }}
+      cancel-in-progress: false
     branches: [main]
     paths:
       - "patuh.py"
