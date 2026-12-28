@@ -91,6 +91,14 @@ jobs:
           path: .patuh-cache
           key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: patuh-cache-
+      # Drawn before the audit, not after: the audit spends the API budget down to its floor so
+      # the deploy can still publish, and a chart drawn after it read 403 for sixteen
+      # repositories and shipped a picture missing them (28 December 2026 18:01). The chart needs
+      # a few dozen reads, so it goes first and the audit has the rest.
+      - name: draw the bubble chart, still and animated
+        # Coverage against activity, sized by lines of code, pie by language, ring by gate
+        # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
+        run: python3 tools/coverage_bubbles.py
       - name: run checks, machine-readable report
         run: python3 patuh.py --json report.json --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" || true
         # || true: FAIL findings must still publish - the page is how they are seen.
@@ -100,10 +108,6 @@ jobs:
       # repository's own coverage-history.json and commits the aggregate; this build renders that
       # file and makes no per-repository read at all, which is what makes a page build cheap and
       # what keeps one unreadable repository from stopping a publish (Irvan, 2026-12-27 19:37).
-      - name: draw the bubble chart, still and animated
-        # Coverage against activity, sized by lines of code, pie by language, ring by gate
-        # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
-        run: python3 tools/coverage_bubbles.py
       - name: note the last scheduled check
         # Read before the render so the page can say when the weekly check last ran and how it
         # ended. A failure to read is printed and the page simply says nothing: a page that

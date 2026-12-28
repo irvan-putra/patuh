@@ -38,6 +38,7 @@ BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
 # frame cannot rescale under the reader and two frames can be compared by eye.
 Y_MIN, Y_MAX = 1, 10000
 X_MAX = 20
+STALE_LIMIT_MINUTES = 90
 ACTIVITY_DAYS = 30
 
 # The pie is one colour a major language, and one neutral for everything else (Irvan, app chat
@@ -484,6 +485,11 @@ def widest_bounds(frames):
             "count": max(counts) if counts else 1}
 
 
+def _label(row):
+    """A bubble's name, and whether the reads behind its numbers were refused."""
+    return row["repo"] + (" (unread)" if row.get("unread") else "")
+
+
 def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
           plot_zero=()):
     img = Image.new("RGB", (W, H), "white")
@@ -556,7 +562,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
     # Twenty places, the same in every frame (Irvan, app chat 2026-12-27 23:03). The chart ranks at
     # most nineteen repositories today, so nothing is clipped; a rank past the last place would be
     # drawn on the edge, which is why the build prints the count it ranks.
-    count = max(1, X_MAX)
+    count = max(1, X_MAX, len(plotted))
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).
@@ -571,7 +577,8 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
 
     # Ranked on the same thirty-day commit count, ties by name, so a bubble does not
     # move between frames for no reason.
-    for i, row in enumerate(sorted(plotted, key=lambda r: (-r["commits"], r["repo"]))):
+    for i, row in enumerate(sorted(plotted, key=lambda r: (r["commits"] is None,
+                                                           -(r["commits"] or 0), r["repo"]))):
         row["rank"] = i + 1
     for row in sorted(plotted, key=lambda r: -r["lines_total"]):
         rank = row.get("rank", 1)
@@ -603,7 +610,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
     label_bounds = (left, top + 1, right, bottom - 2)
     for row in order:
         x, y, r = row["xy"]
-        got = place_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
+        got = place_label(_label(row), x, y, r, boxes, circles, bounds=label_bounds)
         if got:
             size, box, anchor = got
             cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
@@ -619,7 +626,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
         # a crowded corner shrinks only when nothing anywhere fits (Irvan, app chat 2026-12-27
         # 09:30, choosing the taller chart over names at 6px).
         if got is None or got[0] < LABEL_BASE:
-            far = place_far_label(row["repo"], x, y, r, boxes, circles, bounds=label_bounds)
+            far = place_far_label(_label(row), x, y, r, boxes, circles, bounds=label_bounds)
             if far and (got is None or far[0] > got[0]):
                 got = far
         if got is None:
@@ -685,6 +692,44 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
     return img
 
 
+def missing_from_plot(latest, plotted):
+    """Repositories with uncovered lines that the picture does not draw.
+
+    A repository with a recorded point and debt belongs on the picture. On 28 December 2026 the
+    audit before this step spent the API budget down to its floor, every read here answered 403,
+    and the picture went out with twelve bubbles where twenty-six belonged: bendang, ambang,
+    senyap, pantau and unggun were simply absent (Irvan asked twice). A refused read no longer
+    removes a repository, so this list should be empty; when it is not, the build fails rather
+    than shipping a picture that quietly leaves repositories out.
+    """
+    out = []
+    for repo, point in latest.items():
+        total, covered = point.get("lines_total"), point.get("lines_covered")
+        if not isinstance(total, (int, float)) or not isinstance(covered, (int, float)):
+            continue
+        if total - covered > 0 and repo not in plotted:
+            out.append(repo)
+    return sorted(out)
+
+
+def stale_by(points, now, limit_minutes=STALE_LIMIT_MINUTES):
+    """How much older the newest point is than the picture would be, or None when it is fresh.
+
+    The page's own timestamp is when it was built, not when its data was read, so a stalled
+    aggregate left a picture dated 10:04 on a page dated 18:01. A picture older than the limit
+    fails the build instead of shipping (Irvan, 28 December 2026 18:31).
+    """
+    stamps = [p.get("run_at") for p in points if p.get("run_at")]
+    if not stamps:
+        return None
+    newest = datetime.datetime.fromisoformat(max(stamps).replace("Z", "+00:00"))
+    age = now - newest
+    if age > datetime.timedelta(minutes=limit_minutes):
+        return ("the newest point is %s old (%s), past the %d-minute limit"
+                % (str(age).split(".")[0], max(stamps), limit_minutes))
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="the bubble chart, still and animated")
     ap.add_argument("--history", default=os.path.join(ch.ROOT, "coverage-history.json"))
@@ -703,23 +748,37 @@ def main(argv=None):
             latest[p["repo"]] = p
     activity = history.setdefault("activity", {})
     languages = history.setdefault("languages", {})
+    now = datetime.datetime.now(datetime.timezone.utc)
+    stale = stale_by(points, now)
+    if stale:
+        print("bubbles: %s; failing rather than drawing a picture older than the page" % stale)
+        return 1
     rows, unread = [], []
     for repo, p in sorted(latest.items()):
-        commits, capped = activity_of(get, args.owner, repo, activity)
-        langs = languages_of(get, args.owner, repo, languages)
-        if commits is None:
-            unread.append("%s (commits unread)" % repo)
-            continue
-        if langs is None:
-            unread.append("%s (languages unread)" % repo)
-            continue
         covered, total = p.get("lines_covered"), p.get("lines_total")
         if covered is None or not total:
             unread.append("%s (no line counts recorded, so nothing to place)" % repo)
             continue
+        commits, capped = activity_of(get, args.owner, repo, activity)
+        langs = languages_of(get, args.owner, repo, languages)
+        # A refused read must never take a repository off the plot (Irvan, 28 December 2026
+        # 18:33). Its last known count and languages are used, with the date they were read
+        # written on the picture, and with none at all it is drawn grey and marked unread.
+        row_unread = False
+        if commits is None:
+            known = activity.get(repo) or {}
+            commits = known.get("commits") if isinstance(known.get("commits"), int) else None
+            row_unread = True
+            unread.append("%s (commits unread)" % repo)
+        if langs is None:
+            known = languages.get(repo) or {}
+            langs = known.get("langs") if isinstance(known.get("langs"), dict) else {}
+            row_unread = True
+            unread.append("%s (languages unread)" % repo)
         rows.append({"repo": repo, "commits": commits, "capped": capped,
-                     "coverage": p["lines"], "lines_total": total,
-                     "uncovered": max(0, total - covered), "langs": langs})
+                     "coverage": p["lines"], "total": total,
+                     "lines_total": total, "unread": row_unread,
+                     "uncovered": max(0, total - covered), "langs": langs or {}})
     for row in rows:
         row["parts"] = slices(row["langs"])
     badges = history.setdefault("badges", {})
@@ -791,6 +850,12 @@ def main(argv=None):
     zero_still = sorted(r["repo"] for r in rows if r["repo"] not in ever_plotted)
     not_plotted = {"at_zero": zero_still, "unread": list(unread),
                    "unreadable": sorted(set(r["repo"] for r in rows) - {r["repo"] for r in still_rows})}
+    missing = missing_from_plot(latest, ever_plotted)
+    if missing:
+        print("bubbles: %d repositories have uncovered lines and are not on the picture: %s; "
+              "failing rather than drawing a picture without them"
+              % (len(missing), ", ".join(missing)))
+        return 1
     images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
@@ -809,7 +874,8 @@ def main(argv=None):
     # The rank written down is the rank on the chart: over the repositories that are plotted,
     # since the clean ones are no longer on the axis (Irvan, app chat 2026-12-26 22:37).
     plotted_now, _zero = split_zero(rows)
-    ranked = sorted(plotted_now, key=lambda r: (-r["commits"], r["repo"]))
+    ranked = sorted(plotted_now, key=lambda r: (r["commits"] is None,
+                                                -(r["commits"] or 0), r["repo"]))
     history["ranks"] = {row["repo"]: i + 1 for i, row in enumerate(ranked)}
     history["bubbles"] = {"frames": len(cycle), "unread": unread,
                           "seconds": round(len(cycle) * per_frame / 1000.0, 1),

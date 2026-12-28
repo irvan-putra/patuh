@@ -4146,6 +4146,36 @@ class CoverageBubbleTests(unittest.TestCase):
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
 
+    def test_the_chart_refuses_to_be_drawn_without_a_repository_that_has_debt(self):
+        # 28 December 2026 18:01: the audit before the chart step spent the API budget down to its
+        # floor, sixteen repositories could not be placed, and the picture went out with twelve
+        # bubbles instead of twenty-six. Irvan asked twice why bendang was missing. A picture
+        # missing a repository is worse than no picture, so this fails and names them.
+        latest = {"bendang": {"lines_total": 119760, "lines_covered": 119647},
+                  "daya": {"lines_total": 810, "lines_covered": 810}}
+        self.assertEqual([], self.mod.missing_from_plot(latest, {"bendang", "daya"}),
+                         "everything with debt is drawn")
+        self.assertEqual([], self.mod.missing_from_plot(latest, {"bendang"}),
+                         "a repository with nothing uncovered may be left off")
+        missing = self.mod.missing_from_plot(latest, {"daya"})
+        self.assertEqual(["bendang"], missing, "debt and not drawn is the failure")
+
+    def test_the_chart_refuses_to_be_drawn_from_data_older_than_its_limit(self):
+        # The picture carried a 10:04 stamp on a page stamped 18:01, because the aggregate had
+        # stopped running and nothing compared the two (Irvan, 28 December 2026 18:31).
+        import datetime as dt
+        now = dt.datetime(2026, 12, 28, 11, 30, tzinfo=dt.timezone.utc)
+        fresh = [{"run_at": "2026-12-28T11:00:00Z"}]
+        self.assertIsNone(self.mod.stale_by(fresh, now), "half an hour is fresh")
+        self.assertIsNone(self.mod.stale_by([{"run_at": "2026-12-28T10:04:16Z"}], now),
+                          "eighty-six minutes is still inside the ninety")
+        problem = self.mod.stale_by([{"run_at": "2026-12-28T09:00:00Z"}], now)
+        self.assertIsNotNone(problem, "two and a half hours is stale")
+        self.assertIn("2026-12-28T09:00:00Z", problem)
+        self.assertIn("90-minute", problem)
+        self.assertIsNone(self.mod.stale_by([], now), "no points is not a staleness verdict")
+
+
     def test_the_pie_is_sliced_by_language_bytes(self):
         parts = self.mod.slices({"Kotlin": 750, "Python": 250})
         self.assertEqual(2, len(parts))
