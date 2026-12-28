@@ -88,8 +88,15 @@ class Report:
             out.append("%-6s %-22s %s" % (sev, cid, msg))
         c = self.counts()
         out.append("")
-        out.append("summary: %d pass, %d info, %d skip, %d review, %d warn, %d fail"
-                   % (c[PASS], c[INFO], c[SKIP], c[REVIEW], c[WARN], c[FAIL]))
+        line = ("summary: %d pass, %d info, %d skip, %d review, %d warn, %d fail"
+                % (c[PASS], c[INFO], c[SKIP], c[REVIEW], c[WARN], c[FAIL]))
+        # A count taken while reads were being refused is a floor, not a total: on 28 December
+        # 2026 a run reported 383 fails with 233 skips, 27 of them the release read answering
+        # "403: budget floor", and nothing on the line said a quarter of the run saw nothing.
+        if any(cid == "rate-limit" for _, _, cid, _ in self.rows):
+            line += (" (a floor, not a total: reads were refused at the budget floor, so this is "
+                     "what the run could see)")
+        out.append(line)
         out.append("NOT CLEAN" if c[FAIL] else "INCOMPLETE" if c[SKIP] or c[REVIEW] else "WARNINGS" if c[WARN] else "CLEAN")
         if c[SKIP] or c[REVIEW]:
             out.append("(skips/reviews above mean parts were not verified)")

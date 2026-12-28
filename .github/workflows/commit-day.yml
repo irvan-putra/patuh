@@ -28,4 +28,5 @@ jobs:
       - name: tests (positive and known-bad cases)
         run: python3 tests/test_patuh.py
       - name: commit-day check
+        if: always()
         run: python3 patuh.py --commit-day --json "$RUNNER_TEMP/commit-day.json"

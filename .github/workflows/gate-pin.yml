@@ -25,6 +25,7 @@ jobs:
       # through the release gate's inner ref, and both times it was found one red repository at a
       # time. Every workflow file in every repository is read, never one file by name.
       - name: every caller pins a canonical that carries HEAD's guard copies
+        if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/check_caller_pins.py

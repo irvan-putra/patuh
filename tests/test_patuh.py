@@ -2814,6 +2814,20 @@ class RulesRegistryTests(unittest.TestCase):
         rep = self.run_rules([self.rule()], mode="weekly", emitted=())
         self.assertEqual(["FAIL"], self.severities(rep, "rule-not-run"))
 
+    def test_a_count_taken_with_reads_refused_says_it_is_a_floor(self):
+        # 28 December 2026: "summary: 771 pass, ... 383 fail" on a run with 233 skips, 27 of them
+        # the release read answering "403: budget floor". Nothing on the line said a quarter of the
+        # run had seen nothing, so the number read as a total.
+        rep = patuh.Report()
+        rep.add("p", patuh.FAIL, "commit-type", "one commit does not start with a kind")
+        self.assertNotIn("a floor", rep.text())
+        rep.add("(registry)", patuh.WARN, "rate-limit",
+                "the run stopped reading at the budget floor with 300 request(s) left")
+        text = rep.text()
+        self.assertIn("summary:", text)
+        self.assertIn("a floor, not a total", text)
+        self.assertIn("what the run could see", text)
+
     def test_a_gallery_catalog_that_cannot_be_read_skips_its_own_check_by_name(self):
         # 28 December 2026: the catalog answered "503 Backend.max_conn reached", the skip was
         # recorded under gallery-fetch only, and the weekly run failed with "rule-not-run
@@ -4159,6 +4173,33 @@ class SmellTests(unittest.TestCase):
             out = _json.load(f)
         self.assertEqual(1, len(out["flagged"]))
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
+
+
+class AlwaysRunsTests(unittest.TestCase):
+    """A step that fails must not hide the independent checks behind it (28 December 2026 23:23)."""
+
+    def test_the_independent_checks_carry_always(self):
+        import yaml
+        wanted = {
+            "patuh.yml": ["the pinned checker ref carries HEAD's guard copies",
+                          "source + release + gallery checks",
+                          "APK verification", "small-model smell test (warn only)"],
+            "commit-day.yml": ["commit-day check"],
+            "gate-pin.yml": ["every caller pins a canonical that carries HEAD's guard copies"],
+        }
+        for name, steps in wanted.items():
+            path = os.path.join(patuh.REPO_DIR, ".github", "workflows", name)
+            with open(path, encoding="utf-8") as f:
+                doc = yaml.safe_load(f)
+            for job in doc["jobs"].values():
+                by_name = {s.get("name"): s for s in job.get("steps") or []}
+                for step in steps:
+                    if step not in by_name:
+                        continue
+                    condition = str(by_name[step].get("if") or "")
+                    self.assertIn("always()", condition,
+                                  "%s / %s must run even when a step before it failed"
+                                  % (name, step))
 
 
 class WorkflowFileTests(unittest.TestCase):

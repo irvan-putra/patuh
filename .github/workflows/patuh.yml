@@ -65,8 +65,13 @@ jobs:
         run: sh ci/coverage.sh
       - name: the pinned checker ref carries HEAD's guard copies
         # The gate's inner pin, checked here too so the weekly audit reports it with the rest.
+        # always(): a red coverage gate above must not hide this, or the audit behind it. On 28
+        # December 2026 step 7 failed and steps 8 and 9 were skipped, so the weekly run reported a
+        # coverage number and nothing about the estate (Irvan, 28 December 2026 23:23).
+        if: always()
         run: python3 tools/check_inner_pin.py
       - name: source + release + gallery checks
+        if: always()
         run: python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
       - name: APK verification
         # always on for the weekly run; on demand it follows the input.
