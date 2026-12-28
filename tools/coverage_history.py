@@ -487,6 +487,19 @@ def render(history, generated_at=None, judged=None):
         # No reason worth a cell: the row's lines column already says it has no point, so this
         # stays empty instead of repeating it in different words.
         return ""
+    # The chart draws at most four languages per repository, so the full list lives here, under
+    # the name, where a reader who wants the detail goes (Irvan, app chat 2026-12-28 09:00).
+    def _language_line(repo, hist):
+        bytes_by = ((hist.get("languages") or {}).get(repo) or {}).get("bytes") or {}
+        parts = sorted(((n, v) for n, v in bytes_by.items() if v > 0), key=lambda kv: -kv[1])
+        if not parts:
+            return ""
+        total = sum(v for _n, v in parts)
+        shown = ["%s %d%%" % (n, round(100.0 * v / total)) for n, v in parts[:4]]
+        rest = len(parts) - len(shown)
+        if rest > 0:
+            shown.append("+%d more" % rest)
+        return '<span class="langs">%s</span>' % " \u00b7 ".join(shown)
     # The commit count comes from the same read the bubble chart writes; the rank stays in the
     # chart. Two columns of the table carried nothing a reader could use - the rank and the point
     # count - so they are gone rather than hidden (Irvan, 2026-12-27 19:11).
@@ -541,11 +554,12 @@ def render(history, generated_at=None, judged=None):
 
         rows.append(
             '<tr role="row"><th scope="row" role="rowheader">'
-            '<a href="https://github.com/irvan-putra/%s">%s</a></th>'
+            '<a href="https://github.com/irvan-putra/%s">%s</a>%s</th>'
             '<td role="cell" class="spark-cell" data-label="Lines over time">%s</td>'
             '<td role="cell" class="num" data-label="Latest">%s</td>'
             '<td role="cell" class="num" data-label="Commits (30d)">%s</td></tr>'
-            % (repo, repo_labels.get(repo, repo), _sparkline(by_repo.get(repo, [])),
+            % (repo, repo_labels.get(repo, repo), _language_line(repo, history),
+               _sparkline(by_repo.get(repo, [])),
                latest_cell(repo, p),
                ("%d%s" % (commits, "+" if entry.get("capped") else ""))
                if isinstance(commits, int) else "unread"))
@@ -570,6 +584,9 @@ def render(history, generated_at=None, judged=None):
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 128px; }
  .muted { color: #777; font-size: .85rem; }
+ /* The repository's languages, under its name: the chart draws four and sums the rest, so the
+    list a reader may want is here rather than in a pie too small to hold it. */
+ .langs { display: block; color: #777; font-size: .78rem; line-height: 1.3; max-width: 22ch; }
  .bubbles { margin: 6px 0 10px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
  /* What the chart's shapes are, one short item each, no sentence around them

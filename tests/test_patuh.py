@@ -4252,22 +4252,66 @@ class CoverageBubbleTests(unittest.TestCase):
                     for name in (((entry or {}).get("bytes")) or {})}
         self.assertEqual(set(), recorded - set(self.mod.LANGUAGE_SLOTS),
                          "every language in the data has a palette slot")
+        counts = {}
+        for entry in languages.values():
+            for name, n in (((entry or {}).get("bytes")) or {}).items():
+                counts[name] = counts.get(name, 0) + n
+        palette = self.mod.palette_for(counts)
+        family_of = {self.mod.slot_colour(name): self.mod.LANGUAGE_SLOTS[name][0]
+                     for name in self.mod.LANGUAGE_SLOTS}
         gaps, seps, touching = [], [], 0
         for repo, entry in languages.items():
             bytes_by = (entry or {}).get("bytes") or {}
-            order = [name for name, _ in sorted(bytes_by.items(), key=lambda kv: (-kv[1], kv[0]))]
-            for one, other in zip(order, order[1:] + order[:1]):
-                self.assertNotEqual(self.mod.LANGUAGE_SLOTS[one][0],
-                                    self.mod.LANGUAGE_SLOTS[other][0],
-                                    "%s: %s and %s touch in one family" % (repo, one, other))
-                gaps.append(self._hue_gap(self.mod.slot_colour(one), self.mod.slot_colour(other)))
-                seps.append(self._separation(self.mod.slot_colour(one),
-                                             self.mod.slot_colour(other)))
+            if not bytes_by:
+                continue
+            parts = self.mod.slices(bytes_by, palette)
+            self.assertLessEqual(len(parts), 5, "%s draws more than five wedges" % repo)
+            colours = [colour for colour, _ in parts]
+            for one, other in zip(colours, colours[1:] + colours[:1]):
+                if self.mod.OTHER_SLICES in (one, other):
+                    # The summed wedge is neutral, so hue says nothing: it has to stand apart
+                    # from its neighbours by distance alone, and never be the no-data grey.
+                    self.assertGreaterEqual(math.dist(self._lab(one), self._lab(other)), 20,
+                                            "%s: the summed wedge is too close to its neighbour"
+                                            % repo)
+                    continue
+                self.assertNotEqual(family_of[one], family_of[other],
+                                    "%s: two touching slices share a hue family" % repo)
+                gaps.append(self._hue_gap(one, other))
+                seps.append(self._separation(one, other))
                 touching += 1
-        self.assertGreaterEqual(touching, 20, "the recorded data still has pies to check")
+        self.assertGreaterEqual(touching, 12, "the recorded data still has pies to check")
         self.assertGreaterEqual(min(gaps), 40, "the closest two touching slices in hue")
         self.assertGreaterEqual(min(seps), 18,
                                 "the closest two touching slices as a colour-blind reader sees them")
+
+    def test_a_pie_draws_four_languages_and_one_summed_wedge(self):
+        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 12, "Pkl": 6, "C": 2}
+        parts = self.mod.slices(langs)
+        self.assertEqual(5, len(parts), "four languages and the rest")
+        self.assertAlmostEqual(1.0, sum(fraction for _colour, fraction in parts))
+        self.assertEqual(self.mod.OTHER_SLICES, parts[-1][0])
+        self.assertAlmostEqual((6 + 2) / 1000.0, parts[-1][1], "the rest is summed, not dropped")
+        self.assertNotEqual(self.mod.OTHER, self.mod.OTHER_SLICES,
+                            "the summed wedge is not the grey that means no language data")
+
+    def test_a_pie_with_four_languages_or_fewer_has_no_summed_wedge(self):
+        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 20}
+        parts = self.mod.slices(langs)
+        self.assertEqual(4, len(parts))
+        self.assertNotIn(self.mod.OTHER_SLICES, [colour for colour, _ in parts])
+
+    def test_the_key_names_the_wedges_that_are_drawn_and_no_more(self):
+        counts = {"HTML": 900, "JavaScript": 500, "Python": 300, "Shell": 100, "Pkl": 20}
+        palette = self.mod.palette_for(counts)
+        named, summed = self.mod.wedges({"HTML": 900, "JavaScript": 500, "Python": 300,
+                                         "Shell": 100, "Pkl": 20})
+        self.assertEqual(["HTML", "JavaScript", "Python", "Shell"], named)
+        self.assertTrue(summed)
+        key = self.mod.language_key(counts, palette, drawn=set(named), with_other=True)
+        self.assertEqual(["HTML", "JavaScript", "Python", "Shell", self.mod.OTHER_LABEL],
+                         [name for name, _colour in key])
+        self.assertEqual(self.mod.OTHER_SLICES, key[-1][1])
 
     def test_a_language_added_tomorrow_does_not_move_one_that_is_drawn(self):
         before = self.mod.palette_for({"HTML": 1, "Python": 1})

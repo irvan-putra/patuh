@@ -83,7 +83,14 @@ LANGUAGE_SLOTS = {
     "Vue": ("cyan", "dark"),
     "XSLT": ("purple", "light"),
 }
+# A pie draws at most this many languages on their own; the rest are summed into one wedge.
+TOP_LANGUAGES = 4
 OTHER = "#8b8b8b"
+# The summed wedge. A warm charcoal, deliberately not a near-grey: the grey above means "this
+# repository has no language data at all", and a wedge standing for its smaller languages must
+# not read as that.
+OTHER_SLICES = "#6a625c"
+OTHER_LABEL = "other languages"
 PASSING, FAILING, NO_POINT = "#2c974b", "#cb2431", "#9a9a9a"
 # A language the table does not name takes a colour from this order, by name, so the same
 # language is the same colour in every pie and in the key, and a new one is a new colour rather
@@ -172,28 +179,48 @@ def languages_of(get, owner, repo, cache):
     return langs
 
 
-def language_key(counts, palette, with_no_data=False):
-    """The key: every language in the data, biggest first, with the colour it is drawn in."""
-    key = [(name, palette[name]) for name in sorted(counts, key=lambda n: -counts[n])]
+def language_key(counts, palette, drawn=None, with_other=False, with_no_data=False):
+    """The key: the languages a pie actually draws, biggest first, with the colour each is in."""
+    names = [name for name in sorted(counts, key=lambda n: -counts[n])
+             if drawn is None or name in drawn]
+    key = [(name, palette[name]) for name in names]
+    if with_other:
+        key = key + [(OTHER_LABEL, OTHER_SLICES)]
     if with_no_data:
         key = key + [("no language data", OTHER)]
     return key
 
 
+def wedges(langs):
+    """The languages a pie draws on their own, largest first, and whether the rest are summed.
+
+    At most TOP_LANGUAGES of them: with twenty-six languages in the data, a bubble this small
+    cannot show a wedge per language and still be read (Irvan, app chat 2026-12-28 09:00).
+    """
+    parts = sorted(((k, v) for k, v in langs.items()
+                    if isinstance(v, (int, float)) and v > 0), key=lambda kv: -kv[1])
+    return [name for name, _ in parts[:TOP_LANGUAGES]], len(parts) > TOP_LANGUAGES
+
+
 def slices(langs, palette=None):
-    """The pie: (colour, fraction) for each language, largest first.
+    """The pie: (colour, fraction) for each wedge, largest first, the rest summed at the end.
 
     The colour comes from the palette, which is one fixed colour per language, so a slice and
     its key entry can never disagree. Without a palette the language's own slot is used, which
-    is what a caller with no key to match is asking for.
+    is what a caller with no key to match is asking for. Everything past the fourth language is
+    one wedge in OTHER_SLICES, a neutral that is not the grey a repository with no language data
+    at all is drawn in.
     """
     total = sum(v for v in langs.values() if isinstance(v, (int, float)) and v > 0)
     if not total:
         return [(OTHER, 1.0)]
+    named, summed = wedges(langs)
     parts = sorted(((k, v) for k, v in langs.items() if v > 0), key=lambda kv: -kv[1])
-    if palette is None:
-        return [(slot_colour(name), value / total) for name, value in parts]
-    return [(palette.get(name, OTHER), value / total) for name, value in parts]
+    colour_of = (lambda n: palette.get(n, OTHER)) if palette else slot_colour
+    out = [(colour_of(name), value / total) for name, value in parts[:len(named)]]
+    if summed:
+        out.append((OTHER_SLICES, sum(value for _n, value in parts[len(named):]) / total))
+    return out
 
 
 def radius(lines_total, biggest):
@@ -767,7 +794,7 @@ def main(argv=None):
             counts[name] = counts.get(name, 0) + n
     palette = palette_for(counts)
     for row in rows:
-        row["parts"] = slices(row.pop("langs"), palette)
+        row["parts"] = slices(row["langs"], palette)
     badges = history.setdefault("badges", {})
     for repo in latest:
         if repo not in badges:
@@ -786,9 +813,17 @@ def main(argv=None):
             return FAILING
         return NO_POINT
 
-    # Every language in the data, biggest first, plus a grey entry when a repository has no
-    # language data at all: a pie is never a colour the key does not name.
-    legend = language_key(counts, palette,
+    # The key names what the pies actually draw: the languages that get a wedge of their own,
+    # the summed wedge when any pie has one, and the grey for a repository with no language data
+    # at all. A pie is never a colour the key does not name, and the key is not padded with
+    # languages no pie shows (Irvan, app chat 2026-12-28 09:00).
+    drawn = set()
+    for row in rows:
+        named, _summed = wedges(row["langs"])
+        drawn.update(named)
+    legend = language_key(counts, palette, drawn=drawn,
+                          with_other=any(summed for _named, summed in
+                                         (wedges(r["langs"]) for r in rows)),
                           with_no_data=any(not r["parts"] or r["parts"] == [(OTHER, 1.0)]
                                            for r in rows))
     unmeasured = sorted(set(history.get("pending", [])))
