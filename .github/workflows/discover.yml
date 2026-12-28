@@ -50,4 +50,22 @@ jobs:
 
           Presence watched, nothing qualified; upgrading a tier stays his
           call (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00)."
-          git push
+          # A push that lands while this run works would otherwise reject this commit and lose
+          # the registration: on 28 December 2026 at 15:07 WIB discovery registered ambang,
+          # ayak, petak and sabet, and all four were dropped because two other pushes reached
+          # main first. Rebase onto whatever main is now and try again, a few times, rather
+          # than leaving the registry to the next run.
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "push rejected; rebasing onto the current main and retrying"
+            git fetch --quiet origin main
+            if ! git rebase --quiet origin/main; then
+              echo "::error::the registry change conflicts with main; leaving it to the next run"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::could not push the registry after three attempts"
+          exit 1
