@@ -6744,6 +6744,39 @@ class CoverageHistoryTests(unittest.TestCase):
                             for p in problems),
                         "refused without naming the value that broke it: %r" % (problems,))
 
+    def test_ambang_s_twin_house_facts_each_name_a_source_line_and_a_value(self):
+        # ambang draws its worked example from numbers copied out of another repository, and the
+        # page's whole claim is that they are copied rather than measured: a fact with no source
+        # line is a number a reader cannot check (28 December 2026 16:51). One fault at a time,
+        # because a file with five faults is refused for whichever the check tests first.
+        good = {
+            "read": {"repo": "https://github.com/cyharyanto/recipe-for-buildings",
+                     "commit": "c58bd6a", "date": "2026-12-28"},
+            "facts": {
+                "plotWidth": {"value": 12000, "unit": "mm", "what": "two plots side by side",
+                              "source": "examples/twin-house/README.md#L3"},
+                "wcOnEntranceStorey": {"value": True, "what": "there is a WC on the entry floor",
+                                       "source": "examples/twin-house/project.json#L41"},
+            },
+        }
+        self.assertEqual([], self.invariants.twin_house_problems(good), "the real shape passes")
+        faults = {
+            "a source with no line": lambda d: d["facts"]["plotWidth"].update({"source": "README.md"}),
+            "a string value": lambda d: d["facts"]["plotWidth"].update({"value": "12000"}),
+            "no unit": lambda d: d["facts"]["plotWidth"].pop("unit"),
+            "a yes/no fact with a unit": lambda d: d["facts"]["wcOnEntranceStorey"].update({"unit": "mm"}),
+            "no commit read": lambda d: d["read"].pop("commit"),
+            "no source": lambda d: d["facts"]["plotWidth"].pop("source"),
+        }
+        for label, mutate in faults.items():
+            doc = json.loads(json.dumps(good))
+            mutate(doc)
+            problems = self.invariants.twin_house_problems(doc)
+            self.assertTrue(problems, "%s was accepted" % label)
+            self.assertTrue(any("plotWidth" in p or "wcOnEntranceStorey" in p or "commit" in p
+                                for p in problems),
+                            "%s was refused without naming the fact: %r" % (label, problems))
+
     def test_the_deliberate_bad_cases_are_each_refused_with_the_value_named(self):
         cases = {
             "a duplicate": [{"repo": "suguh"}, {"repo": "suguh"}],

@@ -134,6 +134,48 @@ def coverage_history_problems(doc):
     return problems
 
 
+def twin_house_problems(doc):
+    """Invariants for ambang's `data/twin-house.json`, the worked example's numbers.
+
+    1. The file says where it came from: a repo, a commit and a date read. A snapshot of
+       somebody else's numbers without a commit cannot be re-read, and the page's claim to
+       be copied rather than measured rests on it.
+    2. Every fact carries a value, a unit, what it is, and a source. A number without a
+       source is a number a reader cannot check, which is the rule this page is built on.
+    3. Every source names a file and a line (`#L<n>`), so a reader can go to it.
+    4. Every value is a number or a yes/no fact, never a string: a string sorts and averages
+       wrong without failing, and the page draws from these. A number carries its unit; a
+       yes/no fact carries none, because a unit on `true` is a number that was never one.
+    """
+    problems = []
+    read = doc.get("read") or {}
+    for field in ("repo", "commit", "date"):
+        if not read.get(field):
+            problems.append("the read block names no %s" % field)
+    facts = doc.get("facts")
+    if not isinstance(facts, dict) or not facts:
+        return problems + ["the file carries no facts"]
+    for name, fact in sorted(facts.items()):
+        if not isinstance(fact, dict):
+            problems.append("%s is not an object" % name)
+            continue
+        value = fact.get("value")
+        yes_no = isinstance(value, bool)
+        if not yes_no and not isinstance(value, (int, float)):
+            problems.append("%s is neither a number nor a yes/no fact: %r" % (name, value))
+        if yes_no and fact.get("unit"):
+            problems.append("%s is a yes/no fact with a unit: %r" % (name, fact.get("unit")))
+        if not yes_no and not fact.get("unit"):
+            problems.append("%s carries no unit" % name)
+        for field in ("what", "source"):
+            if not fact.get(field):
+                problems.append("%s carries no %s" % (name, field))
+        source = fact.get("source") or ""
+        if source and "#L" not in source:
+            problems.append("%s's source names no line: %r" % (name, source))
+    return problems
+
+
 # The subjects this check knows, each naming the file it checks and the invariants it holds
 # it to. Another repository's file is a subject too: point --path at it.
 SUBJECTS = {
@@ -147,6 +189,13 @@ SUBJECTS = {
         "what": "every point is attributable, unique by run, numeric, and the gate lists agree",
         "check": coverage_history_problems,
     },
+    # Another repository's file, checked where it lives: the invariants are written down in
+    # ambang too (data/INVARIANTS.md), so the owner of that file can read what is claimed of it.
+    "ambang-twin-house": {
+        "path": None,
+        "what": "every fact is sourced to a line, numeric, and the file says which commit it read",
+        "check": twin_house_problems,
+    },
 }
 
 
@@ -154,6 +203,8 @@ def check(subject, path=None, exists=None):
     """Run one subject. Returns (problems, path)."""
     spec = SUBJECTS[subject]
     path = path or spec["path"]
+    if not path:
+        raise FileNotFoundError("this subject is another repository's file; pass --path")
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     return spec["check"](doc, exists=exists) if subject == "registry" else spec["check"](doc), path
