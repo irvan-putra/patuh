@@ -8,12 +8,19 @@ name: patuh report page
 
 on:
   workflow_run:
-    # Discovery registers a new public repository by committing projects.json, and it pushes
-    # that commit with the run's own GITHUB_TOKEN. A push made with that token starts no
-    # workflow, so without this the row a registration creates would wait for this workflow's
-    # own daily build, which is the second half of "the page does not pick up new repositories"
-    # (Irvan, 28 December 2026 15:03). The consistency check is here for the same reason.
-    workflows: ["patuh consistency check", "patuh repo discovery"]
+    # Both of these write what this page renders, and both push their commit with the run's own
+    # GITHUB_TOKEN: a push made with that token starts no workflow, so without this the page
+    # waited for its own daily build and showed yesterday's data (Irvan, 28 December 2026 15:03,
+    # "why doesn't coverage.html automatically get new repos").
+    #
+    # The aggregate, not discovery, is the one this page needs. Discovery registers a new public
+    # repository in projects.json, and the aggregate is what turns the registry into the page's
+    # row set: gate_unasked is written there (tools/coverage_history.py collect()), and this build
+    # renders that committed file with --collected and reads no repository itself. Chaining off
+    # the aggregate covers a registration and a new coverage point in one hop; discovery alone
+    # would rebuild the page before the row set existed, which is exactly what happened at 15:11
+    # when the four newly registered repositories were in projects.json and not on the page.
+    workflows: ["patuh consistency check", "aggregate coverage"]
     types: [completed]
   push:
     # No concurrency key here. 95fad77b put one inside this trigger to give the coverage
