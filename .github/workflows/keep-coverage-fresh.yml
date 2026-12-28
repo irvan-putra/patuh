@@ -1,0 +1,35 @@
+name: keep coverage fresh
+
+# A watchdog for the coverage data, not a second aggregate.
+#
+# GitHub's scheduled runs are best-effort: on 28 December 2026 the aggregate's hourly cron fired
+# at 11:45 and then not again for three hours, so the newest point reached 104 minutes and the
+# page's own guard would have failed the next build rather than draw it. The page heals itself
+# when it builds, but a stalled aggregate is also what stops it building, so nothing was left to
+# trigger the heal.
+#
+# This runs the same check on its own schedule and does nothing when the data is fresh (one API
+# call). When it is stale it dispatches the aggregate once and waits for it, exactly as the page
+# build does. It is cheap enough to run twice an hour, which is what makes a missed slot of its
+# own harmless.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write   # to dispatch the aggregate
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: refresh the coverage data when it is stale
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/refresh_if_stale.py

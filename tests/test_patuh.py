@@ -4135,6 +4135,24 @@ class SmellTests(unittest.TestCase):
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
 
 
+class KeepCoverageFreshTests(unittest.TestCase):
+    """The watchdog exists because a stalled aggregate also stops the page from building."""
+
+    def test_the_watchdog_dispatches_the_aggregate_and_can_write_actions(self):
+        import yaml
+        path = os.path.join(patuh.REPO_DIR, ".github", "workflows", "keep-coverage-fresh.yml")
+        with open(path, encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        # PyYAML reads a bare `on:` key as True, so both spellings are looked for.
+        triggers = doc.get("on") or doc.get(True) or {}
+        self.assertIn("schedule", triggers, "it needs its own schedule, that is the whole point")
+        self.assertIn("workflow_dispatch", triggers)
+        self.assertEqual("write", doc["permissions"]["actions"],
+                         "dispatching the aggregate needs actions: write")
+        run = " ".join(str(step.get("run", "")) for step in doc["jobs"]["refresh"]["steps"])
+        self.assertIn("tools/refresh_if_stale.py", run)
+
+
 class RefreshIfStaleTests(unittest.TestCase):
     """The page dispatches the aggregate once when its data is stale (28 December 2026 20:11)."""
 
