@@ -6,6 +6,16 @@ name: patuh report page
 # is a render of `patuh.py --json` output: it reports, it never modifies
 # a project.
 
+# The token this build needs, named rather than left to the repository default: reading the last
+# scheduled run needs actions: read, and without it that read answered 403 and the page said
+# nothing about the last check (28 December 2026 22:37). The deploy needs pages: write and
+# id-token: write.
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
 on:
   workflow_run:
     # Both of these write what this page renders, and both push their commit with the run's own

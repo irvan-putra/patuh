@@ -8511,10 +8511,16 @@ class SmallHelpers(unittest.TestCase):
                          "@drawable/ic_launcher")
 
     def test_a_non_xml_file_in_values_is_passed_over(self):
+        # The values directory holds only the non-XML file first, so the loop has to pass over it
+        # and reach the end: with both files present the result depended on os.listdir's order, and
+        # on 28 December 2026 the scheduled run reported patuh.py's one uncovered branch as
+        # 423->422, this loop's back edge, while the test that was meant to cover it passed.
         vals = os.path.join(self.dir, "app", "src", "main", "res", "values")
         os.makedirs(vals, exist_ok=True)
         with open(os.path.join(vals, "notes.txt"), "w", encoding="utf-8") as f:
             f.write("not a resource file")
+        self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"),
+                         "@string/app_name", "a non-XML file is not a resource file")
         self.values("<resources><string name=\"app_name\">alpha</string></resources>")
         self.assertEqual(patuh.resolve_string(self.dir, "app", "@string/app_name"), "alpha")
 
