@@ -134,6 +134,19 @@ def main(argv=None):
     path = "coverage-history.json"
     attempts = 5
     api_budget.await_budget(token, api=api)
+    # The registry this run reads is main's, not this checkout's. This job is started by a
+    # discovery run finishing, and a workflow_run checks out the default branch as it stood when
+    # the run began, so a repository registered in the seconds after that - or by a discovery that
+    # overlapped this one - was missing from the row set the page then drew, and the page went
+    # backwards until the next hour (28 December 2026: the four repositories registered at 15:12
+    # were in projects.json and in gate_unasked, and the page still showed the state before them).
+    # One read of the file at main's head costs a call and removes the stale copy.
+    registry, _ = read_remote(api, owner, "patuh", "projects.json", token)
+    if registry:
+        with open("projects.json", "w", encoding="utf-8") as f:
+            json.dump(registry, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        print("aggregate: the registry is main's, %d project(s)" % len(registry.get("projects") or []))
     history, sha = read_remote(api, owner, "patuh", path, token)
     fresh = dict(history or {})
     fresh.pop("sources", None)
