@@ -126,6 +126,9 @@ jobs:
           except Exception as exc:
               runs = []
               print("could not read the scheduled runs: %s" % exc)
+          # The step now runs before the render, so site/ does not exist yet: make it rather than
+          # failing the whole build on a missing directory (28 December 2026 22:43).
+          os.makedirs("site", exist_ok=True)
           json.dump(runs[0] if runs else {}, open("site/last-scheduled.json", "w"))
           print("last scheduled check: %s" % (runs[0].get("created_at") if runs else "none recorded"))
           PY
