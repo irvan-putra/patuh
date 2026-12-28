@@ -1195,8 +1195,52 @@
       "fork": true,
       "archived": false,
       "public": true
+    },
+    {
+      "app": "ambang",
+      "repo": "ambang",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
+      "fork": false,
+      "archived": false,
+      "public": true
+    },
+    {
+      "app": "ayak",
+      "repo": "ayak",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
+      "fork": false,
+      "archived": false,
+      "public": true
+    },
+    {
+      "app": "petak",
+      "repo": "petak",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: inventory-only - no app or site signals; presence watched, nothing qualified. Enrolling into real checks stays his call.",
+      "fork": true,
+      "archived": false,
+      "public": true
+    },
+    {
+      "app": "sabet",
+      "repo": "sabet",
+      "kind": "inventory",
+      "source_type": "repository",
+      "coverage": "inventory-only",
+      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
+      "fork": false,
+      "archived": false,
+      "public": true
     }
   ],
-  "inventory_as_of": "2026-12-26",
+  "inventory_as_of": "2026-12-28",
   "inventory_source": "GitHub owner repository list, including forks and archives"
 }
