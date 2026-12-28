@@ -695,6 +695,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
+%(shapes)s
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
@@ -730,6 +731,14 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
                      if history.get("aggregated_at") else "",
        "probe": ("the gate answers this table lists were recorded %s"
                  % _probe_stamp(history.get("gate_probe_on"))) if history.get("gate_probe_on") else "",
+       # The ring and bubble key stays: Irvan asked for the three items that name what the shapes
+       # mean (bubble size, ring, pie) to go, and this list is the colours and the sizes, not that
+       # (28 December 2026 17:38). Removing it too was over-reach, put back at 17:56.
+       "shapes": ('<ul class="key">%s%s</ul>' % (
+           "".join("<li>%s%s</li>" % (_ring_svg(colour), label)
+                   for label, colour in RING_STATES),
+           "".join("<li>%s%s</li>" % (_bubble_svg(radius), label)
+                   for label, radius in bubble_key(points)))) if points else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" %(size)s'

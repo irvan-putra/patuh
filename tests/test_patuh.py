@@ -6656,6 +6656,8 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("ring = its gate", page)
         self.assertNotIn("pie = its languages", page)
         self.assertIn("coverage-bubbles.gif", page, "the chart itself stays")
+        self.assertIn("gate passing", page,
+                      "the ring and bubble key is not one of the three items, and stays")
 
     def test_a_gate_list_naming_a_repository_the_registry_lost_is_refused(self):
         # sapi was ajuk's old name: GitHub answers /repos/irvan-putra/sapi with a redirect to
