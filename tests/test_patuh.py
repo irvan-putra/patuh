@@ -4141,18 +4141,18 @@ class CoverageBubbleTests(unittest.TestCase):
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
 
-    def test_the_pie_is_sliced_by_language_bytes_in_the_palettes_colours(self):
+    def test_the_pie_is_sliced_by_language_bytes_darkest_first(self):
         parts = self.mod.slices({"Kotlin": 750, "Python": 250})
         self.assertEqual(2, len(parts))
-        self.assertEqual(self.mod.PALETTE["teal"]["light"], parts[0][0], "Kotlin's slot")
+        self.assertEqual(self.mod.RAMP[0], parts[0][0], "the bigger language is the darker one")
         self.assertAlmostEqual(0.75, parts[0][1])
+        self.assertEqual(self.mod.RAMP[1], parts[1][0])
 
     def test_a_single_language_repository_is_one_slice(self):
-        self.assertEqual([(self.mod.PALETTE["green"]["light"], 1.0)],
-                         self.mod.slices({"Python": 10}))
+        self.assertEqual([(self.mod.RAMP[0], 1.0)], self.mod.slices({"Python": 10}))
 
-    def test_an_unknown_language_takes_the_other_colour(self):
-        self.assertEqual(self.mod.OTHER, self.mod.slices({"Whitespace": 5})[0][0])
+    def test_a_repository_with_no_language_data_is_one_grey_slice(self):
+        self.assertEqual([(self.mod.OTHER, 1.0)], self.mod.slices({}))
 
     def test_a_bigger_repository_gets_a_bigger_bubble(self):
         small = self.mod.radius(100, 10000)
@@ -4160,28 +4160,9 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertLess(small, large)
         self.assertGreaterEqual(small, 3.5, "a bubble stays visible")
 
-    # The language colours (Irvan, app chat 2026-12-27 00:13): one fixed colour per language,
-    # the same in every pie and in the key, and the key names every language in the data.
-    def test_every_language_gets_one_fixed_colour(self):
-        counts = {"HTML": 900, "Kotlin": 500, "Pkl": 40, "Nim": 20}
-        palette = self.mod.palette_for(counts)
-        self.assertEqual({"HTML", "Kotlin", "Pkl", "Nim"}, set(palette))
-        self.assertEqual(self.mod.PALETTE["orange"]["dark"], palette["HTML"],
-                         "a language is drawn in the slot the palette gives it")
-        self.assertEqual(self.mod.EXTRA_COLOURS[0], palette["Nim"],
-                         "an unnamed language takes the stated order, by name")
-        self.assertNotEqual(palette["Pkl"], palette["Nim"],
-                            "two unnamed languages are not one shared grey")
-        self.assertNotIn(self.mod.OTHER, palette.values(),
-                         "the grey is kept for a repository with no language data")
-        parts = self.mod.slices({"Pkl": 1, "Nim": 1, "HTML": 2}, palette)
-        self.assertEqual({palette["Pkl"], palette["Nim"], palette["HTML"]},
-                         {colour for colour, _ in parts})
-
-    # Irvan, app chat 2026-12-28 08:26: the languages pie's segments sat too close in hue to tell
-    # apart, and the palette that replaced them is measured here rather than described in a
-    # comment. Hue is the first channel; where two slices land on one lightness the separation
-    # a deuteranope or protanope still has is the second, and both numbers are held.
+    # The wedges are coloured by rank, not by language (Irvan, app chat 2026-12-28 09:26): two
+    # attempts at a colour per language failed because twenty-six languages cannot be told apart
+    # in a bubble this small. The ramp is measured here rather than described in a comment.
     @staticmethod
     def _lab(colour):
         def lin(c):
@@ -4197,134 +4178,75 @@ class CoverageBubbleTests(unittest.TestCase):
         fx, fy, fz = f(x / 0.95047), f(y), f(z / 1.08883)
         return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
 
-    def _seen_as(self, colour, kind):
-        """A colour as a deuteranope or a protanope sees it (Machado, Oliveira and Fernandes)."""
-        m = {"deuter": ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413),
-                        (-0.011820, 0.042940, 0.968881)),
-             "protan": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216),
-                        (-0.003882, -0.048116, 1.051998))}[kind]
+    def _lightness(self, colour):
+        return self._lab(colour)[0]
 
-        def lin(c):
-            c = c / 255.0
-            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    def test_the_ramp_is_four_steps_monotonic_in_lightness(self):
+        ramp = self.mod.RAMP
+        self.assertEqual(4, len(ramp), "four steps: biggest, then three more")
+        lightness = [self._lightness(colour) for colour in ramp]
+        for one, other in zip(lightness, lightness[1:]):
+            self.assertGreaterEqual(other - one, 14,
+                                    "the steps are told apart by lightness alone: %s" % lightness)
+        self.assertGreaterEqual(lightness[-1] - lightness[0], 45, "the ramp runs a long way")
 
-        def enc(v):
-            v = max(0.0, min(1.0, v))
-            return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
-        rgb = [lin(int(colour[i:i + 2], 16)) for i in (1, 3, 5)]
-        out = [m[i][0] * rgb[0] + m[i][1] * rgb[1] + m[i][2] * rgb[2] for i in range(3)]
-        return "#%02x%02x%02x" % tuple(int(round(enc(v) * 255)) for v in out)
+    def test_the_biggest_language_takes_the_darkest_step(self):
+        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 12}
+        parts = self.mod.slices(langs)
+        self.assertEqual([colour for colour in self.mod.RAMP],
+                         [colour for colour, _fraction in parts],
+                         "rank by share, darkest first")
+        self.assertAlmostEqual(900 / 992.0, parts[0][1])
 
-    def _hue(self, colour):
-        _, a, b = self._lab(colour)
-        return math.degrees(math.atan2(b, a)) % 360
-
-    def _hue_gap(self, one, other):
-        gap = abs(self._hue(one) - self._hue(other)) % 360
-        return min(gap, 360 - gap)
-
-    def _separation(self, one, other):
-        """The colour difference a colour-blind reader keeps: the worse of the two kinds."""
-        return min(math.dist(self._lab(self._seen_as(one, kind)),
-                             self._lab(self._seen_as(other, kind)))
-                   for kind in ("deuter", "protan"))
-
-    def test_the_palette_is_eight_families_three_lightnesses_apart(self):
-        palette = self.mod.PALETTE
-        self.assertEqual(8, len(palette), "eight families, which is what the pies need")
-        for family, levels in palette.items():
-            self.assertEqual({"dark", "mid", "light"}, set(levels), family)
-            lightness = [self._lab(levels[l])[0] for l in ("dark", "mid", "light")]
-            self.assertGreaterEqual(min(lightness[1] - lightness[0], lightness[2] - lightness[1]),
-                                    10, "%s's levels are told apart by lightness" % family)
-        hues = [self._hue(levels["dark"]) for levels in palette.values()]
-        for one, other in itertools.combinations(hues, 2):
-            gap = min(abs(one - other) % 360, 360 - abs(one - other) % 360)
-            self.assertGreaterEqual(gap, 40, "two families sit too close in hue to tell apart")
-        colours = {c for levels in palette.values() for c in levels.values()}
-        self.assertEqual(24, len(colours), "twenty-four colours, no two the same")
-
-    def test_no_two_touching_slices_share_a_hue_family(self):
+    def test_no_two_touching_wedges_are_close_in_lightness(self):
+        # Whatever languages they are: the colours say rank, so a pie's neighbours differ in
+        # lightness by the ramp's own step and nothing else has to hold.
         with open(os.path.join(patuh.REPO_DIR, "coverage-history.json")) as f:
             history = json.load(f)
-        languages = history.get("languages", {})
-        recorded = {name for entry in languages.values()
-                    for name in (((entry or {}).get("bytes")) or {})}
-        self.assertEqual(set(), recorded - set(self.mod.LANGUAGE_SLOTS),
-                         "every language in the data has a palette slot")
-        counts = {}
-        for entry in languages.values():
-            for name, n in (((entry or {}).get("bytes")) or {}).items():
-                counts[name] = counts.get(name, 0) + n
-        palette = self.mod.palette_for(counts)
-        family_of = {self.mod.slot_colour(name): self.mod.LANGUAGE_SLOTS[name][0]
-                     for name in self.mod.LANGUAGE_SLOTS}
-        gaps, seps, touching = [], [], 0
-        for repo, entry in languages.items():
+        pies = 0
+        for repo, entry in (history.get("languages") or {}).items():
             bytes_by = (entry or {}).get("bytes") or {}
             if not bytes_by:
                 continue
-            parts = self.mod.slices(bytes_by, palette)
+            parts = self.mod.slices(bytes_by)
+            pies += 1
             self.assertLessEqual(len(parts), 5, "%s draws more than five wedges" % repo)
-            colours = [colour for colour, _ in parts]
+            colours = [colour for colour, _fraction in parts]
             for one, other in zip(colours, colours[1:] + colours[:1]):
-                if self.mod.OTHER_SLICES in (one, other):
-                    # The summed wedge is neutral, so hue says nothing: it has to stand apart
-                    # from its neighbours by distance alone, and never be the no-data grey.
-                    self.assertGreaterEqual(math.dist(self._lab(one), self._lab(other)), 20,
-                                            "%s: the summed wedge is too close to its neighbour"
-                                            % repo)
-                    continue
-                self.assertNotEqual(family_of[one], family_of[other],
-                                    "%s: two touching slices share a hue family" % repo)
-                gaps.append(self._hue_gap(one, other))
-                seps.append(self._separation(one, other))
-                touching += 1
-        self.assertGreaterEqual(touching, 12, "the recorded data still has pies to check")
-        self.assertGreaterEqual(min(gaps), 40, "the closest two touching slices in hue")
-        self.assertGreaterEqual(min(seps), 18,
-                                "the closest two touching slices as a colour-blind reader sees them")
+                self.assertGreaterEqual(abs(self._lightness(one) - self._lightness(other)), 14,
+                                        "%s: two touching wedges are too close in lightness"
+                                        % repo)
+            self.assertAlmostEqual(1.0, sum(f for _c, f in parts))
+        self.assertGreaterEqual(pies, 10, "the recorded data still has pies to check")
 
     def test_a_pie_draws_four_languages_and_one_summed_wedge(self):
         langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 12, "Pkl": 6, "C": 2}
         parts = self.mod.slices(langs)
         self.assertEqual(5, len(parts), "four languages and the rest")
-        self.assertAlmostEqual(1.0, sum(fraction for _colour, fraction in parts))
         self.assertEqual(self.mod.OTHER_SLICES, parts[-1][0])
         self.assertAlmostEqual((6 + 2) / 1000.0, parts[-1][1], "the rest is summed, not dropped")
         self.assertNotEqual(self.mod.OTHER, self.mod.OTHER_SLICES,
                             "the summed wedge is not the grey that means no language data")
 
     def test_a_pie_with_four_languages_or_fewer_has_no_summed_wedge(self):
-        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 20}
-        parts = self.mod.slices(langs)
+        parts = self.mod.slices({"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 20})
         self.assertEqual(4, len(parts))
-        self.assertNotIn(self.mod.OTHER_SLICES, [colour for colour, _ in parts])
+        self.assertNotIn(self.mod.OTHER_SLICES, [colour for colour, _fraction in parts])
 
-    def test_the_key_names_the_wedges_that_are_drawn_and_no_more(self):
-        counts = {"HTML": 900, "JavaScript": 500, "Python": 300, "Shell": 100, "Pkl": 20}
-        palette = self.mod.palette_for(counts)
-        named, summed = self.mod.wedges({"HTML": 900, "JavaScript": 500, "Python": 300,
-                                         "Shell": 100, "Pkl": 20})
-        self.assertEqual(["HTML", "JavaScript", "Python", "Shell"], named)
-        self.assertTrue(summed)
-        key = self.mod.language_key(counts, palette, drawn=set(named), with_other=True)
-        self.assertEqual(["HTML", "JavaScript", "Python", "Shell", self.mod.OTHER_LABEL],
-                         [name for name, _colour in key])
-        self.assertEqual(self.mod.OTHER_SLICES, key[-1][1])
-
-    def test_a_language_added_tomorrow_does_not_move_one_that_is_drawn(self):
-        before = self.mod.palette_for({"HTML": 1, "Python": 1})
-        after = self.mod.palette_for({"HTML": 1, "Python": 1, "Nim": 1})
-        self.assertEqual(before["HTML"], after["HTML"])
-        self.assertEqual(before["Python"], after["Python"])
-        self.assertNotIn(after["Nim"], before.values(), "and it takes a colour nobody has")
+    def test_the_key_is_one_line_of_ranks(self):
+        key = self.mod.ramp_legend(with_no_data=False)
+        self.assertEqual(["biggest language", "2nd", "3rd", "4th", self.mod.OTHER_LABEL],
+                         [label for label, _colour in key])
+        self.assertEqual(list(self.mod.RAMP) + [self.mod.OTHER_SLICES],
+                         [colour for _label, colour in key])
+        self.assertEqual(self.mod.OTHER, self.mod.ramp_legend(with_no_data=True)[-1][1],
+                         "the no-data grey is named only when a repository has no language data")
 
     def test_a_boundary_between_two_slices_is_drawn_white(self):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.PALETTE["red"]["dark"], self.mod.PALETTE["teal"]["dark"]
+        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
         self.mod.draw_pie(d, 20, 20, 12, [(one, 0.5), (other, 0.5)], None)
         self.assertEqual((255, 255, 255), img.getpixel((20, 12)),
                          "the boundary between the halves is drawn")
@@ -4337,7 +4259,7 @@ class CoverageBubbleTests(unittest.TestCase):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.PALETTE["red"]["dark"], self.mod.PALETTE["teal"]["dark"]
+        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
         self.mod.draw_pie(d, 20, 20, 5, [(one, 0.5), (other, 0.5)], None)
         self.assertNotIn((255, 255, 255), [img.getpixel((20, 17)), img.getpixel((20, 23))],
                          "a line that wide would be most of a five-pixel bubble")
@@ -4348,7 +4270,7 @@ class CoverageBubbleTests(unittest.TestCase):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.PALETTE["purple"]["dark"], self.mod.PALETTE["teal"]["light"]
+        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
         self.mod.draw_pie(d, 20, 20, 12, [(one, 0.98), (other, 0.02)], None)
         fill = tuple(int(one[i:i + 2], 16) for i in (1, 3, 5))
         self.assertNotEqual((255, 255, 255), img.getpixel((20, 12)),
@@ -4538,25 +4460,12 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual(["kemas"], [n for n, _size in img.names],
                          "the repository that carries debt is still plotted")
 
-    def test_a_language_is_the_same_colour_in_every_pie(self):
-        palette = self.mod.palette_for({"Pkl": 1, "Kotlin": 2})
-        first = self.mod.slices({"Pkl": 3, "Kotlin": 1}, palette)
-        second = self.mod.slices({"Kotlin": 9, "Pkl": 1}, palette)
-        self.assertEqual(dict((c, 1) for c, _ in first), dict((c, 1) for c, _ in second),
-                         "the same two languages, the same two colours, in either order")
-
-    def test_the_languages_key_names_every_language_not_six(self):
-        counts = {"HTML": 900, "JavaScript": 400, "Java": 300, "Python": 200, "Kotlin": 100,
-                  "Shell": 90, "C": 80, "CSS": 70, "TypeScript": 60, "Pkl": 50,
-                  "CMake": 40, "Dockerfile": 30}
-        palette = self.mod.palette_for(counts)
-        key = self.mod.language_key(counts, palette, with_no_data=True)
-        self.assertEqual(13, len(key), "twelve languages and the no-data entry")
-        self.assertEqual("HTML", key[0][0], "biggest first")
-        self.assertEqual("no language data", key[-1][0])
-        drawn = {colour for colour, _ in self.mod.slices({"HTML": 1, "Pkl": 1}, palette)}
-        self.assertTrue(drawn <= {colour for _, colour in key},
-                        "every colour a pie can draw is named in the key")
+    def test_a_rank_is_the_same_colour_in_every_pie(self):
+        first = self.mod.slices({"Pkl": 3, "Kotlin": 1})
+        second = self.mod.slices({"Kotlin": 9, "Pkl": 1})
+        self.assertEqual([self.mod.RAMP[0], self.mod.RAMP[1]], [c for c, _f in first])
+        self.assertEqual([self.mod.RAMP[0], self.mod.RAMP[1]], [c for c, _f in second],
+                         "rank decides the colour, not the language")
 
     def test_the_key_wraps_into_rows_instead_of_dropping_names(self):
         from PIL import ImageDraw, Image
