@@ -127,7 +127,8 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
    scroll normally, and the table's own sticky head sits inside .wrap, under this line, so the two
    never fight for the same pixels. */
 .topline { position: sticky; top: 0; z-index: 5; display: flex; align-items: baseline; gap: 10px;
-           padding: 6px 24px; background: #fafafa; border-bottom: 1px solid #e0e0e0; }
+           padding: 6px 24px; background: #fafafa; border-bottom: 1px solid #e0e0e0;
+           box-sizing: border-box; min-height: var(--topline-h); }
 .topline h1 { font-size: 0.95rem; font-weight: 600; margin: 0; white-space: nowrap;
               overflow: hidden; text-overflow: ellipsis; }
 .topline .when { margin-left: auto; color: #555; font-size: 0.85rem; white-space: nowrap; }
@@ -173,7 +174,13 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
 }
 table { border-collapse: collapse; font-size: 0.8rem; background: #fff; }
 th, td { border: 1px solid #e0e0e0; padding: 0; }
-thead th { position: sticky; top: 0; background: #fff; z-index: 2; }
+/* The sticky stamp owns the top of the window, so the table's own sticky head starts below it
+   instead of under it: at the same edge the two covered the header's first 26px (measured on the
+   served page, 28 December 2026 16:37). The shadow paints the band the head used to occupy, so a
+   row scrolling into it is hidden by the head rather than peeking above it. */
+:root { --topline-h: 26px; }
+thead th { position: sticky; top: var(--topline-h); background: #fff; z-index: 2;
+           box-shadow: 0 calc(-1 * var(--topline-h)) 0 0 #fff; }
 thead th.check { vertical-align: bottom; height: 150px; }
 thead th.check span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block; padding: 6px 2px; font-weight: 500; white-space: nowrap; }
 td.proj, th.proj { text-align: left; padding: 3px 10px; white-space: nowrap; position: sticky; left: 0; background: #fff; z-index: 1; font-weight: 500; }
