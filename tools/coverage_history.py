@@ -225,76 +225,6 @@ def _sparkline(points, width=120, height=36):
             % (width, height, width, height, "".join(drawn)))
 
 
-# What the chart's ring can be. The chart draws a green ring for a passing gate, red for a
-# failing one and grey when no badge could be read (coverage_bubbles.py: PASSING, FAILING,
-# NO_POINT). The values live here so the page can draw its key without importing the drawing
-# module, and a test reads the drawing module and fails if the two ever differ.
-# Irvan, app chat 2026-12-27 00:12: the keys are drawn, not described in a sentence.
-RING_STATES = (("gate passing", "#2c974b"), ("gate failing", "#cb2431"),
-               ("no gate badge", "#9a9a9a"))
-# The chart sizes a bubble r = max(3.5, 17 * sqrt(lines / biggest)) at 400 wide. The samples
-# use three fractions of the biggest count on the page, so they are the chart's own sizes.
-BUBBLE_FRACTIONS = (0.1, 0.25, 1.0)
-BUBBLE_FLOOR = 3.5
-BUBBLE_FULL = 17.0
-
-
-def _lines_label(count):
-    if count >= 1000:
-        got = "%.1fk" % (count / 1000.0)
-        return got.replace(".0k", "k")
-    return "%d" % count
-
-
-def bubble_key(points):
-    """Sample bubbles: (label, radius) at the sizes the chart draws, biggest count first.
-
-    A bigger bubble has to read as more lines, so the label carries the count that size
-    stands for on this page rather than a word like "big".
-    """
-    # The chart sizes against the biggest repository it plots, and it plots the ones with
-    # something uncovered: take the same set, so a sample says what the chart means by it.
-    latest = {}
-    for p in points:
-        if p.get("run_at") and p.get("lines_total"):
-            if p["repo"] not in latest or p["run_at"] > latest[p["repo"]]["run_at"]:
-                latest[p["repo"]] = p
-
-    def uncovered(p):
-        total, covered = p.get("lines_total"), p.get("lines_covered")
-        if isinstance(total, (int, float)) and isinstance(covered, (int, float)):
-            return total - covered
-        return None
-
-    plotted = [p for p in latest.values() if (uncovered(p) or 0) > 0]
-    pool = plotted or list(latest.values())
-    totals = [p["lines_total"] for p in pool if isinstance(p.get("lines_total"), (int, float))]
-    biggest = max(totals) if totals else 0
-    if not biggest:
-        return []
-    out = []
-    for fraction in BUBBLE_FRACTIONS:
-        count = max(1, int(round(biggest * fraction)))
-        radius = max(BUBBLE_FLOOR, BUBBLE_FULL * math.sqrt(count / float(biggest)))
-        out.append(("%s lines" % _lines_label(count), radius))
-    return out
-
-
-def _ring_svg(colour):
-    return ('<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">'
-            '<circle cx="9" cy="9" r="7" fill="#ececec"/>'
-            '<circle cx="9" cy="9" r="7" fill="none" stroke="%s" stroke-width="2"/></svg>'
-            % colour)
-
-
-def _bubble_svg(radius):
-    size = int(math.ceil(radius * 2)) + 2
-    centre = size / 2.0
-    return ('<svg width="%d" height="%d" viewBox="0 0 %d %d" aria-hidden="true">'
-            '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#d8d8d8"/></svg>'
-            % (size, size, size, size, centre, centre, radius))
-
-
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -695,7 +625,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
-%(shapes)s
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
@@ -731,14 +660,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
                      if history.get("aggregated_at") else "",
        "probe": ("the gate answers this table lists were recorded %s"
                  % _probe_stamp(history.get("gate_probe_on"))) if history.get("gate_probe_on") else "",
-       # The ring and bubble key stays: Irvan asked for the three items that name what the shapes
-       # mean (bubble size, ring, pie) to go, and this list is the colours and the sizes, not that
-       # (28 December 2026 17:38). Removing it too was over-reach, put back at 17:56.
-       "shapes": ('<ul class="key">%s%s</ul>' % (
-           "".join("<li>%s%s</li>" % (_ring_svg(colour), label)
-                   for label, colour in RING_STATES),
-           "".join("<li>%s%s</li>" % (_bubble_svg(radius), label)
-                   for label, radius in bubble_key(points)))) if points else "",
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" %(size)s'

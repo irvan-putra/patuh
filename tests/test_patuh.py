@@ -6656,15 +6656,19 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("ring = its gate", page)
         self.assertNotIn("pie = its languages", page)
         self.assertIn("coverage-bubbles.gif", page, "the chart itself stays")
-        # The ring and bubble key is not one of the three items, and it stays: it is drawn from
-        # the points, so it needs a history with one before it can be looked for.
+        # The key under the chart goes entirely, swatches and all: "gate passing", "gate failing",
+        # "no gate badge", "12k lines", "29.9k lines", "119.8k lines" are what a ring and a
+        # bubble's size mean in other words, and Irvan wants the chart to stand on its own
+        # (28 December 2026 17:57). No key at all, so nothing asserts its wording.
         with_points = {"points": [{"repo": "daya", "run_id": "1",
                                    "run_at": "2026-12-28T08:32:58Z", "lines": 99.0,
                                    "lines_covered": 99, "lines_total": 100}],
                        "badges": {"daya": {"status": "passing"}}}
         keyed = self.mod.render(with_points)
-        self.assertIn("gate passing", keyed, "the ring key stays")
-        self.assertNotIn("ring = its gate", keyed, "the three items stay gone")
+        for item in ("gate passing", "gate failing", "no gate badge", "12k lines",
+                     "29.9k lines", "119.8k lines"):
+            self.assertNotIn(item, keyed, "%s must not be drawn" % item)
+        self.assertNotIn('<ul class="key">', keyed, "no key list under the chart at all")
 
     def test_a_gate_list_naming_a_repository_the_registry_lost_is_refused(self):
         # sapi was ajuk's old name: GitHub answers /repos/irvan-putra/sapi with a redirect to
