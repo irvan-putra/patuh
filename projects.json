@@ -1186,17 +1186,6 @@
       "public": true
     },
     {
-      "app": "suguh",
-      "repo": "suguh",
-      "kind": "inventory",
-      "source_type": "repository",
-      "coverage": "inventory-only",
-      "coverage_note": "Auto-registered by repo discovery (auto-inventory approved by Irvan, WhatsApp 2026-11-23 14:00): presence watched, nothing qualified. Discovery's best guess: web-site - HTML pages present; web hygiene and naming checks may fit. Enrolling into real checks stays his call.",
-      "fork": true,
-      "archived": false,
-      "public": true
-    },
-    {
       "app": "ambang",
       "repo": "ambang",
       "kind": "inventory",

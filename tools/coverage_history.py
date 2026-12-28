@@ -459,7 +459,7 @@ def _probe_stamp(value):
                                        when.hour, when.minute)
 
 
-def render(history, generated_at=None, judged=None, scheduled=None):
+def render(history, generated_at=None, judged=None, scheduled=None, registry=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -535,6 +535,20 @@ def render(history, generated_at=None, judged=None, scheduled=None):
         (activity_cache.get(r) or {}).get("commits"), int))
     # The page's own build time, not the newest point's: the two answer different questions, and
     # the one at the top is when this page updated (Irvan, 2026-12-27 18:03).
+    # One alphabetical list of every repository, with its state in the Latest column: the page's
+    # rule, not one build's (Irvan, 28 December 2026 16:25).
+    listed = sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured})
+    # The headline counts his repositories, not the registry's rows. A reader checks the number
+    # against GitHub, so the main figure is the public ones and the private ones are named
+    # separately (Irvan, 28 December 2026 16:38: the registry read 97 while GitHub had 94 public,
+    # because one repository was listed twice and two are private).
+    public_names = None
+    if registry is not None:
+        public_names = {e.get("repo") for e in registry if e.get("public")}
+    counted = [r for r in listed if public_names is None or r in public_names]
+    private_listed = [r for r in listed if public_names is not None and r not in public_names]
+    hundred_counted = [r for r in at_hundred if r in counted]
+    gate_counted = [r for r in gated if r in counted]
     stamp = build_stamp(generated_at)
     # These breaks are HTML markup, not characters in the repository names. Copying
     # either link's text therefore keeps the repository name byte-for-byte intact.
@@ -550,7 +564,6 @@ def render(history, generated_at=None, judged=None, scheduled=None):
     # (28 December 2026 16:25). The rule is the page's, not today's fix: alphabetical, one list,
     # every repository in it, and a state in the column that carries state. A later grouping may
     # not move a row out of alphabetical order - tests/test_patuh.py fails if it does.
-    listed = sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured})
     for repo in listed:
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
@@ -661,8 +674,8 @@ def render(history, generated_at=None, judged=None, scheduled=None):
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
 %(credit)s
-<p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
-%(with_gate)d of the %(total)d have a coverage gate.</p>
+<p class="lead"><strong>%(hundred)d of %(total)d</strong> %(what)srepositories are at 100%% lines.
+%(with_gate)d of the %(total)d have a coverage gate.%(private)s</p>
 <p class="stamp">%(newest)s</p>
 %(scheduled)s
 <p class="stamp">%(probe)s</p>
@@ -683,7 +696,12 @@ def render(history, generated_at=None, judged=None, scheduled=None):
 <p class="note">%(gatefallback)s</p>
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
-""" % {"hundred": len(at_hundred), "total": len(listed), "with_gate": len(gated),
+""" % {"hundred": len(hundred_counted), "total": len(counted),
+       "what": "public " if public_names is not None else "",
+       "with_gate": len(gate_counted),
+       "private": (" Private %s counted separately: %s." % (
+           "repository is" if len(private_listed) == 1 else "repositories are",
+           ", ".join(private_listed))) if private_listed else "",
        "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
@@ -1653,7 +1671,16 @@ def main(argv=None):
             with open(args.scheduled, encoding="utf-8") as f:
                 scheduled = json.load(f) or None
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history, judged=judged_counts(args.report), scheduled=scheduled))
+            # The registry is what the headline counts against: his public repositories as the
+            # main figure, the private ones named separately. Read here, not in render, so the
+            # render stays a pure function of what it is given (28 December 2026 16:38).
+            try:
+                with open("projects.json", encoding="utf-8") as fh:
+                    registry = json.load(fh).get("projects") or []
+            except Exception:
+                registry = None
+            f.write(render(history, judged=judged_counts(args.report), scheduled=scheduled,
+                           registry=registry))
         print("coverage: wrote %s" % args.render)
         # A page rendered from the file alone is a snapshot of whenever that file was last
         # written, not the build's numbers (found 2026-12-27 00:10: a local render said 23 at

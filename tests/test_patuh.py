@@ -13,6 +13,7 @@ import datetime
 import io
 import itertools
 import hashlib
+import collections
 import json
 import math
 import os
@@ -6576,6 +6577,17 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(len(known), len(rows), "and one row per repository")
         self.assertIn("2 of the 6 have a coverage gate", page,
                       "the gate count is separate and uses its own words")
+
+    def test_the_registry_lists_no_repository_twice(self):
+        # suguh was in projects.json twice, both entries auto-registered by discovery, and the
+        # page's headline counted 97 where GitHub has 96 owned repositories (Irvan, 28 December
+        # 2026 16:38). A duplicate row changes a number somebody reads, so it is a test.
+        root = pathlib.Path(__file__).resolve().parent.parent
+        registry = json.loads((root / "projects.json").read_text())["projects"]
+        names = [e["repo"] for e in registry]
+        self.assertEqual(sorted(names), sorted(set(names)),
+                         "every repository is registered once: %s"
+                         % [n for n, c in collections.Counter(names).items() if c > 1])
 
     def test_a_stale_aggregate_fails_the_page_build_and_names_the_aggregate_job(self):
         # The page renders the aggregate, so an old one is the scheduled job's fault and not the
