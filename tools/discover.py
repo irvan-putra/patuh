@@ -99,10 +99,45 @@ def sched_runs_url(owner):
             % (patuh.GH_API, owner))
 
 
+def dedupe_registry(path, registry=None):
+    """Drop a second entry for a repository already listed, and say which it dropped.
+
+    A registration is appended by one run and pushed; when that push loses a race the run
+    rebases onto the newer main and pushes again, and if the other run registered the same
+    repository the rebased file carries it twice. suguh was registered twice that way
+    (28 December 2026 16:38, caught by Irvan comparing the registry with the account). The
+    retry has to be idempotent on the repository name, not rely on a test finding the second
+    entry afterwards.
+    """
+    if registry is None:
+        with open(path, encoding="utf-8") as f:
+            registry = json.load(f)
+    seen, keep, dropped = set(), [], []
+    for entry in registry.get("projects") or []:
+        name = entry.get("repo")
+        if name in seen:
+            dropped.append(name)
+            continue
+        seen.add(name)
+        keep.append(entry)
+    if dropped:
+        registry["projects"] = keep
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(registry, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+    return dropped
+
+
 def main():
     if not TOKEN:
         print("GITHUB_TOKEN not set", file=sys.stderr)
         return 1
+    if "--dedupe" in sys.argv[1:]:
+        dropped = dedupe_registry(os.path.join(REPO_DIR, "projects.json"))
+        print("dropped %d duplicate entr%s%s" % (
+            len(dropped), "y" if len(dropped) == 1 else "ies",
+            (": " + ", ".join(dropped)) if dropped else ""))
+        return 0
     conv = patuh.load_json(os.path.join(REPO_DIR, "conventions.json"))
     registry = patuh.load_json(os.path.join(REPO_DIR, "projects.json"))
     owner = conv["owner"]

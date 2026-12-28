@@ -6578,6 +6578,29 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("2 of the 6 have a coverage gate", page,
                       "the gate count is separate and uses its own words")
 
+    def test_a_retried_registration_cannot_leave_a_repository_in_twice(self):
+        # The duplicate suguh entry came from a registration whose push lost a race: the retry
+        # rebased onto a main that already carried the same repository and pushed both. The
+        # retry is idempotent on the repository name now, so the registry test is a second line
+        # of defence rather than the only one (28 December 2026 16:38).
+        import tempfile
+        root = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(root / "tools"))
+        import discover
+        registry = {"projects": [{"repo": "ajuk"}, {"repo": "suguh"}, {"repo": "suguh"},
+                                 {"repo": "kawung"}, {"repo": "suguh"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "projects.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(registry, f)
+            dropped = discover.dedupe_registry(path)
+            kept = json.load(open(path, encoding="utf-8"))["projects"]
+        self.assertEqual(["suguh", "suguh"], dropped, "it says which entries it dropped")
+        self.assertEqual(["ajuk", "suguh", "kawung"], [e["repo"] for e in kept],
+                         "the first entry stays, the later copies go, order is kept")
+        self.assertEqual([], discover.dedupe_registry("/dev/null", {"projects": [{"repo": "a"}]}),
+                         "a clean registry drops nothing and writes nothing")
+
     def test_the_registry_lists_no_repository_twice(self):
         # suguh was in projects.json twice, both entries auto-registered by discovery, and the
         # page's headline counted 97 where GitHub has 96 owned repositories (Irvan, 28 December

@@ -65,6 +65,16 @@ jobs:
               echo "::error::the registry change conflicts with main; leaving it to the next run"
               exit 1
             fi
+            # The rebase can land this run's additions on top of another run that registered the
+            # same repository, which is how suguh ended up in the registry twice (28 December
+            # 2026 16:38). The retry is idempotent on the repository name, so it cannot add a
+            # second entry; the commit is amended only when that actually dropped something.
+            if python3 tools/discover.py --dedupe | tee /tmp/dedupe.txt; then
+              if ! grep -q "^dropped 0 " /tmp/dedupe.txt; then
+                git add projects.json
+                git commit --quiet --amend --no-edit
+              fi
+            fi
             sleep 5
           done
           echo "::error::could not push the registry after three attempts"
