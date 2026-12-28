@@ -4135,6 +4135,57 @@ class SmellTests(unittest.TestCase):
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
 
 
+class WorkflowFileTests(unittest.TestCase):
+    """Every workflow file must parse the way GitHub parses it.
+
+    On 28 December 2026 I added a second top-level `permissions:` block to pages.yml. PyYAML
+    silently keeps the last one, so every local check passed, while GitHub rejected the file and
+    created a run named after its path with no jobs: the page stopped building. This rejects a
+    duplicate key at any level, which is the thing that got through.
+    """
+
+    def test_no_workflow_file_has_a_duplicate_key(self):
+        import yaml
+
+        class Strict(yaml.SafeLoader):
+            pass
+
+        def no_duplicates(loader, node, deep=False):
+            mapping = {}
+            for key_node, value_node in node.value:
+                key = loader.construct_object(key_node, deep=deep)
+                if key in mapping:
+                    raise AssertionError("duplicate key %r at %s"
+                                         % (key, key_node.start_mark))
+                mapping[key] = loader.construct_object(value_node, deep=deep)
+            return mapping
+
+        Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicates)
+        folder = os.path.join(patuh.REPO_DIR, ".github", "workflows")
+        files = sorted(f for f in os.listdir(folder) if f.endswith(".yml"))
+        self.assertTrue(files, "there are workflow files to check")
+        for name in files:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                text = f.read()
+            try:
+                yaml.load(text, Loader=Strict)
+            except AssertionError as problem:
+                self.fail("%s: %s" % (name, problem))
+
+    def test_the_page_reads_the_last_scheduled_check_before_the_audit_spends_the_budget(self):
+        import yaml
+        path = os.path.join(patuh.REPO_DIR, ".github", "workflows", "pages.yml")
+        with open(path, encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        steps = doc["jobs"]["build"]["steps"]
+        names = [s.get("name") or s.get("uses") or "" for s in steps]
+        read = next(i for i, n in enumerate(names) if n.startswith("note the last scheduled check"))
+        audit = next(i for i, n in enumerate(names) if n.startswith("run checks"))
+        chart = next(i for i, n in enumerate(names) if n.startswith("draw the bubble chart"))
+        self.assertLess(read, audit, "the read comes before the audit spends the budget")
+        self.assertLess(read, chart, "and before the chart, which reads too")
+
+
 class KeepCoverageFreshTests(unittest.TestCase):
     """The watchdog exists because a stalled aggregate also stops the page from building."""
 

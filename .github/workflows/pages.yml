@@ -6,16 +6,6 @@ name: patuh report page
 # is a render of `patuh.py --json` output: it reports, it never modifies
 # a project.
 
-# The token this build needs, named rather than left to the repository default: reading the last
-# scheduled run needs actions: read, and without it that read answered 403 and the page said
-# nothing about the last check (28 December 2026 22:37). The deploy needs pages: write and
-# id-token: write.
-permissions:
-  contents: read
-  actions: read
-  pages: write
-  id-token: write
-
 on:
   workflow_run:
     # Both of these write what this page renders, and both push their commit with the run's own
@@ -115,23 +105,13 @@ jobs:
         # ninety-minute limit after the wait, the build fails and says what it tried and how old
         # the newest point is. The limit is not a tolerance for lateness.
         run: python3 tools/refresh_if_stale.py
-      - name: draw the bubble chart, still and animated
-        # Coverage against activity, sized by lines of code, pie by language, ring by gate
-        # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
-        run: python3 tools/coverage_bubbles.py
-      - name: run checks, machine-readable report
-        run: python3 patuh.py --json report.json --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" || true
-        # || true: FAIL findings must still publish - the page is how they are seen.
-      - name: render the table page
-        run: python3 tools/render_report.py report.json site/index.html projects.json
-      # The fan-out is not here any more. One scheduled job (aggregate-coverage.yml) reads each
-      # repository's own coverage-history.json and commits the aggregate; this build renders that
-      # file and makes no per-repository read at all, which is what makes a page build cheap and
-      # what keeps one unreadable repository from stopping a publish (Irvan, 2026-12-27 19:37).
       - name: note the last scheduled check
-        # Read before the render so the page can say when the weekly check last ran and how it
-        # ended. A failure to read is printed and the page simply says nothing: a page that
-        # cannot name the run is not a page that should fail to publish.
+        # Read first, before the chart and the audit, for the same reason the chart does: both of
+        # those spend the API budget down to the floor, and a read made after them answers 403.
+        # That is what happened on 28 December 2026: the line about the last scheduled check was
+        # absent from the page not because the job lacked actions: read (it has it) but because
+        # the budget was gone by the time the read was made. A failure to read is still printed
+        # and the page says nothing rather than guessing.
         run: |
           python3 - <<'PY'
           import json, os, urllib.request
@@ -149,6 +129,19 @@ jobs:
           json.dump(runs[0] if runs else {}, open("site/last-scheduled.json", "w"))
           print("last scheduled check: %s" % (runs[0].get("created_at") if runs else "none recorded"))
           PY
+      - name: draw the bubble chart, still and animated
+        # Coverage against activity, sized by lines of code, pie by language, ring by gate
+        # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
+        run: python3 tools/coverage_bubbles.py
+      - name: run checks, machine-readable report
+        run: python3 patuh.py --json report.json --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" || true
+        # || true: FAIL findings must still publish - the page is how they are seen.
+      - name: render the table page
+        run: python3 tools/render_report.py report.json site/index.html projects.json
+      # The fan-out is not here any more. One scheduled job (aggregate-coverage.yml) reads each
+      # repository's own coverage-history.json and commits the aggregate; this build renders that
+      # file and makes no per-repository read at all, which is what makes a page build cheap and
+      # what keeps one unreadable repository from stopping a publish (Irvan, 2026-12-27 19:37).
       - name: render the coverage page
         # The points are recorded, not derived: a run that measured a repository's coverage
         # appends one point to that repository's file, and this step only draws what the
