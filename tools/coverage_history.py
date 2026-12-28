@@ -805,6 +805,10 @@ GATES = {
     "sambung": "tools/coverage-gate.py", "sanggup": "tools/coverage-gate.py",
     "semestanya": "tools/coverage-gate.py", "tagih": "tools/coverage-gate.py",
     "tampung": "tools/coverage-gate.py",
+    # ajuk runs the same script and was missing from this list, which is the count the page
+    # publishes: a repository named here is gated even before its first point is read
+    # (found 2026-12-28, reading every repository's gate).
+    "ajuk": "tools/coverage-gate.py",
     # A threshold script that fails below 100.
     "bayang": "ci/check-coverage.py", "cacah": "ci/check-coverage.py",
     "suguh": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
@@ -814,6 +818,19 @@ GATES = {
     "daya": "tools/check.sh", "denyut": "tools/check.sh", "masak": "tools/check.sh",
     "tuju": "tools/check.sh", "tanah": "tools/check.sh (no unexecuted line)",
     "bendang": "tools/coverage_gate.py",
+    # ci/coverage.sh: coverage.py --fail-under=100, or the Go equivalent. endus, patuh, sumo and
+    # wanda were missing from this list while each one's ci/coverage.sh carried the exit
+    # (found 2026-12-28).
+    "endus": "ci/coverage.sh", "patuh": "ci/coverage.sh", "sumo": "ci/coverage.sh",
+    "wanda": "ci/coverage.sh",
+    # A browser-range gate: every range the run reported has to be covered, and a range the
+    # browser cannot reach has to be listed with its proof. ambang was missing from this list and
+    # read as never asked until the gate was read by hand; denting and munyuk run the same shape
+    # (found 2026-12-28).
+    "ambang": "tools/coverage-gate.mjs", "denting": "tools/browser-coverage-gate.py",
+    "munyuk": "tools/browser-coverage-gate.py",
+    # Node's own coverage thresholds, in the workflow that runs the tests.
+    "naung": "node --test --test-coverage-* in .github/workflows/tests.yml",
     # c8, every counter at 100 in .c8rc.json.
     "dinding": ".c8rc.json", "fantasi": ".c8rc.json", "kenong": ".c8rc.json",
     "singkap": ".c8rc.json", "sahut": ".c8rc.json",
@@ -822,7 +839,21 @@ GATES = {
     # Gradle JaCoCo verification, minimum 1.0 on line and branch.
     "tindak": "gradle jacoco verification", "tumbuh": "gradle jacoco verification",
     "cetakan": "gradle jacoco verification", "kemas": "tools/coverage-gate.py",
+    # pangkas registers coverageGate/coverageVerify and tangkai registers coverageGate; both were
+    # missing from this list (found 2026-12-28). tangkai also runs the browser-range gate.
+    "pangkas": "gradle jacoco verification", "tangkai": "gradle jacoco verification",
 }
+
+
+def is_gated(history, name):
+    """Whether a repository has a gate: the hand list, or the probe's last answer.
+
+    The hand list above is the count the page publishes, and it has been incomplete for a day at
+    a time - ambang gained its gate on 2026-12-28 and the list did not name it until every gate
+    was read. A repository the probe has already answered is not gateless just because the list
+    has not caught up, so both are asked.
+    """
+    return name in GATES or bool((history.get("gated") or {}).get(name))
 # Which repositories carry tests is read from the tree, not remembered. A hand-written list of it
 # was wrong within a day: four of the eight names in it had gained a gate by lunchtime on
 # 2026-12-27, and the page kept publishing the list's answer as if it were a measurement.
@@ -1380,15 +1411,18 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         seen = (reads.get(name) or {})
         if pushed and seen.get("pushed_at") == pushed:
             skipped_count += 1
-            if name in GATES and name not in have_points:
+            if is_gated(history, name) and name not in have_points:
                 pending.add(name)
                 no_gate.discard(name)
-            elif name in GATES:
+            elif is_gated(history, name):
                 no_gate.discard(name)
                 pending.discard(name)
             else:
-                # Not gated: it keeps the label it had, whether or not it has a point.
-                no_gate.add(name)
+                # The head has not moved, so this pass learned nothing about the gate either
+                # way: the label stays whatever the last read decided. Adding it here is how
+                # seven gated repositories - denting, naung, pangkas, patuh, sumo, tangkai and
+                # wanda - came to be listed as having no gate on 2026-12-28: none of them is
+                # named in the hand list above, and none had been pushed since its last read.
                 pending.discard(name)
             continue
         # Raw first: every public repository serves this file without spending the
@@ -1447,7 +1481,7 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
             if pushed:
                 reads[name] = {"pushed_at": pushed, "absent": True,
                                "on": datetime.date.today().isoformat()}
-            if name in GATES:
+            if is_gated(history, name):
                 pending.add(name)
                 no_gate.discard(name)
             else:

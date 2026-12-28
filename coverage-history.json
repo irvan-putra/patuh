@@ -726,7 +726,8 @@
     "unggun": true,
     "utak": false,
     "vnproject.id": false,
-    "wanda": true
+    "wanda": true,
+    "ambang": true
   },
   "gates": {
     "adaptek": {
@@ -1266,6 +1267,12 @@
       "manual": false,
       "on": "2026-12-27",
       "why": ".github/workflows/tests.yml: run: sh ci/coverage.sh -> ci/coverage.sh"
+    },
+    "ambang": {
+      "gate": true,
+      "manual": false,
+      "on": "2026-12-28",
+      "why": ".github/workflows/coverage.yml: run: node tools/coverage-gate.mjs -> tools/coverage-gate.mjs"
     }
   },
   "has_tests": {
@@ -1680,7 +1687,6 @@
     }
   },
   "no_gate": [
-    "cangkang",
     "adaptek",
     "aiq",
     "anyam",
@@ -1688,11 +1694,11 @@
     "bedah",
     "bingkai",
     "buat",
+    "cangkang",
     "code4nation.id",
-    "denting",
+    "genggam",
     "gotong",
     "hackathonmerdeka.id",
-    "tunda",
     "irvan-putra",
     "irvan-putra.github.io",
     "jasa",
@@ -1704,24 +1710,18 @@
     "kunjung",
     "mimpi",
     "naga",
-    "naung",
-    "pangkas",
-    "wujud",
-    "patuh",
     "picu",
     "pustaka",
-    "genggam",
     "singgah",
     "skills",
     "suaka",
-    "sumo",
-    "tangkai",
     "tapak",
     "tayang",
     "tumpuk",
+    "tunda",
     "utak",
     "vnproject.id",
-    "wanda"
+    "wujud"
   ],
   "note": "One point per measured run, recorded from the coverage artifacts each repository publishes. Started 2026-12-26 at Irvan's ask; nothing before this date exists and none of it can be recovered from artifacts that have expired.",
   "pending": [],
@@ -16926,7 +16926,6 @@
   },
   "aggregated_at": "2026-12-28T11:45:38Z",
   "gate_unasked": [
-    "ambang",
     "ayak",
     "cadang",
     "kawung",

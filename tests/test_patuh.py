@@ -6255,14 +6255,46 @@ class CoverageHistoryTests(unittest.TestCase):
 
     # The gate list is the count and the probe is the check (Irvan, 2026-12-26 21:26: the
     # probe counted 25, the inventory 45, the page drew 30 points for one set).
-    def test_the_gate_list_holds_the_inventory_of_forty_four(self):
-        # Forty five until 28 December 2026, when sapi left: it is ajuk's old name, GitHub answers
-        # it with a redirect to ajuk, and a gate entry under a name nothing answers to put a
-        # second, private-looking row on the page.
-        self.assertEqual(44, len(self.mod.GATES))
+    def test_the_gate_list_holds_the_inventory_of_fifty_five(self):
+        # Forty four until 28 December 2026, when every repository's gate was read one by one:
+        # eleven were gated and missing from this list - ajuk, ambang, denting, endus, munyuk,
+        # naung, pangkas, patuh, sumo, tangkai and wanda. Before that, sapi left on 28 December:
+        # it is ajuk's old name, GitHub answers it with a redirect to ajuk, and a gate entry
+        # under a name nothing answers to put a second, private-looking row on the page.
+        self.assertEqual(55, len(self.mod.GATES))
         self.assertTrue(all(self.mod.GATES.values()), "every entry names its mechanism")
-        self.assertEqual(44, len(set(self.mod.GATES)))
+        self.assertEqual(55, len(set(self.mod.GATES)))
         self.assertNotIn("sapi", self.mod.GATES)
+        for name in ("ajuk", "ambang", "denting", "endus", "munyuk", "naung", "pangkas",
+                     "patuh", "sumo", "tangkai", "wanda"):
+            self.assertIn(name, self.mod.GATES, "read as gated on 2026-12-28")
+
+    def test_a_repository_the_probe_gated_is_not_gateless_when_the_list_misses_it(self):
+        # The hand list is the count, and it has been incomplete for a day at a time: ambang
+        # gained its gate on 2026-12-28 and the list did not name it. The probe's own answer
+        # counts too, so a repository is never called gateless while the record says it is gated.
+        self.assertTrue(self.mod.is_gated({}, "ambang"))
+        self.assertTrue(self.mod.is_gated({"gated": {"denting": True}}, "denting"))
+        self.assertFalse(self.mod.is_gated({"gated": {"tumpuk": False}}, "tumpuk"))
+
+    def test_a_repository_whose_head_has_not_moved_keeps_the_label_it_had(self):
+        # Seven gated repositories - denting, naung, pangkas, patuh, sumo, tangkai and wanda -
+        # were listed as having no gate on 2026-12-28: their heads had not moved since the last
+        # read, none is named in the hand list, and the skip branch wrote them into the no-gate
+        # list as if the pass had proved something. It has no evidence either way, so the label
+        # the last read decided stays, and a gated one is not called gateless.
+        self.history["coverage_reads"] = {"denting": {"pushed_at": "2026-12-28T10:00:00Z"},
+                                          "tumpuk": {"pushed_at": "2026-12-28T10:00:00Z"}}
+        self.history["gated"] = {"denting": True}
+        self.history["no_gate"] = ["denting", "tumpuk"]
+        get = self.fake_get({})
+        added, unread, no_gate = self.mod.collect(
+            self.history, get=get,
+            repos=[{"name": "denting", "pushed_at": "2026-12-28T10:00:00Z"},
+                   {"name": "tumpuk", "pushed_at": "2026-12-28T10:00:00Z"}])
+        self.assertEqual(["tumpuk"], no_gate,
+                         "the gated one is not called gateless, and the other keeps its label")
+        self.assertEqual(0, added)
 
     def test_a_pending_entry_says_why_there_is_no_point(self):
         # Irvan, app chat 2026-12-26 22:49: a red gate records nothing, and the page says so
