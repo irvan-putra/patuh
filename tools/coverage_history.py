@@ -586,7 +586,8 @@ def render(history, generated_at=None, judged=None):
  .muted { color: #777; font-size: .85rem; }
  /* The repository's languages, under its name: the chart draws four and sums the rest, so the
     list a reader may want is here rather than in a pie too small to hold it. */
- .langs { display: block; color: #777; font-size: .78rem; line-height: 1.3; max-width: 22ch; }
+ .langs { display: block; color: #777; font-size: .78rem; line-height: 1.3; max-width: 18ch;
+          white-space: normal; }
  .bubbles { margin: 6px 0 10px; }
  .bubbles img { display: block; max-width: 100%%; height: auto; }
  /* What the chart's shapes are, one short item each, no sentence around them
