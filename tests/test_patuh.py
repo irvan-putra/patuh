@@ -4135,6 +4135,37 @@ class SmellTests(unittest.TestCase):
         self.assertEqual("patuh#1", out["flagged"][0]["source"])
 
 
+class RefreshIfStaleTests(unittest.TestCase):
+    """The page dispatches the aggregate once when its data is stale (28 December 2026 20:11)."""
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "refresh_if_stale.py")
+        spec = importlib.util.spec_from_file_location("patuh_refresh", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        import datetime
+        self.now = datetime.datetime(2026, 12, 28, 13, 9, tzinfo=datetime.timezone.utc)
+
+    def test_a_fresh_history_is_left_alone(self):
+        points = [{"run_at": "2026-12-28T13:00:00Z"}]
+        stale, message = self.mod.verdict(points, self.now, 90)
+        self.assertFalse(stale)
+        self.assertIn("9 minutes old", message)
+
+    def test_a_stale_history_says_how_old_and_what_the_limit_is(self):
+        points = [{"run_at": "2026-12-28T11:30:00Z"}]
+        stale, message = self.mod.verdict(points, self.now, 90)
+        self.assertTrue(stale, "ninety-nine minutes is past the ninety-minute limit")
+        self.assertIn("2026-12-28T11:30:00Z", message)
+        self.assertIn("90-minute limit", message)
+
+    def test_a_history_with_no_dated_point_is_stale_rather_than_fresh(self):
+        stale, message = self.mod.verdict([{"repo": "daya"}], self.now, 90)
+        self.assertTrue(stale)
+        self.assertIn("no dated point", message)
+
+
 class CoverageBubbleTests(unittest.TestCase):
     """The bubble chart: coverage against activity, sized by code, pie by language,
     ring by gate (Irvan, app chat 2026-12-26 19:50 to 19:55)."""

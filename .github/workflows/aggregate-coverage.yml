@@ -22,6 +22,11 @@ on:
     types: [completed]
   schedule:
     # Hourly, a few minutes past, so the page is at most an hour behind a repository's own record.
+    # GitHub's scheduled runs are best-effort and can arrive late or not at all: on 28 December
+    # 2026 this cron fired once in two hours, twenty-two minutes late, and then skipped a slot.
+    # A late or missing run is the platform, not a fault here. The page carries a guard for it:
+    # tools/refresh_if_stale.py dispatches this workflow once when the data is older than ninety
+    # minutes, waits for it, and fails only if the data is still stale afterwards.
     - cron: "23 * * * *"
   workflow_dispatch:
     inputs:

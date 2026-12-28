@@ -95,6 +95,16 @@ jobs:
       # the deploy can still publish, and a chart drawn after it read 403 for sixteen
       # repositories and shipped a picture missing them (28 December 2026 18:01). The chart needs
       # a few dozen reads, so it goes first and the audit has the rest.
+      - name: refresh the coverage data when it is stale
+        # GitHub's scheduled runs are best-effort, not a clock: on 28 December 2026 the aggregate's
+        # hourly cron fired once in two hours, twenty-two minutes late, and then skipped a slot,
+        # which left the newest point at 11:43:34Z when this page was ready to draw at 13:09Z. A
+        # missed slot is the platform's scheduling, not a fault in this page, and a page that goes
+        # red for it reads as an outage. So the page heals itself: one dispatch of the aggregate,
+        # a bounded wait, and the history that run committed. If the data is still older than the
+        # ninety-minute limit after the wait, the build fails and says what it tried and how old
+        # the newest point is. The limit is not a tolerance for lateness.
+        run: python3 tools/refresh_if_stale.py
       - name: draw the bubble chart, still and animated
         # Coverage against activity, sized by lines of code, pie by language, ring by gate
         # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
