@@ -775,10 +775,23 @@ def main(argv=None):
     if not images:
         images = [frame(rows, "", legend, unmeasured, ring_for, counts_on, bounds=bounds,
                         plot_zero=ever_debt)]
+    # The still is the last frame, not the first: a reader who sees one image should see the
+    # repositories as they are now, and the first frame is each repository at its earliest point,
+    # where many of them were still at 100% and so sat off the axis. Irvan asked why bendang was
+    # missing from the chart on 28 December 2026 17:17: its first point was 1069 of 1069 lines,
+    # so it was one of the zero-debt rows and the still image was showing 26 December.
+    still_rows = frame_rows[-1] if frame_rows else rows
+    still_index = (times[-1] if times else None)
+    plotted_still = [r["repo"] for r in still_rows if r["uncovered"] > 0]
+    zero_still = sorted(r["repo"] for r in still_rows if r["uncovered"] == 0)
+    # What the chart cannot show, written down beside it so a missing bubble is never mistaken
+    # for a repository that does not exist (28 December 2026 17:17).
+    not_plotted = {"at_zero": zero_still, "unread": list(unread),
+                   "unreadable": sorted(set(r["repo"] for r in rows) - set(r["repo"] for r in still_rows))}
     images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")
-    images[0].save(still)
+    images[-1].save(still)
     # There and back: the timeline plays forward and then the same frames play in reverse, so
     # the last frame flows into the first instead of jumping (Irvan, app chat 2026-12-26 23:03).
     # The endpoints are not repeated, so eight samples make fourteen frames.
@@ -797,7 +810,9 @@ def main(argv=None):
     history["ranks"] = {row["repo"]: i + 1 for i, row in enumerate(ranked)}
     history["bubbles"] = {"frames": len(cycle), "unread": unread,
                           "seconds": round(len(cycle) * per_frame / 1000.0, 1),
-                          "on": datetime.date.today().isoformat()}
+                          "on": datetime.date.today().isoformat(),
+                          "still": stamp_at(by_repo, still_index) if still_index is not None else "",
+                          "plotted": plotted_still, "not_plotted": not_plotted}
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=1)
         f.write("\n")

@@ -459,6 +459,34 @@ def _probe_stamp(value):
                                        when.hour, when.minute)
 
 
+def bubbles_note(history):
+    """What the chart does not show, in one line under it.
+
+    A bubble is missing for a reason a reader cannot see: a repository with nothing uncovered
+    sits off the log axis, and one whose line counts or activity could not be read cannot be
+    placed at all. Saying which, and why, is the difference between a chart that omitted
+    something and a chart that looks like a repository does not exist (Irvan asked why bendang
+    was missing, 28 December 2026 17:17).
+    """
+    bubbles = history.get("bubbles") or {}
+    not_plotted = bubbles.get("not_plotted") or {}
+    parts = []
+    zero = not_plotted.get("at_zero") or []
+    if zero:
+        parts.append("nothing uncovered, so no bubble: %s" % ", ".join(zero))
+    unread = [entry.split(" (")[0] for entry in (not_plotted.get("unread") or [])]
+    if unread:
+        parts.append("not placed because the read was refused: %s" % ", ".join(sorted(unread)))
+    unreadable = not_plotted.get("unreadable") or []
+    if unreadable:
+        parts.append("no value in the sample shown: %s" % ", ".join(unreadable))
+    if not parts:
+        return ""
+    when = bubbles.get("still") or ""
+    return ('<p class="note">Not on the chart%s: %s.</p>'
+            % ((" at %s" % when) if when else "", "; ".join(parts)))
+
+
 def render(history, generated_at=None, judged=None, scheduled=None, registry=None):
     points = history.get("points", [])
     by_repo = {}
@@ -695,6 +723,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
+%(bubbles_note)s
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
 %(credit)s
@@ -737,6 +766,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
                    for label, colour in RING_STATES),
            "".join("<li>%s%s</li>" % (_bubble_svg(radius), label)
                    for label, radius in bubble_key(points)))) if points else "",
+       "bubbles_note": bubbles_note(history),
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" %(size)s'

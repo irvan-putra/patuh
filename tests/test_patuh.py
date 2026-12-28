@@ -6662,6 +6662,54 @@ class CoverageHistoryTests(unittest.TestCase):
                     {n for n in names if isinstance(n, str)}),
                 "refused a registry with no fault in it: %r -> %r" % (doc, problems))
 
+    def test_a_gate_list_naming_a_repository_the_registry_lost_is_refused(self):
+        # sapi was ajuk's old name: GitHub answers /repos/irvan-putra/sapi with a redirect to
+        # ajuk, and the page listed sapi as a separate repository and called it private (28
+        # December 2026 16:58). A name left behind by a rename is not a second repository, so the
+        # gate lists may only name repositories the registry still has.
+        good = {
+            "aggregated_at": "2026-12-28T09:22:13Z",
+            "points": [{"repo": "daya", "run_id": "1", "run_at": "2026-12-28T08:32:58Z",
+                        "lines": 100.0, "lines_covered": 810, "lines_total": 810}],
+            "gated": {"daya": True}, "gate_unread": [], "gate_unasked": ["tumpuk"],
+        }
+        registry = {"daya", "tumpuk"}
+        self.assertEqual([], self.invariants.coverage_history_problems(good, registry=registry),
+                         "the real shape passes")
+        for field in ("gate_unasked", "gate_unread", "gated"):
+            doc = json.loads(json.dumps(good))
+            if field == "gated":
+                doc["gated"]["sapi"] = True
+            else:
+                doc[field] = doc[field] + ["sapi"]
+            problems = self.invariants.coverage_history_problems(doc, registry=registry)
+            self.assertTrue(any("sapi" in p and field in p for p in problems),
+                            "%s naming an unregistered repository was accepted: %r"
+                            % (field, problems))
+        doc = json.loads(json.dumps(good))
+        doc["gate_unasked"].append("sapi")
+        self.assertEqual([], self.invariants.coverage_history_problems(doc),
+                         "with no registry to compare against, the check says nothing")
+
+    def test_the_chart_says_which_repositories_it_did_not_plot_and_why(self):
+        # A missing bubble looks the same as a repository that does not exist. Irvan asked why
+        # bendang was absent (28 December 2026 17:17): its first point was 1069 of 1069 lines, so
+        # it sat in the zero-debt cluster, and the still image was frame one. The still is the
+        # last frame now, and whatever is still off the chart is named under it.
+        self.assertEqual("", self.mod.bubbles_note({}), "nothing to say when nothing was drawn")
+        history = {"bubbles": {"still": "2026-12-28T08:32:58Z",
+                               "not_plotted": {"at_zero": ["ajuk", "daya"],
+                                               "unread": ["bendang (commits unread)"],
+                                               "unreadable": ["kapan"]}}}
+        note = self.mod.bubbles_note(history)
+        for name in ("ajuk", "daya", "bendang", "kapan"):
+            self.assertIn(name, note, "the note names %s" % name)
+        self.assertIn("nothing uncovered", note)
+        self.assertIn("the read was refused", note)
+        self.assertIn("2026-12-28T08:32:58Z", note, "and says which sample it is talking about")
+        page = self.mod.render({"points": [], "bubbles": history["bubbles"]})
+        self.assertIn(note, page, "the note is on the page, under the chart")
+
     def test_a_name_the_registry_lost_is_not_a_row_and_a_private_entry_is_one_like_any_other(self):
         # sapi was ajuk's old name: GitHub answers it with a redirect, the registry does not have
         # it, and the page kept a second row for it and called it private (28 December 2026
