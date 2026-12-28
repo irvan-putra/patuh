@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import re
 import unittest
 
 from hypothesis import given
@@ -6661,14 +6662,30 @@ class CoverageHistoryTests(unittest.TestCase):
                     {n for n in names if isinstance(n, str)}),
                 "refused a registry with no fault in it: %r -> %r" % (doc, problems))
 
+    def test_a_name_the_registry_lost_is_not_a_row_and_a_private_entry_is_one_like_any_other(self):
+        # sapi was ajuk's old name: GitHub answers it with a redirect, the registry does not have
+        # it, and the page kept a second row for it and called it private (28 December 2026
+        # 16:58). The registry is the set now, and a private repository is a row like the rest
+        # with nothing on the page saying which is which (Irvan, 17:02).
+        registry = [{"repo": "ajuk", "public": True}, {"repo": "cadang", "public": False}]
+        history = {"points": [], "gated": {"ajuk": True, "cadang": True, "sapi": True},
+                   "gate_unread": [], "gate_unasked": ["sapi"], "unread": []}
+        page = self.mod.render(history, registry=registry)
+        rows = re.findall(r"github.com/irvan-putra/([^\"]+)", page)
+        self.assertIn("ajuk", rows)
+        self.assertIn("cadang", rows, "a private repository is a row like any other")
+        self.assertNotIn("sapi", rows, "a name the registry lost is not a row")
+        self.assertNotIn("private", page.lower(), "and nothing says which are private")
+        self.assertIn("<strong>0 of 2</strong> repositories are at 100% lines", page)
+
     @given(st.data())
     def test_property_the_page_is_a_permutation_of_the_registry_in_alphabetical_order(self, data):
         doc = data.draw(self.registry_docs())
         names = sorted({e["repo"] for e in doc["projects"]
                         if isinstance(e.get("repo"), str) and e.get("repo")})
-        # Every generated entry is public here: the headline's main number is the public ones,
-        # and the private ones are named in their own sentence, so a mixed set would be testing
-        # two rules at once (28 December 2026 16:38).
+        # A generated entry is public here because the property is about the row set, and the
+        # page no longer distinguishes the two: one count over the registry, private entries in
+        # the same table with no label (Irvan, 28 December 2026 17:02).
         registry = [{"repo": n, "public": True} for n in names]
         history = {"points": [], "gated": {n: True for n in names}, "gate_unread": [],
                    "gate_unasked": [], "unread": []}

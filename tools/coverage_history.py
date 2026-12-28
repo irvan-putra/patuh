@@ -538,17 +538,19 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
     # One alphabetical list of every repository, with its state in the Latest column: the page's
     # rule, not one build's (Irvan, 28 December 2026 16:25).
     listed = sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured})
-    # The page counts public repositories and says nothing about the others (Irvan, 28 December
-    # 2026 16:58: "He does not want private repositories mentioned at all"). So the registry's
-    # public flag decides the row set as well as the headline: a private repository is not a row
-    # and not a word on this page. A name GitHub no longer answers to itself, like the old name of
-    # a renamed repository, is not in the registry's public set either, so it leaves with them.
-    public_names = None
+    # One count over every repository the page lists, private ones included and indistinguishable
+    # (Irvan, 28 December 2026 17:02: counted like the rest, no separate sentence, no separate
+    # grouping, nothing on the page saying which are private). A name GitHub no longer answers to
+    # itself is not a second repository, and the gate lists may not carry one (28 December 2026
+    # 16:58: sapi is ajuk's old name), so the row set is the registry's names plus the measured
+    # history, with no flag deciding who is on it.
+    # The registry is the set. A name the history still carries and the registry no longer has is
+    # a name nothing answers to: sapi, ajuk's old name, kept a second row on the page until it was
+    # found (28 December 2026 16:58). The history keeps its points; the page lists the registry.
     if registry is not None:
-        public_names = {e.get("repo") for e in registry if e.get("public")}
-    if public_names is not None:
-        listed = [r for r in listed if r in public_names]
-    counted = [r for r in listed if public_names is None or r in public_names]
+        registered = {e.get("repo") for e in registry}
+        listed = [r for r in listed if r in registered]
+    counted = listed
     hundred_counted = [r for r in at_hundred if r in counted]
     gate_counted = [r for r in gated if r in counted]
     stamp = build_stamp(generated_at)
@@ -622,14 +624,28 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
  h1 { font-size: 1.3rem; margin: 0 0 4px; }
  /* The build time, top right. It sits on the title's line when the two fit, and drops to its
     own line right aligned when they do not, which is what happens at 411px. */
- .top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+ /* The updated line is the page's one fixed point: it stays at the top of the window while the
+    table runs under it, with a solid background so nothing shows through and a hairline where it
+    ends. --topline-h is its height, and the table's own sticky head starts below that, so the two
+    never sit on each other (Irvan, 28 December 2026 16:24 and 17:00: the line was scrolling away
+    with the title because it lived in an ordinary flex row). */
+ :root { --topline-h: 30px; }
+ .top { position: sticky; top: 0; z-index: 5; background: #fff;
+        display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px;
+        min-height: var(--topline-h); box-sizing: border-box;
+        padding: 4px 0 5px; margin: -4px 0 6px; box-shadow: 0 1px 0 #e5e5e5; }
  .top h1 { margin: 0; }
  .updated { color: #666; font-size: .85rem; margin: 0 0 0 auto; white-space: nowrap; }
  p.lead { margin: 0 0 18px; font-size: 1.05rem; }
  table { border-collapse: collapse; width: 100%%; max-width: 780px; }
  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; font-weight: 400;
           white-space: nowrap; }
- .table-scroll { overflow-x: auto; max-width: 780px; }
+ thead th { position: sticky; top: var(--topline-h); background: #fff; z-index: 3;
+            box-shadow: 0 -1px 0 #fff; }
+ /* No overflow container: the table is capped at the same width as this box, so it never needs
+    to scroll sideways here, and an overflow box would make the sticky head stick to the box
+    instead of the window. The phone rule below keeps its own overflow. */
+ .table-scroll { max-width: 780px; }
  td.num { text-align: right; font-variant-numeric: tabular-nums; }
  .spark { color: #0a6; display: block; }
  .spark-cell { width: 128px; }
@@ -667,6 +683,8 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    table { max-width: none; }
    th, td { padding: 3px 4px; font-size: .78rem; }
    thead th { white-space: normal; line-height: 1.15; }
+   :root { --topline-h: 34px; }
+   .top { padding: 3px 0 4px; }
    .spark-cell { width: auto; }
    .spark { width: 100%%; max-width: 92px; height: auto; }
  }
@@ -676,7 +694,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 <ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
 %(shapes)s
 %(credit)s
-<p class="lead"><strong>%(hundred)d of %(total)d</strong> %(what)srepositories are at 100%% lines.
+<p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
 <p class="stamp">%(newest)s</p>
 %(scheduled)s
@@ -699,7 +717,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
 </body></html>
 """ % {"hundred": len(hundred_counted), "total": len(counted),
-       "what": "public " if public_names is not None else "",
        "with_gate": len(gate_counted),
        "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
