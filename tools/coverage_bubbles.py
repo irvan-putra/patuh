@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The bubble chart: coverage against activity, sized by code, its pie by language rank.
+"""The bubble chart: coverage against activity, sized by code, its pie by language.
 
 Irvan, app chat 2026-12-26 19:50, 19:54 and 19:55: a Gapminder-style bubble chart
 as the page's first view. Vertical is coverage, horizontal is commits in the last
 thirty days, bubble size is the lines of code the repository records, the bubble
-itself is a pie of its languages, coloured by how big each one is, and the ring around it is
-the gate: green passing, red failing, grey for a gate with no point yet. It plays as
-a looping GIF over every recorded sample, with the still frame beside it, and a grey
+itself is a pie of its languages, one colour a major language and one neutral for the rest, and
+the ring around it is the gate: green passing, red failing, grey for a gate with no point yet.
+It plays as a looping GIF over every recorded sample, with the still frame beside it, and a grey
 band underneath for the repositories with a gate and nothing measured.
 
 Every read here is a public API read. A rate-limited one is named as unread for that
@@ -40,27 +40,36 @@ Y_MIN, Y_MAX = 1, 10000
 X_MAX = 20
 ACTIVITY_DAYS = 30
 
-# The pie's wedges are coloured by rank, not by language: the biggest language darkest, then a
-# step lighter for each of the next three, and the rest in the charcoal below. Two attempts at a
-# colour per language failed for the same reason - twenty-six languages cannot be told apart in a
-# bubble seventeen pixels across, and whatever the hue spacing, some pair ends up touching
-# (Irvan, app chat 2026-12-28 09:26). One ramp cannot: its four steps differ in lightness alone,
-# which survives a small pie, a phone and a colour-blind reader.
+# The pie is one colour a major language, and one neutral for everything else (Irvan, app chat
+# 2026-12-28 10:00). The nine are the languages that carry the chart: 97.2% of the bytes across
+# the repositories measured, so a colour spent outside them buys almost nothing. A colour per
+# language failed when it meant twenty-six of them - they cannot be told apart in a bubble
+# seventeen pixels across - and it works at nine.
 #
-# The steps are a single hue at L* 28, 46, 64 and 82, generated in CIE Lab so the spacing is
-# measured rather than eyeballed, with the chroma easing off as the colour lightens.
-RAMP = ("#004764", "#0075a2", "#55a3d0", "#a4d2f2")
-# What a pie draws on its own before the rest is summed: the four biggest languages.
-TOP_LANGUAGES = len(RAMP)
+# The nine are a published set, not one tuned here: CARTOColors Safe at nine is also Tol muted at
+# nine, and it is the only published nine that keeps every pair a CIEDE2000 distance of at least
+# 10 apart in all four visions - normal, protanopia, deuteranopia and tritanopia. Those numbers
+# are measured in the tests, so a later edit to this tuple has to keep them.
+LANGUAGE_SLOTS = (
+    ("HTML", "#CC6677"),
+    ("JavaScript", "#332288"),
+    ("Rust", "#DDCC77"),
+    ("Java", "#117733"),
+    ("Python", "#88CCEE"),
+    ("Kotlin", "#882255"),
+    ("Shell", "#44AA99"),
+    ("Go", "#999933"),
+    ("TypeScript", "#AA4499"),
+)
+LANGUAGE_COLOURS = dict(LANGUAGE_SLOTS)
+# A repository whose languages were never read is drawn in this grey, and nothing else is.
 OTHER = "#8b8b8b"
-# The summed wedge. A warm charcoal, deliberately not a near-grey: the grey above means "this
-# repository has no language data at all", and a wedge standing for its smaller languages must
-# not read as that.
-OTHER_SLICES = "#736a5f"
+# The summed wedge, for every language outside the nine. A near-black neutral: the set's closest
+# pair is 2.0 L* apart, and no comfortable mid grey stays clear of all nine - measured against
+# them, this one holds 16.5, 18.2 and 17.8 in protanopia, deuteranopia and tritanopia, where
+# #4D4D4D falls to 12.4 and 1.9.
+OTHER_SLICES = "#1A1A1A"
 OTHER_LABEL = "the rest"
-# The key, in one line: which step is which rank. The names are in the page's table, beside the
-# percentages, where a reader who wants them goes.
-RAMP_LABELS = ("biggest language", "2nd", "3rd", "4th")
 PASSING, FAILING, NO_POINT = "#2c974b", "#cb2431", "#9a9a9a"
 
 
@@ -116,37 +125,37 @@ def languages_of(get, owner, repo, cache):
     return langs
 
 
-def ramp_legend(with_no_data=False):
-    """The key: the ramp in one line, darkest first, then the summed wedge."""
-    key = [(label, colour) for label, colour in zip(RAMP_LABELS, RAMP)]
+def language_legend(with_no_data=False):
+    """The key: every language that has a colour of its own, then the summed wedge."""
+    key = list(LANGUAGE_SLOTS)
     key.append((OTHER_LABEL, OTHER_SLICES))
     if with_no_data:
         key.append(("no language data", OTHER))
     return key
 
 
-def wedges(langs):
-    """The languages a pie draws on their own, largest first, and whether the rest are summed."""
-    parts = sorted(((k, v) for k, v in langs.items()
-                    if isinstance(v, (int, float)) and v > 0), key=lambda kv: -kv[1])
-    return [name for name, _ in parts[:TOP_LANGUAGES]], len(parts) > TOP_LANGUAGES
-
-
 def slices(langs):
     """The pie: (colour, fraction) for each wedge, biggest first, the rest summed at the end.
 
-    Colour is the rank, not the language: the first wedge takes RAMP[0] and so on, and anything
-    past the fourth language is one wedge in OTHER_SLICES, a neutral that is not the grey a
-    repository with no language data at all is drawn in.
+    A wedge is coloured by its language, so one language is one colour in every pie and a reader
+    who learns the key once can read the whole chart. Everything outside the nine is one neutral
+    wedge in OTHER_SLICES, which is not the grey a repository with no language data at all is
+    drawn in.
     """
     total = sum(v for v in langs.values() if isinstance(v, (int, float)) and v > 0)
     if not total:
         return [(OTHER, 1.0)]
-    named, summed = wedges(langs)
-    parts = sorted(((k, v) for k, v in langs.items() if v > 0), key=lambda kv: -kv[1])
-    out = [(RAMP[rank], value / total) for rank, (_name, value) in enumerate(parts[:len(named)])]
-    if summed:
-        out.append((OTHER_SLICES, sum(value for _n, value in parts[len(named):]) / total))
+    parts = sorted(((k, v) for k, v in langs.items()
+                    if isinstance(v, (int, float)) and v > 0), key=lambda kv: -kv[1])
+    out, rest = [], 0.0
+    for name, value in parts:
+        colour = LANGUAGE_COLOURS.get(name)
+        if colour is None:
+            rest += value
+            continue
+        out.append((colour, value / total))
+    if rest:
+        out.append((OTHER_SLICES, rest / total))
     return out
 
 def radius(lines_total, biggest):
@@ -651,9 +660,9 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
         for i, line in enumerate(lines):
             text = line if i < len(lines) - 1 else line
             d.text((box[0] + 6, box[1] + 16 + 11 * i), text, font=small, fill="#666")
-    # The language key: every language in the data, one fixed colour each, wrapped into as many
-    # rows as it takes. Six of twelve used to be named, so half the pie colours had no entry
-    # (Irvan, app chat 2026-12-27 00:13).
+    # The language key: every colour a pie can draw, wrapped into as many rows as it takes. Six
+    # of twelve used to be named, so half the pie colours had no entry (Irvan, app chat
+    # 2026-12-27 00:13).
     d.text((8, legend_top + 1), "languages:", font=small, fill="#444")
     for i, row in enumerate(key_rows):
         y = legend_top + 11 * i
@@ -731,10 +740,9 @@ def main(argv=None):
             return FAILING
         return NO_POINT
 
-    # The key is one line of ranks, not a list of languages: a pie's colours say how big a
-    # wedge is, and the language names are in the table under the chart, beside the percentages
-    # (Irvan, app chat 2026-12-28 09:26).
-    legend = ramp_legend(with_no_data=any(not r["parts"] or r["parts"] == [(OTHER, 1.0)]
+    # Nine categories is past where a legend works as a paragraph, so the key is a wrapped row
+    # of swatch and name in small type (Irvan, app chat 2026-12-28 10:00).
+    legend = language_legend(with_no_data=any(not r["parts"] or r["parts"] == [(OTHER, 1.0)]
                                           for r in rows))
     unmeasured = sorted(set(history.get("pending", [])))
     # The animation walks the point index, not the calendar: frame one is every repository at

@@ -4141,15 +4141,17 @@ class CoverageBubbleTests(unittest.TestCase):
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
 
-    def test_the_pie_is_sliced_by_language_bytes_darkest_first(self):
+    def test_the_pie_is_sliced_by_language_bytes(self):
         parts = self.mod.slices({"Kotlin": 750, "Python": 250})
         self.assertEqual(2, len(parts))
-        self.assertEqual(self.mod.RAMP[0], parts[0][0], "the bigger language is the darker one")
+        self.assertEqual(self.mod.LANGUAGE_COLOURS["Kotlin"], parts[0][0],
+                         "the bigger language comes first")
         self.assertAlmostEqual(0.75, parts[0][1])
-        self.assertEqual(self.mod.RAMP[1], parts[1][0])
+        self.assertEqual(self.mod.LANGUAGE_COLOURS["Python"], parts[1][0])
 
     def test_a_single_language_repository_is_one_slice(self):
-        self.assertEqual([(self.mod.RAMP[0], 1.0)], self.mod.slices({"Python": 10}))
+        self.assertEqual([(self.mod.LANGUAGE_COLOURS["Python"], 1.0)],
+                         self.mod.slices({"Python": 10}))
 
     def test_a_repository_with_no_language_data_is_one_grey_slice(self):
         self.assertEqual([(self.mod.OTHER, 1.0)], self.mod.slices({}))
@@ -4160,49 +4162,136 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertLess(small, large)
         self.assertGreaterEqual(small, 3.5, "a bubble stays visible")
 
-    # The wedges are coloured by rank, not by language (Irvan, app chat 2026-12-28 09:26): two
-    # attempts at a colour per language failed because twenty-six languages cannot be told apart
-    # in a bubble this small. The ramp is measured here rather than described in a comment.
+    # The wedges are coloured by language, not by rank (Irvan, app chat 2026-12-28 10:00): nine
+    # majors, each with one published colour, and one neutral for the rest. The palette is
+    # measured here rather than described in a comment - CIEDE2000, in the three dichromacies as
+    # well as normal vision, with Machado's matrices at full severity.
+    PROTAN = ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216),
+              (-0.003882, -0.048116, 1.051998))
+    DEUTAN = ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413),
+              (-0.011820, 0.042940, 0.968881))
+    TRITAN = ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602),
+              (0.004733, 0.691367, 0.303900))
+    VISIONS = {"normal": None, "protanopia": PROTAN, "deuteranopia": DEUTAN,
+               "tritanopia": TRITAN}
+
     @staticmethod
-    def _lab(colour):
-        def lin(c):
-            c = c / 255.0
-            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-        r, g, b = (lin(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
+    def _lin(channel):
+        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+    @staticmethod
+    def _unlin(channel):
+        return 12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055
+
+    @staticmethod
+    def _channels(colour):
+        return [int(colour[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+
+    def _seen(self, colour, matrix):
+        """The colour as that vision sees it."""
+        if matrix is None:
+            return colour
+        rgb = [self._lin(c) for c in self._channels(colour)]
+        out = [sum(matrix[i][j] * rgb[j] for j in range(3)) for i in range(3)]
+        return "#%02X%02X%02X" % tuple(
+            int(round(max(0.0, min(1.0, self._unlin(c))) * 255)) for c in out)
+
+    def _lab(self, colour):
+        def f(t):
+            return t ** (1 / 3) if t > (6 / 29) ** 3 else t / (3 * (6 / 29) ** 2) + 4 / 29
+        r, g, b = (self._lin(c) for c in self._channels(colour))
         x = r * 0.4124564 + g * 0.3575761 + b * 0.1804375
         y = r * 0.2126729 + g * 0.7151522 + b * 0.0721750
         z = r * 0.0193339 + g * 0.1191920 + b * 0.9503041
-
-        def f(t):
-            return t ** (1 / 3) if t > (6 / 29) ** 3 else t / (3 * (6 / 29) ** 2) + 4 / 29
         fx, fy, fz = f(x / 0.95047), f(y), f(z / 1.08883)
         return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
 
-    def _lightness(self, colour):
-        return self._lab(colour)[0]
+    def _ciede2000(self, first, second):
+        L1, a1, b1 = self._lab(first)
+        L2, a2, b2 = self._lab(second)
+        C1, C2 = math.hypot(a1, b1), math.hypot(a2, b2)
+        mean = (C1 + C2) / 2.0
+        g = 0.5 * (1 - math.sqrt(mean ** 7 / (mean ** 7 + 25 ** 7))) if mean else 0.0
+        a1p, a2p = (1 + g) * a1, (1 + g) * a2
+        C1p, C2p = math.hypot(a1p, b1), math.hypot(a2p, b2)
+        h1p = math.degrees(math.atan2(b1, a1p)) % 360 if C1p else 0.0
+        h2p = math.degrees(math.atan2(b2, a2p)) % 360 if C2p else 0.0
+        dLp, dCp = L2 - L1, C2p - C1p
+        if C1p * C2p == 0:
+            dhp = 0.0
+        elif abs(h2p - h1p) <= 180:
+            dhp = h2p - h1p
+        elif h2p > h1p:
+            dhp = h2p - h1p - 360
+        else:
+            dhp = h2p - h1p + 360
+        dHp = 2 * math.sqrt(C1p * C2p) * math.sin(math.radians(dhp / 2.0))
+        Lbp, Cbp = (L1 + L2) / 2.0, (C1p + C2p) / 2.0
+        if C1p * C2p == 0:
+            hbp = h1p + h2p
+        elif abs(h1p - h2p) <= 180:
+            hbp = (h1p + h2p) / 2.0
+        elif h1p + h2p < 360:
+            hbp = (h1p + h2p + 360) / 2.0
+        else:
+            hbp = (h1p + h2p - 360) / 2.0
+        t = (1 - 0.17 * math.cos(math.radians(hbp - 30))
+             + 0.24 * math.cos(math.radians(2 * hbp))
+             + 0.32 * math.cos(math.radians(3 * hbp + 6))
+             - 0.20 * math.cos(math.radians(4 * hbp - 63)))
+        dtheta = 30 * math.exp(-(((hbp - 275) / 25.0) ** 2))
+        rc = 2 * math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7)) if Cbp else 0.0
+        sl = 1 + (0.015 * (Lbp - 50) ** 2) / math.sqrt(20 + (Lbp - 50) ** 2)
+        sc, sh = 1 + 0.045 * Cbp, 1 + 0.015 * Cbp * t
+        rt = -math.sin(math.radians(2 * dtheta)) * rc
+        return math.sqrt((dLp / sl) ** 2 + (dCp / sc) ** 2 + (dHp / sh) ** 2
+                         + rt * (dCp / sc) * (dHp / sh))
 
-    def test_the_ramp_is_four_steps_monotonic_in_lightness(self):
-        ramp = self.mod.RAMP
-        self.assertEqual(4, len(ramp), "four steps: biggest, then three more")
-        lightness = [self._lightness(colour) for colour in ramp]
-        for one, other in zip(lightness, lightness[1:]):
-            self.assertGreaterEqual(other - one, 14,
-                                    "the steps are told apart by lightness alone: %s" % lightness)
-        self.assertGreaterEqual(lightness[-1] - lightness[0], 45, "the ramp runs a long way")
+    def _palette(self):
+        return [colour for _name, colour in self.mod.LANGUAGE_SLOTS] + [self.mod.OTHER_SLICES]
 
-    def test_the_biggest_language_takes_the_darkest_step(self):
-        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 12}
-        parts = self.mod.slices(langs)
-        self.assertEqual([colour for colour in self.mod.RAMP],
-                         [colour for colour, _fraction in parts],
-                         "rank by share, darkest first")
-        self.assertAlmostEqual(900 / 992.0, parts[0][1])
+    def test_no_two_colours_in_the_palette_are_close_in_any_of_four_visions(self):
+        colours = self._palette()
+        for vision, matrix in self.VISIONS.items():
+            worst, pair = 999.0, None
+            for i, one in enumerate(colours):
+                for other in colours[i + 1:]:
+                    gap = self._ciede2000(self._seen(one, matrix), self._seen(other, matrix))
+                    if gap < worst:
+                        worst, pair = gap, (one, other)
+            self.assertGreaterEqual(worst, 10.0,
+                                    "%s: %s are only %.1f apart" % (vision, pair, worst))
 
-    def test_no_two_touching_wedges_are_close_in_lightness(self):
-        # Whatever languages they are: the colours say rank, so a pie's neighbours differ in
-        # lightness by the ramp's own step and nothing else has to hold.
+    def test_the_neutral_is_as_far_from_the_nine_as_they_are_from_each_other(self):
+        # Irvan, app chat 2026-12-28 10:00: "at least as far from all nine as they are from each
+        # other". Measured in every vision, so the neutral can never be the pair a reader cannot
+        # tell apart.
+        nine = [colour for _name, colour in self.mod.LANGUAGE_SLOTS]
+        for vision, matrix in self.VISIONS.items():
+            gaps = [self._ciede2000(self._seen(one, matrix), self._seen(other, matrix))
+                    for i, one in enumerate(nine) for other in nine[i + 1:]]
+            neutral = min(self._ciede2000(self._seen(self.mod.OTHER_SLICES, matrix),
+                                          self._seen(colour, matrix)) for colour in nine)
+            self.assertGreaterEqual(neutral, min(gaps),
+                                    "%s: the neutral is the close pair" % vision)
+
+    def test_every_language_outside_the_nine_is_one_neutral_wedge(self):
+        parts = self.mod.slices({"HTML": 60, "Pkl": 20, "C": 10, "Vue": 10})
+        self.assertEqual(2, len(parts), "one major and one wedge for everything else")
+        self.assertEqual(self.mod.OTHER_SLICES, parts[1][0])
+        self.assertAlmostEqual(0.4, parts[1][1])
+
+    def test_the_same_language_is_the_same_colour_in_two_pies(self):
+        first = self.mod.slices({"HTML": 980, "JavaScript": 20})
+        second = self.mod.slices({"HTML": 40, "JavaScript": 60})
+        self.assertEqual(self.mod.LANGUAGE_COLOURS["HTML"], first[0][0])
+        self.assertEqual(self.mod.LANGUAGE_COLOURS["HTML"], second[1][0],
+                         "colour follows the language, not the rank")
+
+    def test_every_recorded_pie_draws_only_colours_from_the_key(self):
         with open(os.path.join(patuh.REPO_DIR, "coverage-history.json")) as f:
             history = json.load(f)
+        allowed = set(self._palette())
         pies = 0
         for repo, entry in (history.get("languages") or {}).items():
             bytes_by = (entry or {}).get("bytes") or {}
@@ -4210,43 +4299,34 @@ class CoverageBubbleTests(unittest.TestCase):
                 continue
             parts = self.mod.slices(bytes_by)
             pies += 1
-            self.assertLessEqual(len(parts), 5, "%s draws more than five wedges" % repo)
             colours = [colour for colour, _fraction in parts]
-            for one, other in zip(colours, colours[1:] + colours[:1]):
-                self.assertGreaterEqual(abs(self._lightness(one) - self._lightness(other)), 14,
-                                        "%s: two touching wedges are too close in lightness"
-                                        % repo)
+            self.assertTrue(set(colours) <= allowed, "%s draws a colour the key has not got" % repo)
+            self.assertEqual(len(colours), len(set(colours)), "%s draws one colour twice" % repo)
+            self.assertLessEqual(len(parts), len(self.mod.LANGUAGE_SLOTS) + 1,
+                                 "%s draws more wedges than the key has colours" % repo)
             self.assertAlmostEqual(1.0, sum(f for _c, f in parts))
         self.assertGreaterEqual(pies, 10, "the recorded data still has pies to check")
 
-    def test_a_pie_draws_four_languages_and_one_summed_wedge(self):
-        langs = {"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 12, "Pkl": 6, "C": 2}
-        parts = self.mod.slices(langs)
-        self.assertEqual(5, len(parts), "four languages and the rest")
-        self.assertEqual(self.mod.OTHER_SLICES, parts[-1][0])
-        self.assertAlmostEqual((6 + 2) / 1000.0, parts[-1][1], "the rest is summed, not dropped")
-        self.assertNotEqual(self.mod.OTHER, self.mod.OTHER_SLICES,
-                            "the summed wedge is not the grey that means no language data")
-
-    def test_a_pie_with_four_languages_or_fewer_has_no_summed_wedge(self):
-        parts = self.mod.slices({"HTML": 900, "JavaScript": 50, "Python": 30, "Shell": 20})
-        self.assertEqual(4, len(parts))
-        self.assertNotIn(self.mod.OTHER_SLICES, [colour for colour, _fraction in parts])
-
-    def test_the_key_is_one_line_of_ranks(self):
-        key = self.mod.ramp_legend(with_no_data=False)
-        self.assertEqual(["biggest language", "2nd", "3rd", "4th", self.mod.OTHER_LABEL],
-                         [label for label, _colour in key])
-        self.assertEqual(list(self.mod.RAMP) + [self.mod.OTHER_SLICES],
-                         [colour for _label, colour in key])
-        self.assertEqual(self.mod.OTHER, self.mod.ramp_legend(with_no_data=True)[-1][1],
+    def test_the_key_names_the_nine_and_the_rest(self):
+        key = self.mod.language_legend(with_no_data=False)
+        self.assertEqual([name for name, _colour in self.mod.LANGUAGE_SLOTS]
+                         + [self.mod.OTHER_LABEL], [label for label, _colour in key])
+        self.assertEqual([colour for _name, colour in self.mod.LANGUAGE_SLOTS]
+                         + [self.mod.OTHER_SLICES], [colour for _label, colour in key])
+        self.assertEqual(self.mod.OTHER, self.mod.language_legend(with_no_data=True)[-1][1],
                          "the no-data grey is named only when a repository has no language data")
+
+    def test_the_nine_are_the_nine_languages_asked_for(self):
+        self.assertEqual(["HTML", "JavaScript", "Rust", "Java", "Python", "Kotlin", "Shell",
+                          "Go", "TypeScript"], [name for name, _colour in self.mod.LANGUAGE_SLOTS])
+        self.assertEqual(9, len(set(colour for _name, colour in self.mod.LANGUAGE_SLOTS)),
+                         "one colour each")
 
     def test_a_boundary_between_two_slices_is_drawn_white(self):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
+        one, other = self.mod.LANGUAGE_COLOURS["HTML"], self.mod.LANGUAGE_COLOURS["Python"]
         self.mod.draw_pie(d, 20, 20, 12, [(one, 0.5), (other, 0.5)], None)
         self.assertEqual((255, 255, 255), img.getpixel((20, 12)),
                          "the boundary between the halves is drawn")
@@ -4259,7 +4339,7 @@ class CoverageBubbleTests(unittest.TestCase):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
+        one, other = self.mod.LANGUAGE_COLOURS["HTML"], self.mod.LANGUAGE_COLOURS["Python"]
         self.mod.draw_pie(d, 20, 20, 5, [(one, 0.5), (other, 0.5)], None)
         self.assertNotIn((255, 255, 255), [img.getpixel((20, 17)), img.getpixel((20, 23))],
                          "a line that wide would be most of a five-pixel bubble")
@@ -4270,12 +4350,27 @@ class CoverageBubbleTests(unittest.TestCase):
         from PIL import Image, ImageDraw
         img = Image.new("RGB", (40, 40), "white")
         d = ImageDraw.Draw(img)
-        one, other = self.mod.RAMP[0], self.mod.RAMP[2]
+        one, other = self.mod.LANGUAGE_COLOURS["HTML"], self.mod.LANGUAGE_COLOURS["Python"]
         self.mod.draw_pie(d, 20, 20, 12, [(one, 0.98), (other, 0.02)], None)
         fill = tuple(int(one[i:i + 2], 16) for i in (1, 3, 5))
         self.assertNotEqual((255, 255, 255), img.getpixel((20, 12)),
                             "no line where it would be most of a slice")
         self.assertEqual(fill, img.getpixel((26, 20)), "the 98% slice is still one colour")
+
+    def test_two_neighbours_of_similar_lightness_are_split_by_a_white_line(self):
+        # The nine's closest pair is 2.0 L* apart, so two neighbours can be the same weight and a
+        # different hue (Irvan, app chat 2026-12-28 10:00). The hairline is what keeps them apart
+        # where lightness cannot be leaned on.
+        from PIL import Image, ImageDraw
+        nine = [colour for _name, colour in self.mod.LANGUAGE_SLOTS]
+        gap, one, other = min((abs(self._lab(a)[0] - self._lab(b)[0]), a, b)
+                              for i, a in enumerate(nine) for b in nine[i + 1:])
+        self.assertLess(gap, 5, "the pair this checks is the close one: %.1f L*" % gap)
+        img = Image.new("RGB", (40, 40), "white")
+        d = ImageDraw.Draw(img)
+        self.mod.draw_pie(d, 20, 20, 12, [(one, 0.5), (other, 0.5)], None)
+        self.assertEqual((255, 255, 255), img.getpixel((20, 12)),
+                         "two similar-weight neighbours are split")
 
     def test_a_frame_that_shows_nothing_new_is_dropped(self):
         # Irvan, app chat 2026-12-27 00:42: thirteen identical frames held one picture for
@@ -4460,12 +4555,13 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertEqual(["kemas"], [n for n, _size in img.names],
                          "the repository that carries debt is still plotted")
 
-    def test_a_rank_is_the_same_colour_in_every_pie(self):
+    def test_a_language_is_the_same_colour_whatever_else_is_in_the_pie(self):
         first = self.mod.slices({"Pkl": 3, "Kotlin": 1})
-        second = self.mod.slices({"Kotlin": 9, "Pkl": 1})
-        self.assertEqual([self.mod.RAMP[0], self.mod.RAMP[1]], [c for c, _f in first])
-        self.assertEqual([self.mod.RAMP[0], self.mod.RAMP[1]], [c for c, _f in second],
-                         "rank decides the colour, not the language")
+        second = self.mod.slices({"Kotlin": 1, "Pkl": 9})
+        kotlin = self.mod.LANGUAGE_COLOURS["Kotlin"]
+        self.assertEqual([kotlin, self.mod.OTHER_SLICES], [c for c, _f in first])
+        self.assertEqual([kotlin, self.mod.OTHER_SLICES], [c for c, _f in second],
+                         "the language decides the colour, not the rank")
 
     def test_the_key_wraps_into_rows_instead_of_dropping_names(self):
         from PIL import ImageDraw, Image
