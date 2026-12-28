@@ -384,10 +384,18 @@ def scheduled_line(run):
     conclusion = run.get("conclusion") or run.get("status") or "no conclusion"
     number = run.get("id")
     link = run.get("html_url") or ""
+    # What this is, said in the line itself. It read "last scheduled check: started 14 Dec 2026
+    # 23:58 WIB" beside "newest point recorded 28 Dec 15:11 WIB", two dates that disagree on one
+    # screen because they answer different questions: this one is the weekly consistency check's
+    # own scheduled run, and the points come from each repository's own runs (Irvan, 28 December
+    # 2026 16:24).
+    lead = ("weekly consistency check, last run on its own schedule: started %s, %s"
+            % (started, conclusion))
+    tail = " The coverage points below come from each repository's own runs, not from this check."
     if number and link:
-        return ('last scheduled check: started %s, %s - <a href="%s">run %s</a>'
-                % (started, conclusion, link, number))
-    return "last scheduled check: started %s, %s" % (started, conclusion)
+        return ('%s - <a href="%s">run %s</a>.%s'
+                % (lead, link, number, tail))
+    return "%s.%s" % (lead, tail)
 
 
 def build_stamp(generated_at=None):
@@ -535,7 +543,14 @@ def render(history, generated_at=None, judged=None, scheduled=None):
         "irvan-putra.github.io": "irvan-putra.<wbr>github.io",
     }
     rows = []
-    for repo in every + unasked + [n for n in gate_unread if n not in measured]:
+    # One alphabetical list of every repository, with its state in the Latest column. It used to
+    # be the probed ones in alphabetical order and then a second block of "not yet checked" rows
+    # at the end, so a repository registered since the last probe was findable only by scrolling
+    # past the end of the list: ambang sat at row 90 while Irvan looked for it among the A's
+    # (28 December 2026 16:25). The rule is the page's, not today's fix: alphabetical, one list,
+    # every repository in it, and a state in the column that carries state. A later grouping may
+    # not move a row out of alphabetical order - tests/test_patuh.py fails if it does.
+    for repo in sorted(set(every) | set(unasked) | {n for n in gate_unread if n not in measured}):
         p = latest.get(repo)
         entry = (history.get("activity") or {}).get(repo) or {}
         commits = entry.get("commits")

@@ -5658,7 +5658,9 @@ class CoverageHistoryTests(unittest.TestCase):
         run = {"id": 50760597012, "created_at": "2026-12-21T08:30:05Z", "conclusion": "failure",
                "html_url": "https://github.com/irvan-putra/patuh/actions/runs/50760597012"}
         line = self.mod.scheduled_line(run)
-        self.assertIn("last scheduled check", line)
+        self.assertIn("weekly consistency check, last run on its own schedule", line)
+        self.assertIn("come from each repository's own runs", line,
+                      "the line says what it is, so it cannot be read as the page's own age")
         self.assertIn("failure", line, "how it ended is the point of the line")
         self.assertIn("21 Dec 2026", line, "when it started, in the timezone he reads the page in")
         self.assertIn("run 50760597012", line)
@@ -5673,11 +5675,11 @@ class CoverageHistoryTests(unittest.TestCase):
     def test_a_page_built_without_a_scheduled_run_says_nothing_about_one(self):
         self.history["points"] = [self.point()]
         quiet = self.mod.render(self.history, generated_at="2026-12-28T02:00:00Z")
-        self.assertNotIn("last scheduled check", quiet)
+        self.assertNotIn("weekly consistency check", quiet)
         loud = self.mod.render(self.history, generated_at="2026-12-28T02:00:00Z",
                                scheduled={"id": 7, "created_at": "2026-12-21T08:30:05Z",
                                           "conclusion": "failure"})
-        self.assertIn("last scheduled check", loud)
+        self.assertIn("weekly consistency check", loud)
 
     def point(self, repo="kemas", run_id=1, when="2026-12-26T11:00:00Z", lines=99.5):
         return {"repo": repo, "run_id": run_id, "run_at": when,
@@ -6526,6 +6528,29 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertNotIn("no coverage gate", row, "no answer is not the same as no gate")
         self.assertIn("0 of 1</strong> repositories are at 100% lines.", page,
                       "and it is not in the total")
+
+    def test_the_table_is_one_alphabetical_list_of_every_repository(self):
+        # The page had the probed repositories alphabetically and then a second block of "not yet
+        # checked" rows at the end, so ambang sat at row 90 while Irvan looked for it among the A's
+        # (28 December 2026 16:25). The rule he set is the page's, not that day's fix: alphabetical,
+        # one list, every repository in it, the state in the Latest column - and a later change may
+        # not reintroduce a separate list or move a row out of alphabetical order.
+        self.history["gated"] = {"kemas": True, "ayak": True, "bendang": True}
+        self.history["gate_unasked"] = ["ambang", "kawung", "sabet"]
+        self.history["gate_unread"] = ["zzz-unread"]
+        self.history["points"] = [self.point(repo="kemas")]
+        page = self.mod.render(self.history)
+        rows = __import__("re").findall(r"<tr role=\"row\"><th scope=\"row\".*?</tr>", page,
+                                        __import__("re").S)
+        names = [__import__("re").search(r"github.com/irvan-putra/([^\"]+)", row).group(1)
+                 for row in rows]
+        self.assertEqual(sorted(names), names, "every row is in alphabetical order, one list")
+        expected = {"kemas", "ayak", "bendang", "ambang", "kawung", "sabet", "zzz-unread"}
+        self.assertEqual(expected, set(names), "every repository the page knows has a row")
+        self.assertEqual(len(expected), len(names), "one row per repository, no duplicates")
+        for repo in ("ambang", "kawung", "sabet"):
+            row = [r for r in rows if "github.com/irvan-putra/%s\"" % repo in r][0]
+            self.assertIn("not yet checked", row, "its state is in the Latest column, not a block")
 
     def test_a_stale_aggregate_fails_the_page_build_and_names_the_aggregate_job(self):
         # The page renders the aggregate, so an old one is the scheduled job's fault and not the

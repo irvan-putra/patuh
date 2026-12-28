@@ -119,8 +119,18 @@ def main():
 <style>
 :root { color-scheme: light; }
 body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1a1a1a; background: #fafafa; }
-header { padding: 20px 24px 8px; }
+header { padding: 10px 24px 8px; }
 h1 { font-size: 1.35rem; margin: 0 0 4px; }
+/* The title and the build time, on one thin line that stays at the top of the window. He takes
+   tall screenshots to prove when a page was built, and a stamp that scrolls away proves nothing
+   (Irvan, 28 December 2026 16:24). It is the line only, not the whole header: the counts below it
+   scroll normally, and the table's own sticky head sits inside .wrap, under this line, so the two
+   never fight for the same pixels. */
+.topline { position: sticky; top: 0; z-index: 5; display: flex; align-items: baseline; gap: 10px;
+           padding: 6px 24px; background: #fafafa; border-bottom: 1px solid #e0e0e0; }
+.topline h1 { font-size: 0.95rem; font-weight: 600; margin: 0; white-space: nowrap;
+              overflow: hidden; text-overflow: ellipsis; }
+.topline .when { margin-left: auto; color: #555; font-size: 0.85rem; white-space: nowrap; }
 .meta { color: #555; font-size: 0.85rem; }
 .status { display: inline-block; padding: 2px 10px; border-radius: 12px; font-weight: 600; color: #fff; }
 .counts { margin: 8px 0 0; font-size: 0.85rem; color: #444; }
@@ -131,8 +141,11 @@ h1 { font-size: 1.35rem; margin: 0 0 4px; }
 .chips { display: none; }
 #detail { display: none; }
 @media (max-width: 700px) {
-  header { padding: 10px 12px 4px; }
+  header { padding: 8px 12px 4px; }
   h1 { font-size: 1.1rem; }
+  .topline { padding: 5px 12px; }
+  .topline h1 { font-size: 0.8rem; }
+  .topline .when { font-size: 0.72rem; }
   .meta { font-size: 0.75rem; }
   /* At phone width the page is a normal scrolling document and every section
      shows. The matrix is the one wide block, so it keeps its own scroll box;
@@ -207,8 +220,11 @@ a { color: #1565c0; }
 </style>
 </head>
 <body>
-<header>
+<div class="topline">
 <h1>patuh &mdash; all checks, all projects</h1>
+<span class="when">updated """ + esc(generated_wib) + """</span>
+</div>
+<header>
 <div class="meta">Cross-project consistency report for
 <a href="https://github.com/irvan-putra/patuh">irvan-putra/patuh</a>.
 Generated """ + esc(generated) + " (" + esc(generated_wib) + """).</div>
