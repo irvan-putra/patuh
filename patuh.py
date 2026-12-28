@@ -3760,6 +3760,27 @@ _TRIGGERS = {
 }
 
 
+def gallery_fetch(rep, conv, load=None):
+    """The gallery catalog, and what to say when it cannot be read.
+
+    A skip recorded only under gallery-fetch left the rule that owns this check reading as one
+    that emitted nothing: on 28 December 2026 the catalog answered "503 Backend.max_conn reached"
+    and the weekly run failed with "rule-not-run gallery-card ... gallery-version emitted
+    nothing". The rule names gallery-version, so the skip is recorded under that id too: it did
+    not run, and why, which is a rule not judged rather than a rule nothing enforces.
+    """
+    load = load or (lambda url: gallery_cards(load_json_url(url)))
+    try:
+        cards = load(conv["gallery"]["apps_url"])
+    except Exception as e:
+        rep.add("(gallery)", SKIP, "gallery-fetch", "could not fetch catalog: %s" % e)
+        rep.add("(gallery)", SKIP, "gallery-version",
+                "not run: the catalog could not be fetched (%s)" % e)
+        return []
+    rep.add("(gallery)", PASS, "gallery-fetch", "catalog fetched, %d cards" % len(cards))
+    return cards
+
+
 def check_rules(rep, doc, mode=None, emitted=(), skipped=None, root=REPO_DIR, source=None):
     """Read rules.json: every rule must name the check that enforces it.
 
@@ -4207,11 +4228,7 @@ def main(argv):
     else:
         rep.add("(registry)", SKIP, "registry-coverage", "offline: current owner repositories not verified")
     if not args.offline:
-        try:
-            cards = gallery_cards(load_json_url(conv["gallery"]["apps_url"]))
-            rep.add("(gallery)", PASS, "gallery-fetch", "catalog fetched, %d cards" % len(cards))
-        except Exception as e:
-            rep.add("(gallery)", SKIP, "gallery-fetch", "could not fetch catalog: %s" % e)
+        cards = gallery_fetch(rep, conv)
     by_app = current_gallery_by_app(cards)
 
     os.makedirs(args.workdir, exist_ok=True)

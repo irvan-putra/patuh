@@ -2814,6 +2814,32 @@ class RulesRegistryTests(unittest.TestCase):
         rep = self.run_rules([self.rule()], mode="weekly", emitted=())
         self.assertEqual(["FAIL"], self.severities(rep, "rule-not-run"))
 
+    def test_a_gallery_catalog_that_cannot_be_read_skips_its_own_check_by_name(self):
+        # 28 December 2026: the catalog answered "503 Backend.max_conn reached", the skip was
+        # recorded under gallery-fetch only, and the weekly run failed with "rule-not-run
+        # gallery-card ... gallery-version emitted nothing". The rule names gallery-version, so the
+        # skip has to be recorded under that id or the rule reads as one nothing enforces.
+        rep = patuh.Report()
+
+        def refuse(url):
+            raise OSError("503 Backend.max_conn reached")
+
+        cards = patuh.gallery_fetch(rep, {"gallery": {"apps_url": "https://example.test/apps.json"}},
+                                    load=refuse)
+        self.assertEqual([], cards)
+        checks = {c: (sev, text) for _, sev, c, text in rep.rows}
+        self.assertIn("gallery-version", checks, "the rule's own check id says what happened")
+        self.assertEqual("SKIP", checks["gallery-version"][0])
+        self.assertIn("could not be fetched", checks["gallery-version"][1])
+        self.assertIn("503 Backend.max_conn reached", checks["gallery-version"][1])
+        self.assertEqual("SKIP", checks["gallery-fetch"][0])
+        # And the harness now judges the rule as not judged rather than as not run.
+        rep2 = patuh.Report()
+        patuh.check_rules(rep2, {"runs": self.RUNS, "rules": [self.rule()]}, mode="weekly",
+                          emitted=(), skipped={"gallery-version": "catalog could not be fetched"},
+                          root=self.root, source='"gallery-version"')
+        self.assertEqual([], self.severities(rep2, "rule-not-run"))
+
     def test_a_check_that_was_skipped_leaves_its_rule_not_judged(self):
         # The budget floor skipped the release read on 2026-12-27 and two rules whose checks live
         # inside it came back as "emitted nothing" - a rule nothing enforces - when the truth was
