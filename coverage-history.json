@@ -251,7 +251,7 @@
       "on": "2026-12-28"
     },
     "bendang": {
-      "pushed_at": "2026-12-28T22:05:44Z",
+      "pushed_at": "2026-12-28T22:33:22Z",
       "on": "2026-12-28"
     },
     "bidik": {
@@ -17690,6 +17690,18 @@
       "lines_covered": 122598,
       "lines_total": 122598,
       "source": "repo"
+    },
+    {
+      "repo": "bendang",
+      "run_id": "52395494407-js",
+      "run_at": "2026-12-28T22:19:12Z",
+      "statements": 100.0,
+      "branches": 99.94,
+      "functions": 100.0,
+      "lines": 100.0,
+      "lines_covered": 122598,
+      "lines_total": 122598,
+      "source": "repo"
     }
   ],
   "ranks": {
@@ -17728,214 +17740,214 @@
   "sources": {
     "ajuk": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "bayang": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "bendang": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "bidik": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "cabang": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "cacah": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "cetakan": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "daya": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "denyut": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "dinding": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "fantasi": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "himpun": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "jin": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "jumpa": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "kaji": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "kapan": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "kemas": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "kenong": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "kokok": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "masak": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "menit": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "monoton": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "nada": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "onda": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "pantau": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "sahut": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "saku": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "sambung": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "sanggup": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "sapa": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "semestanya": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "senyap": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "simak": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "singkap": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "suguh": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tagih": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tampung": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tanah": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tembung": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tengok": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tindak": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tuju": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "tumbuh": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "unggah": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "unggun": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "ambang": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "naung": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "denting": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "munyuk": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "endus": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "wanda": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     },
     "sumo": {
       "read": "ok",
-      "read_at": "2026-12-28T22:16:59Z"
+      "read_at": "2026-12-28T22:37:10Z"
     }
   },
-  "aggregated_at": "2026-12-28T22:16:59Z",
+  "aggregated_at": "2026-12-28T22:37:10Z",
   "gate_unasked": [
     "ayak",
     "cadang",
