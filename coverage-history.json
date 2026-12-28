@@ -14398,10 +14398,5 @@
     }
   },
   "aggregated_at": "2026-12-28T02:54:17Z",
-  "gate_unasked": [
-    "cadang",
-    "kawung",
-    "sapi",
-    "satpam"
-  ]
+  "gate_unasked": ["cadang", "kawung", "sapi", "satpam"]
 }
