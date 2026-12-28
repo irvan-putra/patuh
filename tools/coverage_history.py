@@ -459,39 +459,6 @@ def _probe_stamp(value):
                                        when.hour, when.minute)
 
 
-def bubbles_note(history):
-    """What the chart does not show, in one line under it.
-
-    A bubble is missing for a reason a reader cannot see: a repository with nothing uncovered
-    sits off the log axis, and one whose line counts or activity could not be read cannot be
-    placed at all. Saying which, and why, is the difference between a chart that omitted
-    something and a chart that looks like a repository does not exist (Irvan asked why bendang
-    was missing, 28 December 2026 17:17).
-    """
-    bubbles = history.get("bubbles") or {}
-    not_plotted = bubbles.get("not_plotted") or {}
-    parts = []
-    zero = not_plotted.get("at_zero") or []
-    if zero:
-        parts.append("nothing uncovered at any recorded sample, so no bubble: %s"
-                     % ", ".join(zero))
-    unread = [entry.split(" (")[0] for entry in (not_plotted.get("unread") or [])]
-    if unread:
-        parts.append("not placed because the read was refused: %s" % ", ".join(sorted(unread)))
-    unreadable = not_plotted.get("unreadable") or []
-    if unreadable:
-        parts.append("no value in the sample shown: %s" % ", ".join(unreadable))
-    if not parts:
-        return ""
-    when = bubbles.get("still") or ""
-    # The still is one moment and the animation is the history: saying which moment the picture
-    # is, on the page rather than only in its header, is the difference between a reader reading
-    # it as the current state and reading it as the whole story (Irvan, 28 December 2026 17:27).
-    moment = ("The still image is the last recorded sample%s; the animation is the history. "
-              % ((" (%s)" % when) if when else ""))
-    return ('<p class="note">%sNot on the chart: %s.</p>' % (moment, "; ".join(parts)))
-
-
 def render(history, generated_at=None, judged=None, scheduled=None, registry=None):
     points = history.get("points", [])
     by_repo = {}
@@ -728,9 +695,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 </style></head><body>
 <div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
 %(bubbles)s
-%(bubbles_note)s
-<ul class="key"><li>bubble size = lines of code</li><li>ring = its gate</li><li>pie = its languages</li></ul>
-%(shapes)s
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
@@ -766,12 +730,6 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
                      if history.get("aggregated_at") else "",
        "probe": ("the gate answers this table lists were recorded %s"
                  % _probe_stamp(history.get("gate_probe_on"))) if history.get("gate_probe_on") else "",
-       "shapes": ('<ul class="key">%s%s</ul>' % (
-           "".join("<li>%s%s</li>" % (_ring_svg(colour), label)
-                   for label, colour in RING_STATES),
-           "".join("<li>%s%s</li>" % (_bubble_svg(radius), label)
-                   for label, radius in bubble_key(points)))) if points else "",
-       "bubbles_note": bubbles_note(history),
        "bubbles": ('<figure class="bubbles"><img src="coverage-bubbles.gif" '
                    'alt="coverage against activity, one bubble per repository, animated over the '
                    'recorded samples" %(size)s'

@@ -6450,57 +6450,8 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["tumpuk", "denting"], self.history["no_gate"],
                          "the fact stays in the file")
 
-    def test_the_key_draws_the_ring_colours_the_chart_draws(self):
-        # Irvan, app chat 2026-12-27 00:12: the ring's colours are shown, not described, and
-        # they are read from the drawing code rather than assumed.
-        import re as _re
-        drawing = open("tools/coverage_bubbles.py").read()
-        passing, failing, no_point = _re.search(
-            r'PASSING, FAILING, NO_POINT = "([^"]+)", "([^"]+)", "([^"]+)"', drawing).groups()
-        self.assertEqual((passing, failing, no_point),
-                         tuple(colour for _, colour in self.mod.RING_STATES),
-                         "the page's ring key and the chart's rings are the same three colours")
-        self.history["points"] = [self.point(run_id=1, when="2026-12-26T09:38:00Z")]
-        page = self.mod.render(self.history)
-        keys = page[page.index('<ul class="key">', page.index('<ul class="key">') + 1):]
-        keys = keys[:keys.index("</ul>")]
-        for label, colour in self.mod.RING_STATES:
-            self.assertIn(colour, keys, "the ring colour is drawn, not named: %s" % label)
-            self.assertIn(label, keys)
-        self.assertEqual(3, keys.count("stroke="), "three rings, one per state")
-        self.assertEqual(6, keys.count("<circle"), "each ring is a disc and its stroke")
-
-    def test_the_key_draws_bubbles_at_the_charts_own_sizes(self):
-        # A bigger bubble has to read as more lines, so each sample carries the count its size
-        # stands for, at the radius the chart would draw for it.
-        self.history["points"] = [
-            self.point(repo="besar", run_id=1, lines=50.0,
-                       ) | {"lines_total": 10400, "lines_covered": 5200},
-            self.point(repo="kecil", run_id=1, lines=100.0,
-                       ) | {"lines_total": 300, "lines_covered": 300}]
-        key = self.mod.bubble_key(self.history["points"])
-        self.assertEqual(3, len(key))
-        self.assertEqual("10.4k lines", key[-1][0], "the biggest sample is the biggest plotted")
-        self.assertAlmostEqual(17.0, key[-1][1], places=1)
-        self.assertLess(key[0][1], key[-1][1], "a smaller count is a smaller bubble")
-        page = self.mod.render(self.history)
-        self.assertIn("10.4k lines", page)
-        self.assertIn('r="17.0"', page)
-
     def test_a_page_with_no_points_draws_no_shape_key(self):
         self.assertNotIn("gate passing", self.mod.render(self.history))
-
-    def test_the_key_under_the_chart_is_three_short_items(self):
-        # Irvan, app chat 2026-12-27 00:08: what the shapes mean comes back as short items,
-        # not as a sentence and with no framing words around them.
-        page = self.mod.render(self.history)
-        start = page.index('<ul class="key">')
-        key = page[start:page.index("</ul>", start)]
-        self.assertIn("<li>bubble size = lines of code</li>", key)
-        self.assertIn("<li>ring = its gate</li>", key)
-        self.assertIn("<li>pie = its languages</li>", key)
-        self.assertEqual(3, key.count("<li>"))
-        self.assertLess(len(key), 200, "a key block, not a paragraph")
 
     def test_the_page_credits_the_palette_under_the_chart(self):
         # Irvan, app chat 2026-12-28 10:08: the colours are a published scheme and the page says
@@ -6691,27 +6642,49 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual([], self.invariants.coverage_history_problems(doc),
                          "with no registry to compare against, the check says nothing")
 
-    def test_the_chart_says_which_repositories_it_did_not_plot_and_why(self):
-        # A missing bubble looks the same as a repository that does not exist. Irvan asked why
-        # bendang was absent (28 December 2026 17:17): its first point was 1069 of 1069 lines, so
-        # it sat in the zero-debt cluster, and the still image was frame one. The still is the
-        # last frame now, and whatever is still off the chart is named under it.
-        self.assertEqual("", self.mod.bubbles_note({}), "nothing to say when nothing was drawn")
-        history = {"bubbles": {"still": "2026-12-28T08:32:58Z",
-                               "not_plotted": {"at_zero": ["ajuk", "daya"],
-                                               "unread": ["bendang (commits unread)"],
-                                               "unreadable": ["kapan"]}}}
-        note = self.mod.bubbles_note(history)
-        for name in ("ajuk", "daya", "bendang", "kapan"):
-            self.assertIn(name, note, "the note names %s" % name)
-        self.assertIn("nothing uncovered", note)
-        self.assertIn("the read was refused", note)
-        self.assertIn("any recorded sample", note,
-                      "the note covers every frame, because the page shows the animation")
-        self.assertIn("the last recorded sample", note, "and says which moment the still is")
-        self.assertIn("2026-12-28T08:32:58Z", note, "with the sample it is")
-        page = self.mod.render({"points": [], "bubbles": history["bubbles"]})
-        self.assertIn(note, page, "the note is on the page, under the chart")
+    def test_the_page_carries_no_note_under_the_chart_and_no_shape_key(self):
+        # Irvan wants neither the sentence and list about who is not on the chart, nor the three
+        # items saying what a bubble, a ring and a pie mean (28 December 2026 17:38). The chart
+        # itself and everything else on the page stay as they are.
+        history = {"points": [], "bubbles": {"still": "2026-12-28T10:04:16Z",
+                                             "not_plotted": {"at_zero": ["ajuk"], "unread": [],
+                                                             "unreadable": []}}}
+        page = self.mod.render(history)
+        self.assertNotIn("Not on the chart", page)
+        self.assertNotIn("still image is the last recorded sample", page)
+        self.assertNotIn("bubble size", page)
+        self.assertNotIn("ring = its gate", page)
+        self.assertNotIn("pie = its languages", page)
+        self.assertIn("coverage-bubbles.gif", page, "the chart itself stays")
+
+    def test_a_gate_list_naming_a_repository_the_registry_lost_is_refused(self):
+        # sapi was ajuk's old name: GitHub answers /repos/irvan-putra/sapi with a redirect to
+        # ajuk, and the page listed sapi as a separate repository and called it private (28
+        # December 2026 16:58). A name left behind by a rename is not a second repository, so the
+        # gate lists may only name repositories the registry still has.
+        good = {
+            "aggregated_at": "2026-12-28T09:22:13Z",
+            "points": [{"repo": "daya", "run_id": "1", "run_at": "2026-12-28T08:32:58Z",
+                        "lines": 100.0, "lines_covered": 810, "lines_total": 810}],
+            "gated": {"daya": True}, "gate_unread": [], "gate_unasked": ["tumpuk"],
+        }
+        registry = {"daya", "tumpuk"}
+        self.assertEqual([], self.invariants.coverage_history_problems(good, registry=registry),
+                         "the real shape passes")
+        for field in ("gate_unasked", "gate_unread", "gated"):
+            doc = json.loads(json.dumps(good))
+            if field == "gated":
+                doc["gated"]["sapi"] = True
+            else:
+                doc[field] = doc[field] + ["sapi"]
+            problems = self.invariants.coverage_history_problems(doc, registry=registry)
+            self.assertTrue(any("sapi" in p and field in p for p in problems),
+                            "%s naming an unregistered repository was accepted: %r"
+                            % (field, problems))
+        doc = json.loads(json.dumps(good))
+        doc["gate_unasked"].append("sapi")
+        self.assertEqual([], self.invariants.coverage_history_problems(doc),
+                         "with no registry to compare against, the check says nothing")
 
     def test_a_name_the_registry_lost_is_not_a_row_and_a_private_entry_is_one_like_any_other(self):
         # sapi was ajuk's old name: GitHub answers it with a redirect, the registry does not have
