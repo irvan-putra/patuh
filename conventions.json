@@ -194,9 +194,89 @@
         "repo": "skills",
         "sha": "7bed902c4400c718a258bef763c89ea22b36a215",
         "why": "a roadmap commit pushed at 10:45 with no issue link in its body, before this half of the rule was applied to it; main is a protected branch, so the message cannot be amended"
+      },
+      {
+        "repo": "ambang",
+        "sha": "967bf5a1e2c1c41125927239fdb59a6082da47b6",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "16e8f9194c2500b6db5ce4cbdf981f2ea81c9b9e",
+        "why": "written before ambang carried an issue number at all: \"docs: write down what is claimed of the twin-house facts\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "f5385fe135533dbc9c420f16da2ce00fcd304f35",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "9f5f4ac77950f8bc34a38516b992f3b50a090a18",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "f2dd85f9438f1176bf2c99664f3296374467e337",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "9c0929e040e51a851f9ac435b5bb241e13b4eac7",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "defce562bfce660f3da13b4eb55f225762e93899",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "8e3661a6368191dae3766d9dc78320a4e2b7b985",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "c4a5c424d0b7b7739facb7e5f0cb8ae059cc03fd",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "d21d74c7d5d6bd4997ecc792741aad8540015e05",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "a984b992784a79acfb1b392c75b85f223c3ceb08",
+        "why": "written before ambang carried an issue number at all: \"chore: record this run's coverage\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "31703aeca06f8f8787351213672faae0d800b64e",
+        "why": "written before ambang carried an issue number at all: \"page: a check counts fully after a planted fault, not only then\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "634b5c727e00e849809b1ab3728be6f547349aa0",
+        "why": "written before ambang carried an issue number at all: \"page: a related work section crediting the recipe-for-buildings note\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "20ac7e1ead0ec79624cb8cb02da9480b44be9794",
+        "why": "written before ambang carried an issue number at all: \"README: link the Kaji page the research is on\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "b81c8d566f8dbcb42707457336b7fef75c9860cc",
+        "why": "written before ambang carried an issue number at all: \"ambang: the licence, the declaration, the templates and the gitignore\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
+      },
+      {
+        "repo": "ambang",
+        "sha": "8e2a7ebe0bb8729a5caa98f607990ad812350649",
+        "why": "written before ambang carried an issue number at all: \"ambang: the threshold, and what has to be specified to cross it\" was pushed with no issue in its subject and none linked in its body, and it is on main, so the message cannot be amended without rewriting history. Judged from 1a21346 forward instead, the first commit there written under the rule; rewriting the earlier ones buys nothing but risk."
       }
     ],
-    "cannot_be_amended_source": "Five commits made by patuh's own roadmap work on 2026-12-26 10:45, whose body should have carried the issue links and did not. They were amended locally and the push was refused: main is a protected branch and cannot be force-pushed. Naming them here keeps the check honest instead of teaching it to pass a commit that does not meet the rule."
+    "cannot_be_amended_source": "Five commits made by patuh's own roadmap work on 2026-12-26 10:45, whose body should have carried the issue links and did not. They were amended locally and the push was refused: main is a protected branch and cannot be force-pushed. Naming them here keeps the check honest instead of teaching it to pass a commit that does not meet the rule. Then, on 28 December 2026, sixteen commits in ambang: they were written before that repository carried an issue number at all, so the rule is judged there from 1a21346 forward rather than by rewriting history that predates it."
   },
   "issue_first": {
     "owner": "irvan-putra",
