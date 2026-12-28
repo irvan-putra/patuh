@@ -5555,6 +5555,34 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history = {"started": "2026-12-26", "points": [],
                         "gated": {name: True for name in self.mod.GATES}}
 
+    # A red scheduled run used to be visible only in the Actions tab, and a run that died before
+    # the audit left no mark anywhere (Irvan, app chat 2026-12-28 09:35). The page says when the
+    # last one started and how it ended.
+    def test_the_page_names_the_last_scheduled_check(self):
+        run = {"id": 50760597012, "created_at": "2026-12-21T08:30:05Z", "conclusion": "failure",
+               "html_url": "https://github.com/irvan-putra/patuh/actions/runs/50760597012"}
+        line = self.mod.scheduled_line(run)
+        self.assertIn("last scheduled check", line)
+        self.assertIn("failure", line, "how it ended is the point of the line")
+        self.assertIn("21 Dec 2026", line, "when it started, in the timezone he reads the page in")
+        self.assertIn("run 50760597012", line)
+        self.assertIn("50760597012", line)
+        self.assertEqual("", self.mod.scheduled_line({}), "nothing read, nothing said")
+        self.assertEqual("", self.mod.scheduled_line(None))
+        unlinked = self.mod.scheduled_line({"id": 1, "created_at": "2026-12-21T08:30:05Z",
+                                            "conclusion": "success"})
+        self.assertNotIn("<a ", unlinked, "no link invented for a run that carried none")
+        self.assertIn("success", unlinked)
+
+    def test_a_page_built_without_a_scheduled_run_says_nothing_about_one(self):
+        self.history["points"] = [self.point()]
+        quiet = self.mod.render(self.history, generated_at="2026-12-28T02:00:00Z")
+        self.assertNotIn("last scheduled check", quiet)
+        loud = self.mod.render(self.history, generated_at="2026-12-28T02:00:00Z",
+                               scheduled={"id": 7, "created_at": "2026-12-21T08:30:05Z",
+                                          "conclusion": "failure"})
+        self.assertIn("last scheduled check", loud)
+
     def point(self, repo="kemas", run_id=1, when="2026-12-26T11:00:00Z", lines=99.5):
         return {"repo": repo, "run_id": run_id, "run_at": when,
                 "statements": lines, "branches": lines, "functions": lines, "lines": lines}

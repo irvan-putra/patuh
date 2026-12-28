@@ -32,6 +32,9 @@ on:
 permissions:
   pages: write
   id-token: write
+  # The page names the last scheduled check and how it ended, which is an Actions read. A red
+  # scheduled run was invisible here until the page said it (Irvan, app chat 2026-12-28 09:35).
+  actions: read
 
 concurrency:
   group: pages
@@ -83,6 +86,27 @@ jobs:
         # Coverage against activity, sized by lines of code, pie by language, ring by gate
         # (Irvan, app chat 2026-12-26 19:50 and 19:55). Public reads only.
         run: python3 tools/coverage_bubbles.py
+      - name: note the last scheduled check
+        # Read before the render so the page can say when the weekly check last ran and how it
+        # ended. A failure to read is printed and the page simply says nothing: a page that
+        # cannot name the run is not a page that should fail to publish.
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          api = ("https://api.github.com/repos/%s/actions/workflows/patuh.yml/runs"
+                 "?event=schedule&per_page=1" % os.environ["GITHUB_REPOSITORY"])
+          req = urllib.request.Request(api, headers={
+              "Authorization": "Bearer %s" % os.environ["GITHUB_TOKEN"],
+              "Accept": "application/vnd.github+json"})
+          try:
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  runs = json.load(r).get("workflow_runs") or []
+          except Exception as exc:
+              runs = []
+              print("could not read the scheduled runs: %s" % exc)
+          json.dump(runs[0] if runs else {}, open("site/last-scheduled.json", "w"))
+          print("last scheduled check: %s" % (runs[0].get("created_at") if runs else "none recorded"))
+          PY
       - name: render the coverage page
         # The points are recorded, not derived: a run that measured a repository's coverage
         # appends one point to that repository's file, and this step only draws what the
@@ -96,7 +120,7 @@ jobs:
         # "no data" from "the job did not run" (Irvan, 2026-12-27 21:41). The page states the
         # moment its data was collected and the moment the gate answers were read, and the step
         # below says how old the aggregate is, so staleness shows as staleness.
-        run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json
+        run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json --scheduled site/last-scheduled.json
       - name: say how old the aggregate is
         # A warning rather than a failure: this build's own job is to publish, and a red build
         # skips the deploy in this workflow's shape, which would put the page back to missing.

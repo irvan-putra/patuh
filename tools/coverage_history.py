@@ -371,6 +371,25 @@ def judged_note(counts):
             "than passed." % (not_judged, total, counts.get("SKIP") or 0, counts.get("REVIEW") or 0))
 
 
+def scheduled_line(run):
+    """The last scheduled check, as one line: when it started, how it ended, and a link.
+
+    A red scheduled run used to be visible only in the Actions tab, and a run that died before
+    the audit left no mark anywhere at all (Irvan, app chat 2026-12-28 09:35). The page says it
+    in the same voice as the other stamps, and says nothing when it has not been read.
+    """
+    if not run or not run.get("created_at"):
+        return ""
+    started = build_stamp(run["created_at"])
+    conclusion = run.get("conclusion") or run.get("status") or "no conclusion"
+    number = run.get("id")
+    link = run.get("html_url") or ""
+    if number and link:
+        return ('last scheduled check: started %s, %s - <a href="%s">run %s</a>'
+                % (started, conclusion, link, number))
+    return "last scheduled check: started %s, %s" % (started, conclusion)
+
+
 def build_stamp(generated_at=None):
     """When this page was built, as it reads at the top of the page.
 
@@ -432,7 +451,7 @@ def _probe_stamp(value):
                                        when.hour, when.minute)
 
 
-def render(history, generated_at=None, judged=None):
+def render(history, generated_at=None, judged=None, scheduled=None):
     points = history.get("points", [])
     by_repo = {}
     for p in points:
@@ -623,6 +642,7 @@ def render(history, generated_at=None, judged=None):
 %(shapes)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.</p>
 <p class="stamp">%(newest)s</p>
+%(scheduled)s
 <p class="stamp">%(probe)s</p>
 <p class="stamp">%(aggregated)s</p>
 <div class="table-scroll">
@@ -645,6 +665,7 @@ def render(history, generated_at=None, judged=None):
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
+       "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
        "aggregated": ("the points were collected from the repositories %s"
                       % _probe_stamp(history.get("aggregated_at")))
                      if history.get("aggregated_at") else "",
@@ -1545,6 +1566,8 @@ def main(argv=None):
     ap.add_argument("--check-gates", action="store_true",
                     help="re-probe every repository's gate and record disagreements (spends API reads)")
     ap.add_argument("--render", default=None, help="write the page here")
+    ap.add_argument("--scheduled", default=None,
+                    help="the last scheduled check's run, as JSON, to name on the page")
     ap.add_argument("--report", default="report.json",
                     help="the audit's machine-readable report, counted so a run that did not "
                          "judge every check says so on the page")
@@ -1597,8 +1620,12 @@ def main(argv=None):
                   "page renders the aggregate: check the aggregate coverage workflow"
                   % (history.get("aggregated_at") or "no recorded moment",
                      "unknown" if age is None else "%.1f" % age))
+        scheduled = None
+        if args.scheduled and os.path.exists(args.scheduled):
+            with open(args.scheduled, encoding="utf-8") as f:
+                scheduled = json.load(f) or None
         with open(args.render, "w", encoding="utf-8") as f:
-            f.write(render(history, judged=judged_counts(args.report)))
+            f.write(render(history, judged=judged_counts(args.report), scheduled=scheduled))
         print("coverage: wrote %s" % args.render)
         # A page rendered from the file alone is a snapshot of whenever that file was last
         # written, not the build's numbers (found 2026-12-27 00:10: a local render said 23 at
