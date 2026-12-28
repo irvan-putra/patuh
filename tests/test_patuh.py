@@ -24,6 +24,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from hypothesis import given
+from hypothesis import strategies as st
 import types
 import urllib.error
 import zipfile
@@ -5646,6 +5649,12 @@ class CoverageHistoryTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("patuh_coverage_history", path)
         self.mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.mod)
+        # The invariants check, loaded the same way so a test drives the real module rather than
+        # a copy of its rules (28 December 2026 16:48).
+        ipath = os.path.join(patuh.REPO_DIR, "tools", "data_invariants.py")
+        ispec = importlib.util.spec_from_file_location("patuh_data_invariants", ipath)
+        self.invariants = importlib.util.module_from_spec(ispec)
+        ispec.loader.exec_module(self.invariants)
         # The probe's answers are the only source of gate state now, so the fixture carries them
         # the way collect() records them: every repository answered, gated or not
         # (Irvan, 2026-12-27 14:05).
@@ -6611,6 +6620,145 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(sorted(names), sorted(set(names)),
                          "every repository is registered once: %s"
                          % [n for n, c in collections.Counter(names).items() if c > 1])
+
+    # Property tests over the registry and the page build, beside the concrete cases rather than
+    # instead of them: a concrete test only catches the shape somebody thought of, and the
+    # duplicate suguh entry (28 December 2026 16:38) was not that shape. Hypothesis, because this
+    # suite is Python and a second toolchain for one file is the heavier path.
+    @st.composite
+    def registry_docs(draw, allow_duplicates=False, allow_blank=False):
+        """A generated registry: names, sometimes repeated, sometimes blank or padded."""
+        names = st.sampled_from(["ajuk", "ambang", "sabet", "kawung", "suguh", "kaca", "wujud"])
+        count = draw(st.integers(min_value=0, max_value=6))
+        entries = []
+        for _ in range(count):
+            if allow_blank and draw(st.booleans()):
+                entries.append({"repo": draw(st.sampled_from(["", " ", None]))})
+                continue
+            name = draw(names)
+            if allow_duplicates and draw(st.booleans()):
+                entries.append({"repo": name})
+            if draw(st.booleans()):
+                name = draw(names).upper() if draw(st.booleans()) else name
+            entries.append({"repo": name, "public": draw(st.booleans())})
+        return {"projects": entries}
+
+    @given(st.data())
+    def test_property_a_registry_the_check_passes_lists_every_repository_once(self, data):
+        doc = data.draw(self.registry_docs())
+        names = [e.get("repo") for e in doc["projects"]]
+        problems = self.invariants.registry_problems(doc)
+        if problems:
+            self.assertTrue(
+                any(n for n in names if not isinstance(n, str) or not n)
+                or len(names) != len(set(n for n in names if isinstance(n, str)))
+                or any(isinstance(n, str) and n != n.strip() for n in names)
+                or len({n.lower() for n in names if isinstance(n, str)}) != len(
+                    {n for n in names if isinstance(n, str)}),
+                "refused a registry with no fault in it: %r -> %r" % (doc, problems))
+
+    @given(st.data())
+    def test_property_the_page_is_a_permutation_of_the_registry_in_alphabetical_order(self, data):
+        doc = data.draw(self.registry_docs())
+        names = sorted({e["repo"] for e in doc["projects"]
+                        if isinstance(e.get("repo"), str) and e.get("repo")})
+        # Every generated entry is public here: the headline's main number is the public ones,
+        # and the private ones are named in their own sentence, so a mixed set would be testing
+        # two rules at once (28 December 2026 16:38).
+        registry = [{"repo": n, "public": True} for n in names]
+        history = {"points": [], "gated": {n: True for n in names}, "gate_unread": [],
+                   "gate_unasked": [], "unread": []}
+        page = self.mod.render(history, registry=registry)
+        rows = __import__("re").findall(r"<tr role=\"row\"><th scope=\"row\".*?</tr>", page,
+                                        __import__("re").S)
+        drawn = [__import__("re").search(r"github.com/irvan-putra/([^\"]+)", r).group(1)
+                 for r in rows]
+        self.assertEqual(names, drawn,
+                         "the table is the registry: same set, alphabetical, nothing added")
+        match = __import__("re").search(r"<strong>\d+ of (\d+)</strong>", page)
+        self.assertIsNotNone(match, "a headline with a denominator")
+        self.assertEqual(len(names), int(match.group(1)),
+                         "the denominator is the number of rows")
+
+    @given(st.data())
+    def test_property_an_entry_that_no_longer_exists_is_refused(self, data):
+        doc = data.draw(self.registry_docs())
+        names = [e["repo"] for e in doc["projects"] if isinstance(e.get("repo"), str)]
+        missing = set(names[:1])
+        problems = self.invariants.registry_problems(doc, exists=lambda n: n not in missing)
+        if missing:
+            self.assertTrue(any("no longer exists" in p for p in problems),
+                            "a deleted entry passed: %r -> %r" % (sorted(missing), problems))
+
+    @given(st.data())
+    def test_property_a_duplicate_or_a_case_only_difference_is_refused_not_rendered(self, data):
+        doc = data.draw(self.registry_docs())
+        # The bad cases are put in deliberately as well as drawn at random: a property that only
+        # ever sees well-formed input proves nothing (28 December 2026 16:41).
+        entries = list(doc["projects"])
+        if entries:
+            entries.append(dict(entries[0]))            # a duplicate
+            entries.append({"repo": entries[0]["repo"].upper()})   # a case-only difference
+        entries.append({"repo": " "})                    # a padded blank
+        doc = {"projects": entries}
+        problems = self.invariants.registry_problems(doc)
+        names = [e.get("repo") for e in doc["projects"]]
+        faults = (
+            [n for n in names if not isinstance(n, str) or not n]
+            + [n for n in names if isinstance(n, str) and n != n.strip()]
+            + [n for n, c in collections.Counter(names).items() if c > 1]
+            + [n for n, c in collections.Counter(
+                n.lower() for n in names if isinstance(n, str)).items() if c > 1]
+        )
+        if faults:
+            self.assertTrue(problems, "a faulty registry was accepted: %r" % (doc,))
+
+    @given(st.data())
+    def test_property_one_injected_fault_alone_is_enough_to_refuse_the_registry(self, data):
+        # One fault at a time, because a registry with three faults is refused for whichever the
+        # check happens to test first, and a property like that passes on a technicality: with
+        # duplicate detection removed the mixed case above still failed on the blank name
+        # (measured 28 December 2026 16:50).
+        doc = data.draw(self.registry_docs())
+        entries = [dict(e) for e in doc["projects"]
+                   if isinstance(e.get("repo"), str) and e.get("repo") and e["repo"] == e["repo"].strip()]
+        names = [e["repo"] for e in entries]
+        fault = data.draw(st.sampled_from(["duplicate", "case", "blank", "space", "deleted"]))
+        if not names:
+            return
+        if fault == "duplicate":
+            entries.append(dict(entries[0]))
+        elif fault == "case":
+            entries.append({"repo": names[0].upper() if names[0].upper() != names[0]
+                            else names[0].lower()})
+        elif fault == "blank":
+            entries.append({"repo": ""})
+        elif fault == "space":
+            entries.append({"repo": names[0] + " "})
+        else:
+            entries.append({"repo": "gone-repository"})
+        problems = self.invariants.registry_problems(
+            {"projects": entries}, exists=lambda n: n != "gone-repository")
+        self.assertTrue(problems, "one %s fault was accepted: %r" % (fault, entries))
+        self.assertTrue(any(names[0] in p or "gone-repository" in p or "names no" in p
+                            for p in problems),
+                        "refused without naming the value that broke it: %r" % (problems,))
+
+    def test_the_deliberate_bad_cases_are_each_refused_with_the_value_named(self):
+        cases = {
+            "a duplicate": [{"repo": "suguh"}, {"repo": "suguh"}],
+            "an empty name": [{"repo": ""}],
+            "a trailing space": [{"repo": "suguh "}],
+            "a case-only difference": [{"repo": "Suguh"}, {"repo": "suguh"}],
+            "a fork and a normal entry": [{"repo": "cacah", "fork": True},
+                                          {"repo": "cacah", "fork": False}],
+        }
+        for label, entries in cases.items():
+            problems = self.invariants.registry_problems({"projects": entries})
+            self.assertTrue(problems, "%s was accepted" % label)
+            self.assertTrue(any("suguh" in p.lower() or "cacah" in p.lower() or "names no" in p
+                                for p in problems),
+                            "%s was refused without naming the value: %r" % (label, problems))
 
     def test_a_stale_aggregate_fails_the_page_build_and_names_the_aggregate_job(self):
         # The page renders the aggregate, so an old one is the scheduled job's fault and not the
