@@ -473,7 +473,8 @@ def bubbles_note(history):
     parts = []
     zero = not_plotted.get("at_zero") or []
     if zero:
-        parts.append("nothing uncovered, so no bubble: %s" % ", ".join(zero))
+        parts.append("nothing uncovered at any recorded sample, so no bubble: %s"
+                     % ", ".join(zero))
     unread = [entry.split(" (")[0] for entry in (not_plotted.get("unread") or [])]
     if unread:
         parts.append("not placed because the read was refused: %s" % ", ".join(sorted(unread)))
@@ -483,8 +484,12 @@ def bubbles_note(history):
     if not parts:
         return ""
     when = bubbles.get("still") or ""
-    return ('<p class="note">Not on the chart%s: %s.</p>'
-            % ((" at %s" % when) if when else "", "; ".join(parts)))
+    # The still is one moment and the animation is the history: saying which moment the picture
+    # is, on the page rather than only in its header, is the difference between a reader reading
+    # it as the current state and reading it as the whole story (Irvan, 28 December 2026 17:27).
+    moment = ("The still image is the last recorded sample%s; the animation is the history. "
+              % ((" (%s)" % when) if when else ""))
+    return ('<p class="note">%sNot on the chart: %s.</p>' % (moment, "; ".join(parts)))
 
 
 def render(history, generated_at=None, judged=None, scheduled=None, registry=None):

@@ -782,12 +782,15 @@ def main(argv=None):
     # so it was one of the zero-debt rows and the still image was showing 26 December.
     still_rows = frame_rows[-1] if frame_rows else rows
     still_index = (times[-1] if times else None)
-    plotted_still = [r["repo"] for r in still_rows if r["uncovered"] > 0]
-    zero_still = sorted(r["repo"] for r in still_rows if r["uncovered"] == 0)
-    # What the chart cannot show, written down beside it so a missing bubble is never mistaken
-    # for a repository that does not exist (28 December 2026 17:17).
+    # What the chart never shows, over every frame and not just the still: the page shows the
+    # animation, so a repository that carries debt at any sample does appear there, and naming it
+    # as absent would contradict the picture beside the note (found on the served page, 28
+    # December 2026 17:27: the note listed kokok, tengok and tumbuh, which the animation plots).
+    ever_plotted = {r["repo"] for frame_row in frame_rows for r in frame_row if r["uncovered"] > 0}
+    plotted_still = sorted(ever_plotted)
+    zero_still = sorted(r["repo"] for r in rows if r["repo"] not in ever_plotted)
     not_plotted = {"at_zero": zero_still, "unread": list(unread),
-                   "unreadable": sorted(set(r["repo"] for r in rows) - set(r["repo"] for r in still_rows))}
+                   "unreadable": sorted(set(r["repo"] for r in rows) - {r["repo"] for r in still_rows})}
     images = distinct_frames(images)
     still = os.path.join(args.out, "coverage-bubbles.png")
     gif = os.path.join(args.out, "coverage-bubbles.gif")

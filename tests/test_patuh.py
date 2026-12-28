@@ -6706,7 +6706,10 @@ class CoverageHistoryTests(unittest.TestCase):
             self.assertIn(name, note, "the note names %s" % name)
         self.assertIn("nothing uncovered", note)
         self.assertIn("the read was refused", note)
-        self.assertIn("2026-12-28T08:32:58Z", note, "and says which sample it is talking about")
+        self.assertIn("any recorded sample", note,
+                      "the note covers every frame, because the page shows the animation")
+        self.assertIn("the last recorded sample", note, "and says which moment the still is")
+        self.assertIn("2026-12-28T08:32:58Z", note, "with the sample it is")
         page = self.mod.render({"points": [], "bubbles": history["bubbles"]})
         self.assertIn(note, page, "the note is on the page, under the chart")
 
