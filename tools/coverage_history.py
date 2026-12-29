@@ -615,7 +615,9 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
     since when (Irvan, app chat 2026-12-27 00:11). */
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  /* The age of the newest point, read against the reader's clock rather than baked in at build
-    time: a stale page has to say it is stale, not wait to be rebuilt to admit it. */
+    time: a stale page has to say it is stale, not wait to be rebuilt to admit it. Red only when
+    the numbers are genuinely out of date (six hours); waiting for the next run is ordinary
+    colour, because it is ordinary. */
  .age { color: #666; }
  .age.stale { color: #a11212; font-weight: 600; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
@@ -667,23 +669,29 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 <script>
 /* How old the newest point is now, not when this page was built. A build-time "5 minutes ago"
    is wrong the moment the page is cached or forwarded, which is why the absolute stamp above
-   stays; this reads that stamp against the reader's clock and says so in red once the point is
-   older than the same 90-minute limit the build enforces, so a page nobody has rebuilt cannot
-   read as current. */
+   stays; this reads that stamp against the reader's clock, so the page cannot read as current
+   when nobody has rebuilt it.
+   Two thresholds, and they are not the same thing (main, 29 December 2026). Ninety minutes is
+   the internal alarm: it lives in the workflow, where a stale build fails and the aggregate is
+   dispatched. Past it the page says plainly that it is waiting for the next run, in the ordinary
+   colour, because a visitor has not been let down by an hour-old figure. Red is kept for data
+   that is genuinely out of date, six hours, which is a claim about the numbers themselves. */
 (function () {
   var el = document.querySelector('.age');
   if (!el) return;
   var then = Date.parse(el.getAttribute('data-point') || '');
   if (isNaN(then)) return;
-  var limit = parseInt(el.getAttribute('data-limit'), 10) || 90;
+  var waiting = parseInt(el.getAttribute('data-limit'), 10) || 90;
+  var out_of_date = parseInt(el.getAttribute('data-stale'), 10) || 360;
   var minutes = Math.floor((Date.now() - then) / 60000);
   var age = minutes < 1 ? 'under a minute'
           : minutes < 60 ? minutes + (minutes === 1 ? ' minute' : ' minutes')
           : (minutes / 60).toFixed(1) + ' hours';
-  if (minutes > limit) {
-    el.textContent = ' - this page is behind: that point is ' + age + ' old, over the '
-                   + limit + '-minute limit';
+  if (minutes > out_of_date) {
+    el.textContent = ' (' + age + ' old - out of date: the numbers below are that old)';
     el.className = 'age stale';
+  } else if (minutes > waiting) {
+    el.textContent = ' (' + age + ' old - waiting for the next run)';
   } else {
     el.textContent = ' (' + age + ' old)';
   }
@@ -696,7 +704,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
-       "point_age": ('<span class="age" data-point="%s" data-limit="90"></span>'
+       "point_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="360"></span>'
                      % newest_point_iso(points)) if newest_point_iso(points) else "",
        "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
        "aggregated": ("the points were collected from the repositories %s"

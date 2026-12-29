@@ -6152,9 +6152,13 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
         page = self.mod.render(self.history, generated_at="2026-12-27T11:05:00Z")
         self.assertIn('class="age" data-point="2026-12-27T09:38:00Z" data-limit="90"', page)
+        self.assertIn('data-stale="360"', page,
+                      "red is for data that is out of date, not for waiting for the next run")
         self.assertIn("27 Dec 16:38 WIB", page, "the absolute stamp stays beside it")
-        self.assertIn("this page is behind", page, "the browser says it in red past the limit")
-        self.assertIn(".age.stale", page, "and the stale form is styled, not only described")
+        self.assertIn("waiting for the next run", page,
+                      "past ninety minutes it says it is waiting, in the ordinary colour")
+        self.assertIn("out of date", page, "and past six hours it says the numbers are old")
+        self.assertIn(".age.stale", page, "and the out-of-date form is styled, not only described")
 
     def test_the_newest_point_for_the_clock_is_the_latest_one(self):
         points = [self.point(run_id=1, when="2026-12-26T09:38:00Z"),
