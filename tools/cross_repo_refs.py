@@ -45,9 +45,12 @@ def api(path):
 
 
 def repos():
+    # /user/repos with affiliation=owner, not /users/<owner>/repos: the latter lists
+    # public repositories only, and satpam is private and a real caller of patuh, so a
+    # public-only inventory undercounts the dependency this exists to protect.
     names, page = [], 1
     while page <= 3:
-        got = api(f'/users/{OWNER}/repos?per_page=100&page={page}&sort=pushed')
+        got = api(f'/user/repos?per_page=100&page={page}&affiliation=owner&sort=pushed')
         if not isinstance(got, list) or not got:
             break
         names += [r['name'] for r in got]
