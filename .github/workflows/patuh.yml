@@ -70,14 +70,25 @@ jobs:
         # coverage number and nothing about the estate (Irvan, 28 December 2026 23:23).
         if: always()
         run: python3 tools/check_inner_pin.py
-      - name: source + release + gallery checks
-        if: always()
-        run: python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
-      - name: APK verification
-        # always on for the weekly run; on demand it follows the input.
+      - name: the estate, read once, with the APKs when asked
+        # One read, not two (#25). This was two steps - "source + release + gallery checks" then
+        # "APK verification" - and both ran patuh.py over the whole estate. --apk only adds the
+        # APK download and its packaged-icon checks, so the second step re-read everything the
+        # first had just read and ran on a spent API pool: on 28 December 2026 it reported 230
+        # rows skipped at "403: budget floor" and a count that read as the estate's own. Whichever
+        # pass runs second reports a floor, so the fix is to read once rather than to reorder.
+        # The APK rows are still asserted whenever the weekly schedule runs or a dispatch asks.
         # always(): one red source finding must not hide the APK results.
-        if: ${{ always() && (inputs.apk || github.event_name == 'schedule') }}
-        run: python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+        if: always()
+        env:
+          ASK_APK: ${{ (github.event_name == 'schedule' || inputs.apk) && '1' || '0' }}
+        run: |
+          set -eu
+          if [ "$ASK_APK" = "1" ]; then
+            python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+          else
+            python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+          fi
       - name: Restore the smell-test model
         if: ${{ always() && github.event_name == 'schedule' }}
         uses: actions/cache/restore@v4

@@ -4218,8 +4218,8 @@ class AlwaysRunsTests(unittest.TestCase):
         import yaml
         wanted = {
             "patuh.yml": ["the pinned checker ref carries HEAD's guard copies",
-                          "source + release + gallery checks",
-                          "APK verification", "small-model smell test (warn only)"],
+                          "the estate, read once, with the APKs when asked",
+                          "small-model smell test (warn only)"],
             "commit-day.yml": ["commit-day check"],
             "gate-pin.yml": ["every caller pins a canonical that carries HEAD's guard copies"],
         }
@@ -4236,6 +4236,32 @@ class AlwaysRunsTests(unittest.TestCase):
                     self.assertIn("always()", condition,
                                   "%s / %s must run even when a step before it failed"
                                   % (name, step))
+
+    def test_the_estate_is_read_once(self):
+        """Two full passes in one job cannot both read the pool (#25).
+
+        The weekly check ran patuh.py twice - once plain, once with --apk - so the second pass
+        read an estate the first had already spent the budget on and reported 230 rows skipped at
+        "403: budget floor" with a count that read as the estate's own. --apk adds the download
+        and packaged-icon checks, so one invocation carries both. This fails if a second patuh.py
+        step comes back, whichever order it sits in.
+        """
+        import yaml
+        with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", "patuh.yml"),
+                  encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        invocations = []
+        for job in doc["jobs"].values():
+            for step in job.get("steps") or []:
+                body = str(step.get("run") or "")
+                if any("patuh.py" in line and not line.strip().startswith("#")
+                       for line in body.splitlines()):
+                    invocations.append((step.get("name"), body))
+        self.assertEqual(1, len(invocations),
+                         "the estate must be read once per run; found %r"
+                         % ([name for name, _ in invocations],))
+        name, body = invocations[0]
+        self.assertIn("--apk", body, "the single pass must be able to verify APKs: %s" % name)
 
 
 class WorkflowFileTests(unittest.TestCase):
