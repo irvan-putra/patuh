@@ -4391,23 +4391,43 @@ class RefreshIfStaleTests(unittest.TestCase):
         import datetime
         self.now = datetime.datetime(2026, 12, 28, 13, 9, tzinfo=datetime.timezone.utc)
 
-    def test_a_fresh_history_is_left_alone(self):
-        points = [{"run_at": "2026-12-28T13:00:00Z"}]
-        stale, message = self.mod.verdict(points, self.now, 90)
+    def test_a_fresh_collection_is_left_alone(self):
+        history = {"aggregated_at": "2026-12-28T13:00:00Z",
+                   "points": [{"run_at": "2026-12-27T09:00:00Z"}]}
+        stale, message = self.mod.verdict(history, self.now, 90)
         self.assertFalse(stale)
         self.assertIn("9 minutes old", message)
+        self.assertIn("last collection", message)
 
-    def test_a_stale_history_says_how_old_and_what_the_limit_is(self):
-        points = [{"run_at": "2026-12-28T11:30:00Z"}]
-        stale, message = self.mod.verdict(points, self.now, 90)
+    def test_a_stale_collection_says_how_old_and_what_the_limit_is(self):
+        history = {"aggregated_at": "2026-12-28T11:30:00Z", "points": []}
+        stale, message = self.mod.verdict(history, self.now, 90)
         self.assertTrue(stale, "ninety-nine minutes is past the ninety-minute limit")
         self.assertIn("2026-12-28T11:30:00Z", message)
         self.assertIn("90-minute limit", message)
 
-    def test_a_history_with_no_dated_point_is_stale_rather_than_fresh(self):
-        stale, message = self.mod.verdict([{"repo": "daya"}], self.now, 90)
+    def test_a_daily_point_under_a_fresh_collection_is_not_stale(self):
+        """The points arrive daily and the collection hourly, so the collection is what is judged.
+
+        On 29 December 2026 this guard failed a page build whose data was ninety minutes old and
+        perfectly current: the newest point was that old, and no dispatch could make it newer
+        because the repositories had not run since. A dispatch refreshes the collection.
+        """
+        history = {"aggregated_at": "2026-12-28T13:00:00Z",
+                   "points": [{"run_at": "2026-12-27T13:00:00Z"}]}
+        stale, _ = self.mod.verdict(history, self.now, 90)
+        self.assertFalse(stale, "a day-old point under an hour-old collection is not stale")
+
+    def test_a_history_with_no_dated_moment_is_stale_rather_than_fresh(self):
+        stale, message = self.mod.verdict({"points": [{"repo": "daya"}]}, self.now, 90)
         self.assertTrue(stale)
-        self.assertIn("no dated point", message)
+        self.assertIn("no moment", message)
+
+    def test_a_history_with_no_collection_falls_back_to_its_newest_point(self):
+        stale, message = self.mod.verdict({"points": [{"run_at": "2026-12-28T13:00:00Z"}]},
+                                          self.now, 90)
+        self.assertFalse(stale)
+        self.assertIn("newest point is", message)
 
 
 class CoverageBubbleTests(unittest.TestCase):

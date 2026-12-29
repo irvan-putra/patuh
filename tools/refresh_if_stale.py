@@ -8,9 +8,15 @@ page, and a page that goes red for it reads as an outage.
 
 So the page heals itself instead: when the data is stale it dispatches the aggregate once, waits
 for that run with a bounded wait, takes the history that run committed, and carries on. If the
-data is still stale after the wait, it fails and says what it tried and how old the newest point
-is, so nobody has to guess. The ninety-minute limit stays where it is: it is the point where the
+data is still stale after the wait, it fails and says what it tried and how old the collection is,
+so nobody has to guess. The ninety-minute limit stays where it is: it is the point where the
 picture stops being trusted, not a tolerance for lateness.
+
+The age is the collection's, not the newest point's (main, 29 December 2026). The points arrive
+on each repository's own daily run, so a newest-point age is over the limit nearly all the time
+and no dispatch can bring it under: on 29 December 2026 that failed a page build whose data was
+an hour and a half old and perfectly current. A dispatch refreshes the collection, so the
+collection is what this judges.
 """
 
 import argparse
@@ -26,30 +32,46 @@ import urllib.request
 API = "https://api.github.com"
 
 
-def newest_stamp(points):
+def collected_stamp(history):
+    """When the aggregate last collected the repositories' records, if the file says."""
+    value = (history or {}).get("aggregated_at")
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def newest_stamp(history):
+    points = (history or {}).get("points") or []
     stamps = [p.get("run_at") for p in points if p.get("run_at")]
     return max(stamps) if stamps else None
 
 
-def age_minutes(points, now):
-    """How old the newest point is, in minutes, or None when the file has no dated point."""
-    newest = newest_stamp(points)
-    if not newest:
+def age_minutes(history, now):
+    """How old the last collection is, in minutes.
+
+    Measured from the collection, not from the newest point (main, 29 December 2026). The points
+    arrive when each repository's own coverage run happens, roughly daily, while the collection
+    runs hourly: a newest-point age therefore reads stale nearly always, and dispatching the
+    aggregate cannot fix it, because the aggregate has nothing newer to collect. The collection
+    is the thing a dispatch can refresh, so it is the thing this guard judges. A file with no
+    recorded collection falls back to its newest point rather than claiming to be fresh.
+    """
+    moment = collected_stamp(history) or newest_stamp(history)
+    if not moment:
         return None
-    moment = datetime.datetime.fromisoformat(newest.replace("Z", "+00:00"))
-    return (now - moment).total_seconds() / 60.0
+    when = datetime.datetime.fromisoformat(moment.replace("Z", "+00:00"))
+    return (now - when).total_seconds() / 60.0
 
 
-def verdict(points, now, limit_minutes):
+def verdict(history, now, limit_minutes):
     """(is_stale, message) for a history as it stands."""
-    age = age_minutes(points, now)
+    age = age_minutes(history, now)
     if age is None:
-        return True, "the history has no dated point at all"
-    newest = newest_stamp(points)
+        return True, "the history records no moment at all"
+    collected = collected_stamp(history)
+    what = "the last collection is %s" % collected if collected else \
+           "the newest point is %s" % newest_stamp(history)
     if age <= limit_minutes:
-        return False, "the newest point is %s, %.0f minutes old" % (newest, age)
-    return True, ("the newest point is %s, %.0f minutes old, past the %d-minute limit"
-                  % (newest, age, limit_minutes))
+        return False, "%s, %.0f minutes old" % (what, age)
+    return True, "%s, %.0f minutes old, past the %d-minute limit" % (what, age, limit_minutes)
 
 
 def _request(url, token, method="GET", body=None):
@@ -94,7 +116,7 @@ def main(argv=None):
 
     def history():
         with open(args.history, encoding="utf-8") as f:
-            return json.load(f).get("points") or []
+            return json.load(f)
 
     now = datetime.datetime.now(datetime.timezone.utc)
     stale, message = verdict(history(), now, args.limit_minutes)
