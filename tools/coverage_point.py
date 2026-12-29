@@ -140,6 +140,13 @@ def main(argv=None):
     ap.add_argument("--lcov")
     ap.add_argument("--istanbul")
     ap.add_argument("--history", default=DEFAULT)
+    ap.add_argument(
+        "--repo",
+        default=None,
+        help="the repository this point belongs to. Needed only where the history file holds "
+        "more than one repository's points, which is the case for patuh itself: its own "
+        "coverage-history.json is also the aggregate every other repository is read into.",
+    )
     ap.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID"))
     ap.add_argument("--now", default=None)
     args = ap.parse_args(argv)
@@ -169,7 +176,10 @@ def main(argv=None):
     now = args.now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     doc = load(args.history)
-    added = append(doc, dict(run_id=run_id, run_at=now, **counts))
+    point = dict(run_id=run_id, run_at=now, **counts)
+    if args.repo:
+        point["repo"] = args.repo
+    added = append(doc, point)
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)
         f.write("\n")

@@ -63,6 +63,18 @@ jobs:
         # that waits for a green number is not there. ci/coverage.sh holds the
         # thresholds - 100 on statements and branches, nothing excluded.
         run: sh ci/coverage.sh
+      - name: keep this run's coverage data for the record job
+        # patuh measures itself and, until now, never recorded the result: its own
+        # coverage-history.json is also the aggregate, and it held 1379 points over 52
+        # repositories and none for patuh. The data goes to the record job rather than
+        # being pushed from here, so this job keeps its read-only token.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data
+          path: .coverage
+          if-no-files-found: warn
+          retention-days: 1
       - name: the pinned checker ref carries HEAD's guard copies
         # The gate's inner pin, checked here too so the weekly audit reports it with the rest.
         # always(): a red coverage gate above must not hide this, or the audit behind it. On 28
@@ -117,6 +129,36 @@ jobs:
         with:
           path: .patuh-cache
           key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
+
+  record:
+    name: record this run's coverage
+    needs: check
+    # always(): a red gate is the run whose figure matters most, the same rule the
+    # other repositories' record steps follow. Nothing here measures anything: it
+    # writes the point the check job already measured.
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install coverage==7.16.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-data
+      - name: write this repository's own point
+        # --repo patuh because this file is the aggregate: every other repository's
+        # points are merged into it by aggregate_coverage.py, so patuh's own point has
+        # to say which repository it belongs to.
+        run: |
+          set -eu
+          test -f .coverage || { echo "no coverage data, so nothing is recorded" >&2; exit 1; }
+          mkdir -p coverage
+          python3 -m coverage lcov -o coverage/lcov.info
+          python3 tools/coverage_point.py --lcov coverage/lcov.info --repo patuh
+          ci/push.sh --commit -m "chore: record this run's coverage"
 
   # A red run has to arrive where he reads. Until now it lived only in the Actions tab, and a run
   # that died before the audit - 27 December, the lint step - left no mark anywhere at all
