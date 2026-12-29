@@ -73,6 +73,10 @@ jobs:
         with:
           name: coverage-data
           path: .coverage
+          # .coverage starts with a dot, and upload-artifact v4 leaves hidden files
+          # out unless it is told not to: the first run of this step uploaded nothing
+          # and the record job failed on "Artifact not found for name: coverage-data".
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 1
       - name: the pinned checker ref carries HEAD's guard copies
