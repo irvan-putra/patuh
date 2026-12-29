@@ -4354,6 +4354,24 @@ class WorkflowFileTests(unittest.TestCase):
         self.assertLess(read, audit, "the read comes before the audit spends the budget")
         self.assertLess(read, chart, "and before the chart, which reads too")
 
+    def test_the_page_build_may_dispatch_the_aggregate(self):
+        """The self-healing path needs actions: write, and with read it could never heal.
+
+        On 29 December 2026 the build finally reached the dispatch - the data was stale for the
+        first time since the guard went in - and the run's read-only token answered 403, so the
+        guard failed the build instead of refreshing it. A permission the step needs is part of
+        the step, not something to discover when it first fires.
+        """
+        import yaml
+        with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", "pages.yml"),
+                  encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        self.assertEqual("write", (doc.get("permissions") or {}).get("actions"),
+                         "dispatching the aggregate needs actions: write, not read")
+        build = " ".join(str(step.get("run", "")) for step in doc["jobs"]["build"]["steps"])
+        self.assertIn("tools/refresh_if_stale.py", build,
+                      "the build heals itself by dispatching the aggregate")
+
 
 class KeepCoverageFreshTests(unittest.TestCase):
     """The watchdog exists because a stalled aggregate also stops the page from building.

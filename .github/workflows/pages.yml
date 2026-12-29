@@ -51,7 +51,10 @@ permissions:
   id-token: write
   # The page names the last scheduled check and how it ended, which is an Actions read. A red
   # scheduled run was invisible here until the page said it (Irvan, app chat 2026-12-28 09:35).
-  actions: read
+  # write, not read: the build also dispatches the aggregate when the collection is stale, and a
+  # read-only token answers that dispatch 403. It did exactly that on 29 December 2026, so the
+  # self-healing path had never once been able to heal anything.
+  actions: write
 
 concurrency:
   group: pages
