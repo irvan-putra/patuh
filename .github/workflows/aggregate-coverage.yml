@@ -16,18 +16,17 @@ on:
   # workflow added today has produced no scheduled run at all (measured 2026-12-27 21:40: this
   # workflow had total_count 1, its own hand dispatch, while discovery had 33). The aggregate
   # reads the registry discovery writes, so it runs when discovery finishes rather than waiting
-  # for a scheduler that has not picked this file up. The cron stays for the day it does.
+  # for a scheduler that has not picked this file up.
   workflow_run:
     workflows: ["patuh repo discovery"]
     types: [completed]
-  schedule:
-    # Hourly, a few minutes past, so the page is at most an hour behind a repository's own record.
-    # GitHub's scheduled runs are best-effort and can arrive late or not at all: on 28 December
-    # 2026 this cron fired once in two hours, twenty-two minutes late, and then skipped a slot.
-    # A late or missing run is the platform, not a fault here. The page carries a guard for it:
-    # tools/refresh_if_stale.py dispatches this workflow once when the data is older than ninety
-    # minutes, waits for it, and fails only if the data is still stale afterwards.
-    - cron: "23 * * * *"
+  # The hourly cron is gone (main, 29 December 2026). Measured from 22:00 WIB on 28 December to
+  # 09:57 the next morning: this cron fired once in eleven due slots, and the gap between that
+  # one fire and the next scheduled refresh was three hours and forty-eight minutes, so the page
+  # only stayed inside its ninety-minute limit because a task dispatched this workflow by hand.
+  # The workflow_run trigger above is the one that fires, and it is the path the page depends on.
+  # A hand dispatch stays available for on-demand freshness, and tools/refresh_if_stale.py
+  # dispatches this workflow when a page build finds the data older than ninety minutes.
   workflow_dispatch:
     inputs:
       probe:

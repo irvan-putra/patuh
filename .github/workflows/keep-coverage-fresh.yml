@@ -8,13 +8,13 @@ name: keep coverage fresh
 # when it builds, but a stalled aggregate is also what stops it building, so nothing was left to
 # trigger the heal.
 #
-# This runs the same check on its own schedule and does nothing when the data is fresh (one API
-# call). When it is stale it dispatches the aggregate once and waits for it, exactly as the page
-# build does. It is cheap enough to run twice an hour, which is what makes a missed slot of its
-# own harmless.
+# This runs the same check by hand and does nothing when the data is fresh (one API call). When
+# it is stale it dispatches the aggregate once and waits for it, exactly as the page build does.
+# The cron is gone (main, 29 December 2026): measured overnight, this workflow fired once in
+# twelve hours against twenty-four due slots, so it was a backstop that could not be relied on
+# and the page build's own guard does the same work on every build. The workflow stays as a hand
+# dispatch for an on-demand check; nothing schedules it any more.
 on:
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:

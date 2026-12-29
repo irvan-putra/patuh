@@ -40,11 +40,10 @@ on:
       - "tools/coverage_bubbles.py"
       - "coverage-history.json"
       - ".github/workflows/pages.yml"
-  # The gate probe reads a file tree per repository, so it runs on a schedule rather than on
-  # every build: the answer is cached for a week, and a daily pass keeps it fresh without
-  # spending the hourly API budget the audit beside it needs (Irvan, 2026-12-27).
-  schedule:
-    - cron: "17 3 * * *"
+  # The daily cron is gone (main, 29 December 2026): it never produced a scheduled run at all,
+  # so it was a safety net that was not there. Discovery's completion is the one schedule that
+  # fires, and it reaches this page through the aggregate. The gate probe, which this cron was
+  # for, now refreshes when someone dispatches this workflow or the aggregate with probe=true.
   workflow_dispatch:
 
 permissions:

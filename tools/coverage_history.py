@@ -266,6 +266,19 @@ def newest_point(points):
     return "%d %s %02d:%02d WIB" % (when.day, MONTHS[when.month - 1], when.hour, when.minute)
 
 
+def newest_point_iso(points):
+    """The newest recorded point's time as an ISO stamp, for the reader's own clock.
+
+    The page carries an absolute stamp because "5 minutes ago" is not a fact once the page is
+    cached or forwarded (Irvan, 2026-12-27 18:03). That still leaves the reader to do the
+    arithmetic, and a page that stopped rebuilding looks current. So the absolute stamp stays
+    and the age is computed in the browser from this stamp against the clock at the moment it is
+    read, with the same 90-minute limit the build enforces. Nothing here is a build-time age.
+    """
+    stamps = [p["run_at"] for p in points if p.get("run_at")]
+    return max(stamps) if stamps else ""
+
+
 def judged_counts(report_path):
     """How many checks this build's audit judged, and how many it did not.
 
@@ -601,6 +614,10 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
  /* When the newest point was recorded, right under the headline: a count that moves says
     since when (Irvan, app chat 2026-12-27 00:11). */
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
+ /* The age of the newest point, read against the reader's clock rather than baked in at build
+    time: a stale page has to say it is stale, not wait to be rebuilt to admit it. */
+ .age { color: #666; }
+ .age.stale { color: #a11212; font-weight: 600; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
  /* A phone keeps the table a table: it gets denser rather than turning into a list. The type
     drops a size, the padding tightens, the header labels are short enough not to be the widest
@@ -628,7 +645,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
-<p class="stamp">%(newest)s</p>
+<p class="stamp">%(newest)s%(point_age)s</p>
 %(scheduled)s
 <p class="stamp">%(probe)s</p>
 <p class="stamp">%(aggregated)s</p>
@@ -647,6 +664,31 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 <p class="note">%(judged)s</p>
 <p class="note">%(gatefallback)s</p>
 <p class="note">Built %(stamp)s from <code>coverage-history.json</code>.</p>
+<script>
+/* How old the newest point is now, not when this page was built. A build-time "5 minutes ago"
+   is wrong the moment the page is cached or forwarded, which is why the absolute stamp above
+   stays; this reads that stamp against the reader's clock and says so in red once the point is
+   older than the same 90-minute limit the build enforces, so a page nobody has rebuilt cannot
+   read as current. */
+(function () {
+  var el = document.querySelector('.age');
+  if (!el) return;
+  var then = Date.parse(el.getAttribute('data-point') || '');
+  if (isNaN(then)) return;
+  var limit = parseInt(el.getAttribute('data-limit'), 10) || 90;
+  var minutes = Math.floor((Date.now() - then) / 60000);
+  var age = minutes < 1 ? 'under a minute'
+          : minutes < 60 ? minutes + (minutes === 1 ? ' minute' : ' minutes')
+          : (minutes / 60).toFixed(1) + ' hours';
+  if (minutes > limit) {
+    el.textContent = ' - this page is behind: that point is ' + age + ' old, over the '
+                   + limit + '-minute limit';
+    el.className = 'age stale';
+  } else {
+    el.textContent = ' (' + age + ' old)';
+  }
+})();
+</script>
 </body></html>
 """ % {"hundred": len(hundred_counted), "total": len(counted),
        "with_gate": len(gate_counted),
@@ -654,6 +696,8 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
        "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
+       "point_age": ('<span class="age" data-point="%s" data-limit="90"></span>'
+                     % newest_point_iso(points)) if newest_point_iso(points) else "",
        "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
        "aggregated": ("the points were collected from the repositories %s"
                       % _probe_stamp(history.get("aggregated_at")))

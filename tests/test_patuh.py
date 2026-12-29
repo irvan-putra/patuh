@@ -4356,17 +4356,23 @@ class WorkflowFileTests(unittest.TestCase):
 
 
 class KeepCoverageFreshTests(unittest.TestCase):
-    """The watchdog exists because a stalled aggregate also stops the page from building."""
+    """The watchdog exists because a stalled aggregate also stops the page from building.
 
-    def test_the_watchdog_dispatches_the_aggregate_and_can_write_actions(self):
+    It is a hand dispatch now (main, 29 December 2026): its cron fired once in the twelve hours
+    from 22:00 WIB on 28 December, against twenty-four due slots, so it was a backstop that was
+    not there. Discovery's completion is the one schedule the page rides.
+    """
+
+    def test_the_watchdog_is_a_hand_dispatch_and_can_write_actions(self):
         import yaml
         path = os.path.join(patuh.REPO_DIR, ".github", "workflows", "keep-coverage-fresh.yml")
         with open(path, encoding="utf-8") as f:
             doc = yaml.safe_load(f)
         # PyYAML reads a bare `on:` key as True, so both spellings are looked for.
         triggers = doc.get("on") or doc.get(True) or {}
-        self.assertIn("schedule", triggers, "it needs its own schedule, that is the whole point")
         self.assertIn("workflow_dispatch", triggers)
+        self.assertNotIn("schedule", triggers,
+                         "its cron is gone: it fired once in twelve hours, so it was not a backstop")
         self.assertEqual("write", doc["permissions"]["actions"],
                          "dispatching the aggregate needs actions: write")
         run = " ".join(str(step.get("run", "")) for step in doc["jobs"]["refresh"]["steps"])
@@ -6134,6 +6140,53 @@ class CoverageHistoryTests(unittest.TestCase):
 
     def test_a_page_with_no_points_carries_no_stamp(self):
         self.assertNotIn('class="stamp"', self.mod.render(self.history))
+
+    def test_the_page_carries_the_newest_point_for_the_readers_own_clock(self):
+        """A stale page must not read as current (main, 29 December 2026).
+
+        The absolute stamp stays, because a build-time "5 minutes ago" is not a fact once the
+        page is cached or forwarded (Irvan, 2026-12-27 18:03). The age is computed in the
+        browser from that same stamp against the clock at the moment the page is read, with the
+        90-minute limit the build enforces, and it says so in red once the limit has passed.
+        """
+        self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
+        page = self.mod.render(self.history, generated_at="2026-12-27T11:05:00Z")
+        self.assertIn('class="age" data-point="2026-12-27T09:38:00Z" data-limit="90"', page)
+        self.assertIn("27 Dec 16:38 WIB", page, "the absolute stamp stays beside it")
+        self.assertIn("this page is behind", page, "the browser says it in red past the limit")
+        self.assertIn(".age.stale", page, "and the stale form is styled, not only described")
+
+    def test_the_newest_point_for_the_clock_is_the_latest_one(self):
+        points = [self.point(run_id=1, when="2026-12-26T09:38:00Z"),
+                  self.point(run_id=2, when="2026-12-27T09:38:00Z")]
+        self.assertEqual("2026-12-27T09:38:00Z", self.mod.newest_point_iso(points))
+        self.assertEqual("", self.mod.newest_point_iso([]),
+                         "no points, no stamp to read the clock against")
+
+    def test_one_schedule_carries_the_page(self):
+        """GitHub's scheduler is the unreliable part, so only one cron may carry freshness.
+
+        Measured from 22:00 WIB on 28 December to 09:57 the next morning: the aggregate's hourly
+        cron fired once in eleven slots, the watchdog once in twenty-four, and the page's own
+        daily cron never fired at all. Main, 29 December 2026: cut them to one, keep the
+        workflow_run path from discovery, and keep a hand dispatch. A second cron creeping back
+        is how the page came to look maintained by schedules that were not running.
+        """
+        import yaml
+        def triggers(name):
+            with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", name),
+                      encoding="utf-8") as f:
+                doc = yaml.safe_load(f)
+            return doc.get("on") or doc.get(True) or {}
+        for name in ("aggregate-coverage.yml", "keep-coverage-fresh.yml", "pages.yml"):
+            self.assertNotIn("schedule", triggers(name),
+                             "%s must not carry a cron: discovery is the one that fires" % name)
+            self.assertIn("workflow_dispatch", triggers(name),
+                          "%s keeps a hand dispatch for on-demand freshness" % name)
+        self.assertIn("schedule", triggers("discover.yml"),
+                      "discovery's cron is the one that fires, and the page rides its completion")
+        self.assertIn("workflow_run", triggers("aggregate-coverage.yml"),
+                      "the path the page depends on is discovery's completion")
 
     def test_a_render_without_a_collect_says_it_is_not_the_builds_numbers(self):
         # Found 2026-12-27 00:10: a local render said 23 at 100 where the served page said 27,
