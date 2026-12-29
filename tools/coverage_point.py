@@ -23,6 +23,7 @@ run can be recorded honestly instead of pretending to be a workflow.
 import argparse
 import datetime
 import json
+import math
 import os
 import re
 import subprocess
@@ -79,12 +80,26 @@ def parse_istanbul(doc):
     return _with_percentages(out)
 
 
+def _pct(covered, total):
+    """A percentage floored to two decimals, never rounded up to 100.
+
+    round() is what made 123729 of 123732 print as 100.0. The gate reads the
+    counts and was always right; this is only the figure a reader sees, and a
+    short count must never look complete.
+    """
+    if covered is None or not total:
+        return None
+    if covered >= total:
+        return 100.0
+    return math.floor(10000.0 * covered / total) / 100.0
+
+
 def _with_percentages(counts):
     """Both the percentages the page shows and the counts the aggregate needs."""
     out = {}
     for name in ("statements", "branches", "functions", "lines"):
         covered, total = counts.get(name), counts.get(name + "_total")
-        out[name] = round(100.0 * covered / total, 2) if covered is not None and total else None
+        out[name] = _pct(covered, total)
         if covered is not None and total:
             out[name + "_covered"], out[name + "_total"] = covered, total
     return out

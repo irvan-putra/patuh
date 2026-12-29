@@ -83,6 +83,19 @@ def append(history, point):
 
 
 # ------------------------------------------------------------------ parsers
+def _pct(covered, total):
+    """A percentage floored to two decimals, never rounded up to 100.
+
+    round() is what made 123729 of 123732 print as 100.0. The gate reads the
+    counts and was always right; this is only the figure a reader sees, and a
+    short count must never look complete.
+    """
+    if covered is None or not total:
+        return None
+    if covered >= total:
+        return 100.0
+    return math.floor(10000.0 * covered / total) / 100.0
+
 def parse_jacoco(xml):
     """The report-level counters from a JaCoCo XML report."""
     out = {}
@@ -94,7 +107,7 @@ def parse_jacoco(xml):
         missed, covered = found[-1]
         missed, covered = int(missed), int(covered)
         total = missed + covered
-        out[kind] = round(100.0 * covered / total, 2) if total else None
+        out[kind] = _pct(covered, total)
     return {"statements": out.get("INSTRUCTION"), "branches": out.get("BRANCH"),
             "functions": out.get("METHOD"), "lines": out.get("LINE")}
 
@@ -107,7 +120,7 @@ def parse_lcov(text):
         found = re.findall(r"^%s:(\d+)$" % key, text, re.M)
         out[label] = int(found[-1]) if found else None
     def pct(hit, total):
-        return round(100.0 * hit / total, 2) if hit is not None and total else None
+        return _pct(hit, total)
     return {"statements": pct(out.get("lines_hit"), out.get("lines")),
             "branches": pct(out.get("branches_hit"), out.get("branches")),
             "functions": pct(out.get("functions_hit"), out.get("functions")),
@@ -119,7 +132,7 @@ def parse_istanbul(doc):
     total = (doc or {}).get("total") or {}
     def pct(key):
         v = (total.get(key) or {}).get("pct")
-        return round(float(v), 2) if isinstance(v, (int, float)) else None
+        return math.floor(float(v) * 100) / 100.0 if isinstance(v, (int, float)) else None
     return {"statements": pct("statements"), "branches": pct("branches"),
             "functions": pct("functions"), "lines": pct("lines")}
 
@@ -478,7 +491,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
         if not parts:
             return ""
         total = sum(v for _n, v in parts)
-        shown = ["%s %d%%" % (n, round(100.0 * v / total)) for n, v in parts[:4]]
+        shown = ["%s %d%%" % (n, int(100.0 * v / total)) for n, v in parts[:4]]
         rest = len(parts) - len(shown)
         if rest > 0:
             shown.append("+%d more" % rest)
