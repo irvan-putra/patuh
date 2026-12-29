@@ -137,6 +137,18 @@ jobs:
         # their digests, so a change in verdicts traces to a model change.
         if: ${{ always() && github.event_name == 'schedule' }}
         run: python3 tools/smell.py --cache .patuh-smell
+      - name: references into this repository from every other repository
+        # The records check reads one repository's own records, so it cannot see a
+        # reference from another repository. That gap is how 141 workflows across 18
+        # repositories kept pointing at an orphaned patuh commit for hours after patuh's
+        # own records were fixed (2026-12-29). Existence is not the test, ancestry is:
+        # the API answers for an orphaned commit until git collects it, so the only
+        # honest question is whether the ref is on the target's main, which is what
+        # compare answers. It prints the dependency inventory on green runs too, and
+        # fails only for a reference that is not on its target's main - "behind" is the
+        # correct answer, not a finding.
+        if: always()
+        run: python3 tools/cross_repo_refs.py patuh
       - name: Save the smell-test model
         if: ${{ always() && github.event_name == 'schedule' }}
         uses: actions/cache/save@v4
