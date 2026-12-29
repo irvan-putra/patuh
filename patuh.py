@@ -2682,6 +2682,16 @@ def check_source_tree(rep, proj, conv, workdir, offline):
     except subprocess.CalledProcessError as e:
         rep.add(app, FAIL, "clone", "could not clone: %s" % e)
         return None, None
+    # The commit every verdict about this repository is about (main, 2026-12-29 17:38): twice
+    # today a gate line was read as current when it belonged to an older commit, and a report that
+    # names the commit it read makes that mistake visible here rather than in an argument later.
+    try:
+        head = subprocess.check_output(
+            ["git", "-C", clone, "rev-parse", "HEAD"], text=True
+        ).strip()
+        rep.add(app, INFO, "checked-commit", "%s@%s" % (proj["repo"], head[:12]))
+    except Exception as e:
+        rep.add(app, WARN, "checked-commit", "could not read the clone's HEAD: %s" % e)
     # a repo's own patuh.json overrides the registry baseline
     local = {}
     lp = os.path.join(clone, "patuh.json")

@@ -6,8 +6,13 @@ name: patuh consistency check
 # releases - investigate, don't silence.
 on:
   schedule:
-    # Mondays 02:00 UTC = 09:00 WIB
+    # Mondays 02:00 UTC = 09:00 WIB, the weekly read Irvan approved on 2026-11-20.
     - cron: "0 2 * * 1"
+    # Nightly 19:00 UTC = 02:00 WIB (main, 2026-12-29 17:38). A weekly read let a stale gallery
+    # card sit as an unread red from 26 December: the release was fine, the catalog behind it was
+    # old, and nobody saw it for three days. The same read, the same minutes, seven times as
+    # often, so a drift between releases is caught the same day rather than the next Monday.
+    - cron: "0 19 * * *"
   workflow_dispatch:
     inputs:
       apk:
@@ -100,11 +105,22 @@ jobs:
           ASK_APK: ${{ (github.event_name == 'schedule' || inputs.apk) && '1' || '0' }}
         run: |
           set -eu
+          # tee, so the announce job can read the same rows this step printed: it has to tell one
+          # reason from another to stay quiet on a repeat, and a job cannot read another job's log.
+          set -o pipefail
           if [ "$ASK_APK" = "1" ]; then
-            python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+            python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
           else
-            python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones"
+            python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
           fi
+      - name: Keep the report for the announce job
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patuh-report
+          path: ${{ runner.temp }}/patuh-report.txt
+          if-no-files-found: warn
+          retention-days: 14
       - name: Restore the smell-test model
         if: ${{ always() && github.event_name == 'schedule' }}
         uses: actions/cache/restore@v4
@@ -222,22 +238,70 @@ jobs:
       RESULT: ${{ needs.check.result }}
       EVENT: ${{ github.event_name }}
     steps:
+      - name: read the report this run wrote
+        # The rows the check job printed, so a repeat of the same failure can be recognised rather
+        # than announced again. Missing is not fatal: the announce step then says it cannot tell a
+        # repeat from a new reason and comments, which is the safe way to be wrong.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: patuh-report
+          path: ${{ runner.temp }}/report
       - name: say it where he reads
         run: |
           set -eu
           title="patuh consistency check is red"
+          report="$RUNNER_TEMP/report/patuh-report.txt"
+          # The same failures in a different order are the same reason, so the rows are sorted
+          # before they are hashed.
+          if [ -f "$report" ]; then
+            fails=$(grep -E '^(FAIL|WARN) ' "$report" | sort || true)
+          else
+            fails=""
+          fi
+          if [ -n "$fails" ]; then
+            print=$fails
+            fingerprint=$(printf '%s\n' "$fails" | sha256sum | cut -d' ' -f1)
+            names=$(printf '%s\n' "$fails" | awk '{print $2}' | sort -u | tr '\n' ' ')
+          else
+            print="the report was not kept, so this run cannot say which rows failed"
+            fingerprint="unknown"
+            names="unknown"
+          fi
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
                   --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
           if [ "$RESULT" = "success" ]; then
             if [ -n "$num" ]; then
               gh issue close "$num" --repo "$GITHUB_REPOSITORY" \
-                --comment "Green again: the $EVENT run concluded success. $RUN_URL"
+                --comment "Green again: the $EVENT run concluded success at commit $GITHUB_SHA. $RUN_URL"
             fi
             echo "green; no issue to open"
             exit 0
           fi
-          body=$(printf 'The %s run concluded %s.\n\n%s\n\nThis issue is reused, not refiled: the next red run comments here.' \
-                  "$EVENT" "$RESULT" "$RUN_URL")
+          # One comment per reason, not one per run (main, 2026-12-29 17:38): a nightly red that is
+          # the same failures as the last comment is the same news, and nine comments for one cause
+          # is how an issue stops being read. A changed reason always comments.
+          if [ -n "$num" ]; then
+            last=$(gh issue view "$num" --repo "$GITHUB_REPOSITORY" --json comments \
+                     --jq '[.comments[].body] | last // ""')
+            case "$last" in
+              *"<!-- patuh-red: $fingerprint -->"*)
+                echo "the same failures as the last comment on issue $num; not commenting again"
+                echo "### patuh consistency check: same red as last time" >> "$GITHUB_STEP_SUMMARY"
+                printf '%s\n' "$print" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+            esac
+          fi
+          body=$(printf 'The %s run concluded %s at commit %s.\n\nThe rows that failed:\n\n```\n%s\n```\n\n%s\n\nThis issue is reused, not refiled: the next red run with a different set of failures comments here, and a repeat of these says nothing new.\n\n<!-- patuh-red: %s -->' \
+                  "$EVENT" "$RESULT" "$GITHUB_SHA" "$print" "$RUN_URL" "$fingerprint")
+          {
+            echo "### patuh consistency check: $RESULT at $GITHUB_SHA"
+            echo ""
+            echo "Failing rows: $names"
+            echo ""
+            printf '%s\n' "$print"
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
             echo "commented on issue $num"
