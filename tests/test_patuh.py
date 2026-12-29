@@ -6826,6 +6826,19 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("no lines measured", page)
         self.assertNotIn(">0.0%<", page)
 
+    def test_the_judged_figure_is_the_headline_and_the_raw_one_is_beside_it(self):
+        # bendang, 29 December 2026: the gate passed while the point read 99.94 on branches,
+        # because the ten branches tools/unreachable_ranges.json names are excluded from the
+        # gate and still counted in the raw figure. The cell has to show both, labelled, or
+        # the next reader sees 99.94 beside a green gate and has to decide which one lies.
+        self.history["points"] = [dict(
+            self.point(repo="kemas"), lines=100.0, lines_total=1714, lines_covered=1714,
+            branches=99.94, branches_covered=17039, branches_total=17049, excluded=10,
+        )]
+        page = self.mod.render(self.history)
+        self.assertIn("100.0%", page)
+        self.assertIn("judged; raw 99.94% on branches, 10 excluded by construction", page)
+
     def test_a_gated_repository_with_no_point_is_named_and_gets_no_line(self):
         self.assertEqual("", self.mod._sparkline([]))
         self.history["points"] = [self.point()]

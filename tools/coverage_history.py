@@ -571,6 +571,18 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
                 # A percentage of nothing is not a measurement: a point with no measurable lines
                 # must not read as zero (Irvan, app chat 2026-12-27 00:42).
                 return '<span class="muted">no lines measured</span>'
+            # The judged figure is the headline and the raw one sits beside it, labelled: the
+            # gate judges 100 of the code it judges, while a point that carries branches the
+            # repository says no run can take still counts them (main, 2026-12-29 20:28). A
+            # trend of the judged set says whether the code is getting worse; the raw line says
+            # whether it is getting bigger.
+            excluded = p.get("excluded") or 0
+            raw = p.get("branches")
+            if excluded and p.get("branches_total") and raw is not None and raw < 100:
+                return (
+                    '%s%% <span class="muted">judged; raw %s%% on branches, '
+                    "%d excluded by construction</span>" % (p["lines"], raw, excluded)
+                )
             return "%s%%" % p["lines"]
 
         rows.append(
