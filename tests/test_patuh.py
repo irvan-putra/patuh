@@ -6833,7 +6833,7 @@ class CoverageHistoryTests(unittest.TestCase):
         # the next reader sees 99.94 beside a green gate and has to decide which one lies.
         self.history["points"] = [dict(
             self.point(repo="kemas"), lines=100.0, lines_total=1714, lines_covered=1714,
-            branches=99.94, branches_covered=17039, branches_total=17049, excluded=10,
+            branches=99.94, excluded=10,
         )]
         page = self.mod.render(self.history)
         self.assertIn("100.0%", page)

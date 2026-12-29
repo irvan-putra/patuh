@@ -578,7 +578,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
             # whether it is getting bigger.
             excluded = p.get("excluded") or 0
             raw = p.get("branches")
-            if excluded and p.get("branches_total") and raw is not None and raw < 100:
+            if excluded and raw is not None and raw < 100:
                 return (
                     '%s%% <span class="muted">judged; raw %s%% on branches, '
                     "%d excluded by construction</span>" % (p["lines"], raw, excluded)
