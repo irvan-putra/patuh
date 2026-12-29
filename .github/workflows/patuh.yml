@@ -183,7 +183,7 @@ jobs:
             if git diff --cached --quiet; then
               # Nothing staged is only fine when the file already carries this run:
               # a writer that produced nothing must not read as "already recorded".
-              if python3 -c 'import json,sys; d=json.load(open("coverage-history.json")); sys.exit(0 if any(p.get("run_id")==int(sys.argv[1]) and p.get("repo")=="patuh" for p in d["points"]) else 1)' "$GITHUB_RUN_ID"; then
+              if python3 -c 'import json,sys; d=json.load(open("coverage-history.json")); sys.exit(0 if any(str(p.get("run_id"))==sys.argv[1] and p.get("repo")=="patuh" for p in d["points"]) else 1)' "$GITHUB_RUN_ID"; then
                 echo "this run is already recorded as $GITHUB_RUN_ID"
                 exit 0
               fi
