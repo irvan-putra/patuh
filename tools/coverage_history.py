@@ -279,6 +279,19 @@ def newest_point_iso(points):
     return max(stamps) if stamps else ""
 
 
+def collected_iso(history):
+    """When the aggregate last collected the repositories' records, as an ISO stamp.
+
+    This is the moment the reader's question is about - is this page current - and it is not
+    the same as the newest point's time: the points arrive when each repository's own coverage
+    run happens, roughly daily, while the collection runs hourly and usually finds nothing new
+    (main, 29 December 2026). The age is measured from this one, and red is kept for this one
+    going stale; the newest point keeps its own stamp and no age at all.
+    """
+    value = (history or {}).get("aggregated_at")
+    return value if isinstance(value, str) and value.strip() else ""
+
+
 def judged_counts(report_path):
     """How many checks this build's audit judged, and how many it did not.
 
@@ -647,10 +660,10 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
 %(with_gate)d of the %(total)d have a coverage gate.</p>
-<p class="stamp">%(newest)s%(point_age)s</p>
+<p class="stamp">%(newest)s</p>
 %(scheduled)s
 <p class="stamp">%(probe)s</p>
-<p class="stamp">%(aggregated)s</p>
+<p class="stamp">%(aggregated)s%(collected_age)s</p>
 <div class="table-scroll">
 <table role="table">
 <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Repository</th><th scope="col" role="columnheader">Lines over time</th><th scope="col" role="columnheader">Latest</th><th scope="col" role="columnheader">Commits</th></tr></thead>
@@ -671,6 +684,9 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    is wrong the moment the page is cached or forwarded, which is why the absolute stamp above
    stays; this reads that stamp against the reader's clock, so the page cannot read as current
    when nobody has rebuilt it.
+   The age is measured from the collection, not from the newest point: the points arrive on each
+   repository's own daily run, so a newest-point age would read "waiting" nearly always and would
+   not answer whether the page is current (main, 29 December 2026).
    Two thresholds, and they are not the same thing (main, 29 December 2026). Ninety minutes is
    the internal alarm: it lives in the workflow, where a stale build fails and the aggregate is
    dispatched. Past it the page says plainly that it is waiting for the next run, in the ordinary
@@ -688,12 +704,12 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
           : minutes < 60 ? minutes + (minutes === 1 ? ' minute' : ' minutes')
           : (minutes / 60).toFixed(1) + ' hours';
   if (minutes > out_of_date) {
-    el.textContent = ' (' + age + ' old - out of date: the numbers below are that old)';
+    el.textContent = ' (' + age + ' ago - out of date: nothing has been collected since)';
     el.className = 'age stale';
   } else if (minutes > waiting) {
-    el.textContent = ' (' + age + ' old - waiting for the next run)';
+    el.textContent = ' (' + age + ' ago - the next collection has not run yet)';
   } else {
-    el.textContent = ' (' + age + ' old)';
+    el.textContent = ' (' + age + ' ago)';
   }
 })();
 </script>
@@ -703,11 +719,12 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
        "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
-       "newest": ("newest point recorded %s" % newest_point(points)) if points else "",
-       "point_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="360"></span>'
-                     % newest_point_iso(points)) if newest_point_iso(points) else "",
+       "newest": ("newest point across all repositories recorded %s"
+                  % newest_point(points)) if points else "",
+       "collected_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="360"></span>'
+                         % collected_iso(history)) if collected_iso(history) else "",
        "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
-       "aggregated": ("the points were collected from the repositories %s"
+       "aggregated": ("collected from the repositories %s"
                       % _probe_stamp(history.get("aggregated_at")))
                      if history.get("aggregated_at") else "",
        "probe": ("the gate answers this table lists were recorded %s"

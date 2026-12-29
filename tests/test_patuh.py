@@ -6113,7 +6113,7 @@ class CoverageHistoryTests(unittest.TestCase):
         self.history["points"] = [self.point(run_id=1, when="2026-12-26T09:38:00Z"),
                                   self.point(run_id=2, when="2026-12-26T04:00:00Z")]
         page = self.mod.render(self.history)
-        self.assertIn("newest point recorded 26 Dec 16:38 WIB", page)
+        self.assertIn("newest point across all repositories recorded 26 Dec 16:38 WIB", page)
         start = page.index('<p class="stamp">')
         self.assertLess(start, page.index('class="table-scroll"'),
                         "the stamp sits with the headline, not at the foot of the page")
@@ -6141,24 +6141,37 @@ class CoverageHistoryTests(unittest.TestCase):
     def test_a_page_with_no_points_carries_no_stamp(self):
         self.assertNotIn('class="stamp"', self.mod.render(self.history))
 
-    def test_the_page_carries_the_newest_point_for_the_readers_own_clock(self):
-        """A stale page must not read as current (main, 29 December 2026).
+    def test_the_page_ages_the_collection_and_stamps_the_newest_point(self):
+        """Two readings, and they must not be confused (main, 29 December 2026).
 
-        The absolute stamp stays, because a build-time "5 minutes ago" is not a fact once the
-        page is cached or forwarded (Irvan, 2026-12-27 18:03). The age is computed in the
-        browser from that same stamp against the clock at the moment the page is read, with the
-        90-minute limit the build enforces, and it says so in red once the limit has passed.
+        The reader's question is whether the page is current, which is when the aggregate last
+        collected, not how old the freshest point is: the points arrive on each repository's own
+        daily run, so a newest-point age would read "waiting" nearly always. So the age is on the
+        collection line and the newest point keeps its own absolute stamp with no age. Red is
+        kept for the collection going stale, and the wording is computed in the browser from the
+        stamp, because a build-time "5 minutes ago" is not a fact once the page is cached
+        (Irvan, 2026-12-27 18:03).
         """
         self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
+        self.history["aggregated_at"] = "2026-12-27T10:30:00Z"
         page = self.mod.render(self.history, generated_at="2026-12-27T11:05:00Z")
-        self.assertIn('class="age" data-point="2026-12-27T09:38:00Z" data-limit="90"', page)
-        self.assertIn('data-stale="360"', page,
-                      "red is for data that is out of date, not for waiting for the next run")
-        self.assertIn("27 Dec 16:38 WIB", page, "the absolute stamp stays beside it")
-        self.assertIn("waiting for the next run", page,
-                      "past ninety minutes it says it is waiting, in the ordinary colour")
-        self.assertIn("out of date", page, "and past six hours it says the numbers are old")
+        self.assertIn("newest point across all repositories recorded 27 Dec 16:38 WIB", page,
+                      "the newest point keeps its own time and carries no age")
+        self.assertIn("collected from the repositories 27 Dec 2026 17:30 WIB", page)
+        self.assertIn('class="age" data-point="2026-12-27T10:30:00Z" data-limit="90"', page,
+                      "the age is measured from the collection, not from the newest point")
+        self.assertIn('data-stale="360"', page)
+        self.assertIn("the next collection has not run yet", page,
+                      "past ninety minutes it says the collection is due, in the ordinary colour")
+        self.assertIn("out of date", page, "past six hours it says the numbers are old")
         self.assertIn(".age.stale", page, "and the out-of-date form is styled, not only described")
+
+    def test_a_page_with_no_collection_carries_no_age(self):
+        self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
+        page = self.mod.render(self.history, generated_at="2026-12-27T11:05:00Z")
+        self.assertNotIn('class="age"', page,
+                         "no recorded collection, no age to read against the clock")
+        self.assertIn("newest point across all repositories", page)
 
     def test_the_newest_point_for_the_clock_is_the_latest_one(self):
         points = [self.point(run_id=1, when="2026-12-26T09:38:00Z"),
