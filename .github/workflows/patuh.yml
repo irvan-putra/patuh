@@ -152,17 +152,45 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: coverage-data
+          # Into its own directory: .coverage is tracked in this repository, and
+          # overwriting it in place left the checkout dirty with a data file nobody
+          # meant to commit. COVERAGE_FILE points coverage at the copy instead.
+          path: ${{ runner.temp }}/covdata
       - name: write this repository's own point
         # --repo patuh because this file is the aggregate: every other repository's
         # points are merged into it by aggregate_coverage.py, so patuh's own point has
         # to say which repository it belongs to.
+        #
+        # ci/push.sh --commit only commits what is already staged, so the file is
+        # added here; the first run of this job committed nothing and failed on
+        # "no changes added to commit". The loop is denyut's shape: main moves under
+        # sixty-odd repositories pushing the same file in the same minutes, so a
+        # rejected push resets onto the new head and re-applies this run's point,
+        # which is idempotent on the run id.
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/covdata/.coverage
         run: |
           set -eu
-          test -f .coverage || { echo "no coverage data, so nothing is recorded" >&2; exit 1; }
+          test -f "$COVERAGE_FILE" || { echo "no coverage data, so nothing is recorded" >&2; exit 1; }
           mkdir -p coverage
           python3 -m coverage lcov -o coverage/lcov.info
-          python3 tools/coverage_point.py --lcov coverage/lcov.info --repo patuh
-          ci/push.sh --commit -m "chore: record this run's coverage"
+          attempt=1
+          while [ "$attempt" -le 8 ]; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 tools/coverage_point.py --lcov coverage/lcov.info --repo patuh
+            git add coverage-history.json
+            if git diff --cached --quiet; then echo "this run is already recorded"; exit 0; fi
+            if ci/push.sh --commit -m "chore: record this run's coverage"; then
+              echo "pushed on attempt ${attempt}"
+              exit 0
+            fi
+            echo "attempt ${attempt} was rejected, retrying onto the new head after a wait"
+            if [ "$attempt" -lt 8 ]; then pause=$((1 << attempt)); sleep "${pause}"; fi
+            attempt=$((attempt + 1))
+          done
+          echo "::error::the coverage record could not be pushed after 8 attempts"
+          exit 1
 
   # A red run has to arrive where he reads. Until now it lived only in the Actions tab, and a run
   # that died before the audit - 27 December, the lint step - left no mark anywhere at all
