@@ -3259,9 +3259,17 @@ class IssueFirstTests(unittest.TestCase):
         self.assertEqual(["PASS"], self.severities(rep))
         self.assertEqual([], self.calls)
 
-    def test_an_issue_that_cannot_be_read_fails_closed(self):
+    def test_an_issue_that_cannot_be_read_is_not_a_verdict(self):
+        # Was "fails closed". A read that failed proved nothing about the order,
+        # and writing it down as a failure is the same fault as the 403 budget
+        # floor being read as drift: the checker could not see, and said the
+        # commit was wrong (Irvan, via main, 2026-12-29 15:39).
         rep = self.run_check([self.commit("Fix the stack (#6)")], fail_lookup=True)
-        self.assertIn("FAIL", self.severities(rep))
+        self.assertNotIn("FAIL", self.severities(rep))
+        self.assertIn("REVIEW", self.severities(rep))
+        self.assertIn("could not be read", " ".join(self.messages(rep)))
+        # and no PASS summary beside it: the run did not judge this commit
+        self.assertNotIn("PASS", self.severities(rep))
 
     def test_a_body_link_resolves_the_issue_in_that_repository(self):
         self.run_check([self.commit("Fix the stack",
@@ -9526,11 +9534,63 @@ class IssueFirst(unittest.TestCase):
         self.assertIn("whose issue was opened after them", text)
         self.assertIn("was opened later at", text)
 
-    def test_an_issue_that_cannot_be_read_fails_the_commit_that_names_it(self):
+    def test_an_issue_that_cannot_be_read_says_the_read_failed(self):
+        # Not "opened after": a refused read is unproven, and the row says which
+        # read it was rather than turning it into a verdict (main, 2026-12-29).
         text, _ = self.run_check([{"name": "alpha"}],
                                  [self.commit("c" * 40, "fix (#6)")],
                                  opened=RuntimeError("403"))
         self.assertIn("which could not be read: 403", text)
+        self.assertIn("so the order is unproven", text)
+        self.assertNotIn("whose issue was opened after them", text)
+
+    def test_a_number_the_repository_does_not_have_is_not_a_finding(self):
+        # The synced commit "docs: give the conventions fence a language (#11)"
+        # lands in every repository carrying the source repository's #11, which
+        # does not exist there. 62 of the estate's 73 issue-first rows were that
+        # one commit, counted as 62 commits out of order (main, 2026-12-29).
+        missing = urllib.error.HTTPError("https://api.github.com/x", 404, "Not Found", {}, None)
+        text, _ = self.run_check([{"name": "alpha"}],
+                                 [self.commit("9" * 40, "docs: the fence (#11)")],
+                                 opened=missing)
+        self.assertIn("and that repository has no issue 11", text)
+        self.assertIn("name an issue number they do not have", text)
+        self.assertNotIn("whose issue was opened after them", text)
+
+    def test_a_real_order_failure_is_still_counted_beside_an_absent_number(self):
+        missing = urllib.error.HTTPError("https://api.github.com/y", 404, "Not Found", {}, None)
+
+        def get(url):
+            if url.endswith("/issues/6"):
+                return {"created_at": "2026-12-25T00:00:00Z"}
+            raise missing
+
+        text, _ = self.run_check([{"name": "alpha"}],
+                                 [self.commit("7" * 40, "fix (#6)"),
+                                  self.commit("8" * 40, "docs: the fence (#11)")],
+                                 get=get)
+        self.assertIn("1 commit(s) whose issue was opened after them", text)
+
+    def test_many_absent_and_unread_references_are_summarised(self):
+        missing = urllib.error.HTTPError("https://api.github.com/z", 404, "Not Found", {}, None)
+
+        def get(url):
+            number = int(url.rsplit("/", 1)[1])
+            if number % 2:
+                raise missing
+            raise RuntimeError("429 rate limited")
+
+        commits = [self.commit("%040d" % (10 + i), "fix (#%d)" % (10 + i)) for i in range(10)]
+        text, _ = self.run_check([{"name": "alpha"}], commits, get=get)
+        self.assertIn("and 2 more", text)
+        self.assertIn("could not be read, so the order is unproven", text)
+
+    def test_only_a_404_says_the_repository_lacks_the_issue(self):
+        self.assertFalse(patuh._no_such_issue(RuntimeError("404")))
+        self.assertFalse(patuh._no_such_issue(
+            urllib.error.HTTPError("https://api.github.com/x", 403, "floor", {}, None)))
+        self.assertTrue(patuh._no_such_issue(
+            urllib.error.HTTPError("https://api.github.com/x", 404, "gone", {}, None)))
 
     def test_a_reply_with_no_creation_time_is_a_failure_not_a_pass(self):
         text, _ = self.run_check([{"name": "alpha"}],

@@ -2089,6 +2089,16 @@ def named_issue(commit, repo):
     return None
 
 
+def _no_such_issue(error):
+    """The read was refused because that repository has no such issue.
+
+    A 404 is the only answer that says the number is not an issue there. Every
+    other refusal - a 403 from the budget floor, a 429, a timeout - says nothing
+    about the issue, so it is kept apart and reported as a read that failed.
+    """
+    return isinstance(error, urllib.error.HTTPError) and getattr(error, "code", None) == 404
+
+
 def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owner=None):
     """The issue existed before the commit that does the work.
 
@@ -2103,8 +2113,16 @@ def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owne
     the rule was written for - work pushed first and an issue opened after it.
 
     A commit that names no issue is left to the commit-title rule rather than
-    reported twice. A lookup that fails is a FAIL, never a pass: an issue that
-    cannot be read proves nothing either way.
+    reported twice.
+
+    A reference is only this repository's to judge when this repository has the
+    issue. "(#11)" in a commit synced from the repository the work was done in
+    names that repository's #11, so a 404 here means the number is not an issue
+    in this repository at all: it is not a finding, and it is not counted. A
+    read that fails for any other reason is reported as a read that failed, not
+    as a commit out of order, because it proved nothing either way - the same
+    shape as a refused read elsewhere in this file, which is a SKIP and never a
+    verdict.
     """
     log = log or repo_commit_messages
     get = get or api_get
@@ -2117,6 +2135,7 @@ def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owne
     issues = {}
     scanned = judged = unnamed = 0
     bad = []
+    absent_repos = absent_commits = unread_repos = unread_commits = 0
 
     def created_at(repo, number):
         key = (repo, number)
@@ -2147,6 +2166,8 @@ def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owne
                 if (_parse_iso(c.get("author_date") or c.get("date")) or since) >= since]
         late = [c for c in late if not (c.get("subject") or "").startswith("Merge ")]
         missed = []
+        absent = []
+        unread = []
         for c in late:
             named = named_issue(c, "%s/%s" % (owner, name))
             if named is None:
@@ -2160,25 +2181,56 @@ def check_issue_first(rep, repositories, rule, workdir, log=None, get=None, owne
                 missed.append("%s has no readable author date, so its order against %s#%d is "
                               "unproven" % (c["sha"][:7], repo, number))
             elif isinstance(opened, Exception):
-                missed.append("%s names %s#%d, which could not be read: %s"
-                              % (c["sha"][:7], repo, number, opened))
+                if _no_such_issue(opened):
+                    absent.append("%s names %s#%d, and that repository has no issue %d"
+                                  % (c["sha"][:7], repo, number, number))
+                else:
+                    unread.append("%s names %s#%d, which could not be read: %s"
+                                  % (c["sha"][:7], repo, number, opened))
             elif opened > authored:
                 missed.append("%s %r was authored %s, and %s#%d was opened later at %s"
                               % (c["sha"][:7], (c.get("subject") or "")[:50],
                                  c.get("author_date"), repo, number, opened.isoformat()))
-        if not missed:
-            continue
-        bad.append(name)
-        rep.add(name, FAIL, "issue-first",
-                "%d commit(s) whose issue was opened after them: %s%s"
-                % (len(missed), "; ".join(missed[:3]),
-                   " and %d more" % (len(missed) - 3) if len(missed) > 3 else ""))
+        if missed:
+            bad.append(name)
+            rep.add(name, FAIL, "issue-first",
+                    "%d commit(s) whose issue was opened after them: %s%s"
+                    % (len(missed), "; ".join(missed[:3]),
+                       " and %d more" % (len(missed) - 3) if len(missed) > 3 else ""))
+        if absent:
+            absent_repos += 1
+            absent_commits += len(absent)
+            rep.add(name, REVIEW, "issue-first",
+                    "%d commit(s) name an issue number this repository does not have, so the "
+                    "order cannot be judged here: %s%s"
+                    % (len(absent), "; ".join(absent[:3]),
+                       " and %d more" % (len(absent) - 3) if len(absent) > 3 else ""))
+        if unread:
+            unread_repos += 1
+            unread_commits += len(unread)
+            rep.add(name, REVIEW, "issue-first",
+                    "%d commit(s) name an issue that could not be read, so the order is unproven: "
+                    "%s%s" % (len(unread), "; ".join(unread[:3]),
+                              " and %d more" % (len(unread) - 3) if len(unread) > 3 else ""))
+    if absent_repos:
+        rep.add("(registry)", REVIEW, "issue-first",
+                "%d of %d repositories name an issue number they do not have (%d commit(s)); the "
+                "number belongs to a repository the work was synced from, so it is not counted "
+                "against them" % (absent_repos, scanned, absent_commits))
+    if unread_repos:
+        rep.add("(registry)", REVIEW, "issue-first",
+                "%d of %d repositories name an issue the run could not read (%d commit(s)), so "
+                "their order is unproven rather than wrong" % (unread_repos, scanned, unread_commits))
     if bad:
         rep.add("(registry)", FAIL, "issue-first",
                 "%d of %d repositories have a commit older than the issue it names (%d commits "
                 "judged since %s, %d with no issue named and left to commit-title)"
                 % (len(bad), scanned, judged, rule.get("since"), unnamed))
-    else:
+    elif not (absent_commits or unread_commits):
+        # Not printed when a reference could not be judged: "every one names an
+        # issue opened before it" beside "3 could not be read" is the report
+        # claiming more than the run did. The REVIEW rows above say what was
+        # read and what was not.
         rep.add("(registry)", PASS, "issue-first",
                 "every one of %d commits since %s names an issue opened before it (%d with no "
                 "issue named and left to commit-title); the check sees the commit, not the work "
