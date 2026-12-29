@@ -55,7 +55,11 @@ jobs:
       - name: read every repository's own record, and write the aggregate
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PROBE: ${{ inputs.probe || (github.event_name == 'schedule' && github.event.schedule == '23 3 * * *') }}
+          # The probe reads one file tree per repository, so it used to ride a cron of its own.
+          # That cron was the same scheduler that has been missing its slots, so the page could
+          # not get its gate-answers stamp at all. It rides the run that already happens now:
+          # discovery's completion (main, 29 December 2026). A hand dispatch can still ask for it.
+          PROBE: ${{ inputs.probe || github.event_name == 'workflow_run' }}
         run: |
           if [ "$PROBE" = "true" ]; then
             python3 tools/aggregate_coverage.py --check-gates

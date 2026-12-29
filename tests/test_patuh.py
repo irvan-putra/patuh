@@ -6192,6 +6192,29 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("workflow_run", triggers("aggregate-coverage.yml"),
                       "the path the page depends on is discovery's completion")
 
+    def test_the_gate_probe_rides_the_run_that_already_happens(self):
+        """The probe had a cron of its own, and that cron never fired (main, 29 December 2026).
+
+        Its answers - gate_probe_on and gate_unasked, which put the gate-answers stamp and the
+        not-yet-checked row on the page - are written only by a probe pass, so with the cron
+        silent the page could not show them at all. It now rides the aggregate run that discovery's
+        completion already starts; a cron for it would be the same scheduler that keeps missing.
+        """
+        import yaml
+        with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", "aggregate-coverage.yml"),
+                  encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        steps = doc["jobs"]["aggregate"]["steps"]
+        probe = [st for st in steps if "PROBE" in (st.get("env") or {})]
+        self.assertEqual(1, len(probe), "one step decides whether this run probes")
+        value = str(probe[0]["env"]["PROBE"])
+        self.assertIn("workflow_run", value,
+                      "the probe rides discovery's completion, the run that already happens")
+        self.assertNotIn("github.event.schedule", value,
+                         "no probe on a cron slot: that scheduler is the unreliable part")
+        body = str(probe[0].get("run") or "")
+        self.assertIn("--check-gates", body, "the probe is what writes the gate answers")
+
     def test_a_render_without_a_collect_says_it_is_not_the_builds_numbers(self):
         # Found 2026-12-27 00:10: a local render said 23 at 100 where the served page said 27,
         # because the build collects first. A render now says which one it is.
