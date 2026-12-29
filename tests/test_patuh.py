@@ -6335,6 +6335,21 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(["kemas"], [p["repo"] for p in self.history["points"]])
         self.assertNotIn("patuh", no_gate, "it is not a repository with no gate either")
 
+    def test_the_collected_point_carries_what_the_gate_excluded(self):
+        # bendang, 30 December 2026 02:01: the collect step rebuilt each point from a fixed list
+        # of keys, so a repository's excluded count was dropped between its own history and
+        # this one, and the page could not show a judged figure beside the raw one.
+        doc = {"points": [{"run_id": 8, "run_at": "2026-12-29T13:50:30Z",
+                           "statements": 100.0, "branches": 99.94,
+                           "functions": 100.0, "lines": 100.0,
+                           "excluded": 10,
+                           "excluded_list": "tools/unreachable_ranges.json"}]}
+        get = self.fake_get({"kemas": doc})
+        self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
+        point = self.history["points"][0]
+        self.assertEqual(10, point["excluded"])
+        self.assertEqual("tools/unreachable_ranges.json", point["excluded_list"])
+
     def test_a_repository_that_writes_its_own_file_is_read(self):
         doc = {"points": [{"run_id": 7, "run_at": "2026-12-26T12:00:00Z",
                            "statements": 100.0, "branches": 100.0,

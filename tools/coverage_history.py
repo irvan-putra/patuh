@@ -1596,6 +1596,13 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                      "functions": p.get("functions"), "lines": p.get("lines"),
                      "lines_covered": p.get("lines_covered"),
                      "lines_total": p.get("lines_total"),
+                     # The gate's own exclusions travel with the point, or the page cannot show
+                     # a judged figure beside a raw one: the collect step used to rebuild each
+                     # point from a fixed list of keys, so a repository's excluded count was
+                     # dropped between its own history and this one (found 2026-12-30 02:01, on
+                     # bendang's point 52532214798-js).
+                     "excluded": p.get("excluded"),
+                     "excluded_list": p.get("excluded_list"),
                      "source": "repo"}
             if append(history, point):
                 added += 1
