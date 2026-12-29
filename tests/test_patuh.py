@@ -25,6 +25,7 @@ import sys
 import tempfile
 import re
 import unittest
+from unittest import mock
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -4031,6 +4032,45 @@ class IssueTypeTests(unittest.TestCase):
         patuh.check_issue_type(rep, [{"name": "patuh"}], self.RULE,
                                post=lambda q, v: {"data": {}}, vocabulary={})
         self.assertIn("FAIL", self.severities(rep))
+
+
+class CloneCommitMessagesTests(unittest.TestCase):
+    """The per-repository gate reads history from the checkout it was handed (#24, #25).
+
+    clone_commit_messages is what lets a push be judged on its commits without cloning the
+    repository again. Two of its paths decide whether a red is honest, and neither had a test:
+    a repository with no commits yet is not a failure, and a git log that fails for any other
+    reason must raise with the first line git printed rather than return an empty history,
+    which the gate would read as a clean one.
+    """
+
+    def done(self, returncode, stdout="", stderr=""):
+        class Done:
+            pass
+        d = Done()
+        d.returncode = returncode
+        d.stdout = stdout
+        d.stderr = stderr
+        return d
+
+    def test_a_repository_with_no_commits_yet_has_no_records(self):
+        err = "fatal: your current branch 'main' does not have any commits yet\n"
+        with mock.patch.object(patuh.subprocess, "run", return_value=self.done(1, stderr=err)):
+            self.assertEqual([], patuh.clone_commit_messages("/tmp/patuh-test-clone"))
+
+    def test_a_failed_git_log_raises_with_the_first_line_git_printed(self):
+        err = "fatal: not a git repository (or any of the parent directories)\nsecond line\n"
+        with mock.patch.object(patuh.subprocess, "run", return_value=self.done(128, stderr=err)):
+            with self.assertRaises(RuntimeError) as caught:
+                patuh.clone_commit_messages("/tmp/patuh-test-clone")
+        self.assertIn("fatal: not a git repository", str(caught.exception))
+        self.assertNotIn("second line", str(caught.exception))
+
+    def test_a_failed_git_log_with_no_output_still_raises(self):
+        with mock.patch.object(patuh.subprocess, "run", return_value=self.done(1, stderr="")):
+            with self.assertRaises(RuntimeError) as caught:
+                patuh.clone_commit_messages("/tmp/patuh-test-clone")
+        self.assertIn("git log failed", str(caught.exception))
 
 
 class CommitTypeTests(unittest.TestCase):
