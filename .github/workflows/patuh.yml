@@ -190,7 +190,11 @@ jobs:
               echo "::error::nothing was staged and coverage-history.json carries no point for run $GITHUB_RUN_ID, so the point was not written"
               exit 1
             fi
-            if ci/push.sh --commit -m "chore: record this run's coverage"; then
+            # The number is in the message because the record commit is a permanent
+            # offender otherwise: commit-title asks every commit to name its issue, and
+            # a generated one that never can was 26 of the estate's 86 rows (main,
+            # 2026-12-29 16:37). This repository's issue for the record job is #26.
+            if ci/push.sh --commit -m "chore: record this run's coverage (#26)"; then
               echo "pushed on attempt ${attempt}"
               exit 0
             fi
