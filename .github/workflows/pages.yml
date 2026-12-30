@@ -40,9 +40,11 @@ on:
       - "tools/coverage_bubbles.py"
       - "coverage-history.json"
       - ".github/workflows/pages.yml"
-  # An hourly cron of its own (main, 30 December 2026 13:40). The daily cron before it never
-  # produced a scheduled run at all, so it was a safety net that was not there; the answer is
-  # not another net but this page's own schedule.
+  # A cron of its own (main, 30 December 2026 13:40; hourly then, daily from 21:25 the same
+  # evening). The daily cron before it never produced a scheduled run at all, so it was a
+  # safety net that was not there; the answer is not another net but this page's own schedule.
+  # The hourly version never fired either - 0 of its runs were schedule events - which is the
+  # same starvation that took patuh's other hourly cron to a 24.0-hour median.
   #
   # Why it is needed: the trigger chain was aggregate -> workflow_run on "patuh repo discovery",
   # and discover's :17 cron is the one schedule in the family that fires. It arrived six to seven
@@ -53,9 +55,14 @@ on:
   # built. This cron builds, the guard runs, and the stale-refresh step dispatches the aggregate
   # when the data is old, so the page heals itself whether or not anything was pushed.
   #
-  # :37 rather than :17, so it does not race discover's own fire.
+  # Daily at 20:53 UTC (03:53 WIB): after the audit's 19:00 run and after commit-day's 16:30,
+  # before the morning. Irvan, 2026-12-30: "bring all less daily to daily, spread it around,
+  # not same hour". The healing this exists for still happens - the build runs the age guard
+  # and dispatches the aggregate when the collection is stale - and once a day matches the
+  # 26-hour red line the page was given tonight. :53 rather than :37, so it does not share a
+  # slot with discovery's fire, and not on the hour boundary, where GitHub's queue is busiest.
   schedule:
-    - cron: "37 * * * *"
+    - cron: "53 20 * * *"
   # The gate probe refreshes when someone dispatches this workflow or the aggregate with
   # probe=true.
   workflow_dispatch:
