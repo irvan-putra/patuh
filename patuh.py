@@ -2704,6 +2704,15 @@ def propose_coverage(repo, tree_paths):
                 "(module, package, label, permissions, icon) before any gate")
     if "index.html" in paths or any(p.endswith(".html") for p in paths):
         return ("web-site", "HTML pages present; web hygiene and naming checks may fit")
+    # A site whose pages are built rather than committed: semat commits no HTML at all, only
+    # data/ and site/assets/ and a build script, and deploys _site to Pages. Judging that from a
+    # Pages workflow alone would call 35 of 95 repositories a site, most of them Android apps with
+    # a landing page, so the signal is the HTML validator's config: a repository that configures
+    # an HTML validator and commits no HTML is building the HTML. Measured on 2026-12-30, that
+    # flips exactly one repository, semat.
+    if any(os.path.basename(p) in (".htmlvalidate.json", ".htmlvalidate.jsonc") for p in paths):
+        return ("web-site", "an HTML validator is configured and no HTML is committed, so the "
+                            "pages are built; web hygiene and naming checks may fit")
     return ("inventory-only", "no app or site signals; presence watched, nothing qualified")
 
 

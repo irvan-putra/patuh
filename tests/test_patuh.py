@@ -1561,6 +1561,19 @@ class DiscoveryTests(unittest.TestCase):
         tier, _ = patuh.propose_coverage({"name": "x"}, ["notes.md", "data/out.json"])
         self.assertEqual(tier, "inventory-only")
 
+    def test_propose_a_site_whose_html_is_built_not_committed(self):
+        """semat commits data/, site/assets/ and a build script that writes _site, and no .html
+        file at all, so the classifier called it inventory-only while the board was live. A
+        Pages workflow alone is too wide a signal: 35 of 95 repositories carry one, most of them
+        Android apps with a landing page. The validator's config is the narrow one, and it cannot
+        fire on a repository with no HTML tooling."""
+        tier, _ = patuh.propose_coverage({"name": "x"}, ["data/entries/a.json", "site/assets/site.css",
+                                                         "tools/build_site.js", ".htmlvalidate.json"])
+        self.assertEqual(tier, "web-site")
+
+        tier, _ = patuh.propose_coverage({"name": "x"}, ["data/entries/a.json", ".github/workflows/pages.yml"])
+        self.assertEqual(tier, "inventory-only", "a deploy workflow alone is not a site signal")
+
     def test_propose_archived(self):
         tier, _ = patuh.propose_coverage({"name": "x", "archived": True},
                                          ["app/src/main/AndroidManifest.xml"])
