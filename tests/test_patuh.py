@@ -4551,6 +4551,31 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertIsNone(self.mod.stale_by([], now), "no points is not a staleness verdict")
 
 
+    def test_the_chart_judges_the_collection_not_the_newest_point(self):
+        """An old newest point with a fresh collection is not stale.
+
+        Points arrive on each repository's own daily run while the collection runs hourly, so a
+        newest-point age is over the limit nearly all the time and no dispatch can bring it
+        under. refresh_if_stale.py was changed for that on 29 December 2026; this chart kept the
+        newest-point test, and on 30 December it failed a page build whose collection was 78
+        minutes old and perfectly current (run 52718992441): "the newest point is 1:56:24 old,
+        past the 90-minute limit".
+        """
+        import datetime as dt
+        import refresh_if_stale as fresh
+        now = dt.datetime(2026, 12, 30, 9, 14, tzinfo=dt.timezone.utc)
+        history = {
+            "aggregated_at": "2026-12-30T07:55:52Z",
+            "points": [{"repo": "kemas", "run_at": "2026-12-30T07:17:51Z", "lines": 100.0,
+                        "lines_covered": 10, "lines_total": 10}],
+        }
+        stale, why = fresh.verdict(history, now, self.mod.STALE_LIMIT_MINUTES)
+        self.assertFalse(stale, "a 78-minute-old collection is current: %s" % why)
+        old = {"aggregated_at": "2026-12-30T05:00:00Z", "points": history["points"]}
+        stale, why = fresh.verdict(old, now, self.mod.STALE_LIMIT_MINUTES)
+        self.assertTrue(stale, "a four-hour-old collection is not")
+        self.assertIn("2026-12-30T05:00:00Z", why)
+
     def test_the_pie_is_sliced_by_language_bytes(self):
         parts = self.mod.slices({"Kotlin": 750, "Python": 250})
         self.assertEqual(2, len(parts))

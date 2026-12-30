@@ -22,6 +22,7 @@ import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coverage_history as ch  # noqa: E402
+import refresh_if_stale as fresh  # noqa: E402
 
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
@@ -749,9 +750,14 @@ def main(argv=None):
     activity = history.setdefault("activity", {})
     languages = history.setdefault("languages", {})
     now = datetime.datetime.now(datetime.timezone.utc)
-    stale = stale_by(points, now)
+    # The age is the collection's, not the newest point's, which is the rule refresh_if_stale.py
+    # already follows (main, 29 December 2026): points arrive on each repository's own daily run,
+    # so a newest-point age is over the limit nearly all the time and no dispatch can bring it
+    # under. This chart kept the newest-point test, and on 30 December it failed a page build
+    # whose collection was 78 minutes old and perfectly current (run 52718992441).
+    stale, why = fresh.verdict(history, now, STALE_LIMIT_MINUTES)
     if stale:
-        print("bubbles: %s; failing rather than drawing a picture older than the page" % stale)
+        print("bubbles: %s; failing rather than drawing a picture older than the page" % why)
         return 1
     rows, unread = [], []
     for repo, p in sorted(latest.items()):
