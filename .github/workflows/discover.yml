@@ -1,6 +1,6 @@
 name: patuh repo discovery
 
-# Hourly, and on demand: list the account's PUBLIC repositories,
+# Daily, and on demand: list the account's PUBLIC repositories,
 # diff them against projects.json and keep one issue on this repo up to
 # date with whatever patuh has not enrolled yet, each with a best-guess
 # coverage tier. Public repositories only (Irvan, app chat 2026-12-13): the
@@ -12,14 +12,18 @@ name: patuh repo discovery
 # backstop: an unregistered repo fails registry-missing there.
 on:
   schedule:
-    # Hourly, at :17. This was daily at 02:30 UTC, and that fire arrived six to seven hours
-    # late every day (08:55-09:22 UTC on 24-27 December, the runner queue's doing, not the
-    # cron's), so a repository created after the previous run's arrival stayed off the
-    # coverage page until the next one. On 28 December sabet (created 00:37 WIB) and ayak
-    # and ambang (08:37 and 10:30) were all unregistered when Irvan asked why the page does
-    # not pick up new repositories (15:03 WIB). A run is one listing plus one tree read per
-    # new repository, so an hour costs a handful of calls.
-    - cron: "17 * * * *"
+    # Daily at 18:11 UTC (01:11 WIB), 49 minutes before the audit's own 19:00 run.
+    # This was hourly at :17 from 28 December. Measured over 39 scheduled runs it produced a
+    # median gap of 24.0 hours (min 5.8, max 33.7) - a daily schedule that spent the day
+    # looking hourly - and on 30 December it did not arrive between 00:31Z and 13:40Z at all.
+    # Irvan, 2026-12-30: "bring all less daily to daily, spread it around, not same hour".
+    # The reason the hourly version existed still holds and is why the slot is where it is: a
+    # repository created during the day should be registered before the run that judges
+    # registry-missing, so this fires just ahead of patuh.yml rather than after it. :11 rather
+    # than :00 because the hour boundary is where GitHub's queue is busiest, and no other
+    # workflow in the family runs in this hour. A run is one listing plus one tree read per
+    # new repository, so a day costs a handful of calls.
+    - cron: "11 18 * * *"
   workflow_dispatch:
 
 permissions:
