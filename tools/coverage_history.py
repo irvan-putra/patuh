@@ -1523,6 +1523,13 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
                      if n in known or n in GATES]
             print("coverage: the repository list could not be read (%s), so the set came from "
                   "report.json and the registry: %d repositories" % (str(e)[:60], len(local)))
+            # A count alone cannot be checked against anything: on 2026-12-30 this step judged
+            # 56 repositories while the audit read 95, and the line said only how many, so the
+            # figure covered a subset nobody could see the edge of (patuh #37). The names are
+            # printed until the listing read no longer depends on what a test did with the
+            # network.
+            print("coverage: judged this set, not the owner listing (%d): %s"
+                  % (len(local), ", ".join(local) or "none"))
             repos = [{"name": n} for n in local]
             if not repos:
                 unread.append(("the repository list",

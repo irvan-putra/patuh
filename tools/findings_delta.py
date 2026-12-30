@@ -63,6 +63,28 @@ def failures(rows):
     return sorted({finding(r) for r in rows if r.get("severity") == "FAIL"})
 
 
+# The run's own note that it was refused reads. Both ids are written by the audit itself, so
+# this asks the run what happened rather than guessing it from a count.
+UNMEASURED_CHECKS = ("rate-limit", "budget-floor")
+
+
+def unmeasured(rows):
+    """The run's note that reads were refused, or "" when it read everything.
+
+    A run that stopped reading did not measure the estate, and comparing it to a baseline
+    reports the difference between a partial set and a full one as new findings. On
+    2026-12-30 a refused read still printed as a count, so the delta compared it as if it
+    were the estate (main, 2026-12-30 20:15: "When a step is refused for budget, its output
+    must say 'not measured: API budget spent, window resets at <time>' and not read like a
+    finding"). The note already carries that sentence, so it is printed as it stands.
+    """
+    for row in rows:
+        if (row.get("check") in UNMEASURED_CHECKS
+                and row.get("severity") in ("SKIP", "WARN", "FAIL")):
+            return (row.get("message") or "").strip()
+    return ""
+
+
 def show(item):
     return " | ".join(item)
 
@@ -116,6 +138,18 @@ def main(argv=None):
         return 2
     with open(args.report, encoding="utf-8") as f:
         rows = json.load(f)
+
+    refused = unmeasured(rows)
+    if refused:
+        print("findings_delta: %s" % refused)
+        if args.write_baseline:
+            print("findings_delta: a run that was refused reads cannot write a baseline, "
+                  "because the set it saw is not the estate; nothing written")
+            return 2
+        print("findings_delta: no comparison was made against the baseline and this run does "
+              "not pass; re-run when the window turns")
+        return 2
+
     current = failures(rows)
 
     if args.write_baseline:

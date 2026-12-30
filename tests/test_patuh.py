@@ -5712,7 +5712,20 @@ class RateLimitTests(unittest.TestCase):
                                    {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1799"}, None)
         self.assertTrue(patuh._note_rate_limit(e))
         self.assertTrue(patuh.RATE_LIMIT["hit"])
-        self.assertIn("1799", patuh.RATE_LIMIT["detail"])
+        # The window is a time, not the epoch GitHub sends: "it resets at 1700000000" is not a
+        # time anybody reads (main, 2026-12-30 21:01).
+        self.assertIn("window resets at 1970-01-01T00:29:59Z", patuh.RATE_LIMIT["detail"])
+
+    def test_a_refusal_with_no_window_says_the_window_is_not_named(self):
+        e = urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
+        self.assertTrue(patuh._note_rate_limit(e))
+        self.assertEqual("API budget spent, and the window is not named", patuh.RATE_LIMIT["detail"])
+
+    def test_the_window_time_is_empty_when_the_epoch_cannot_be_read(self):
+        self.assertEqual("", patuh._window_time(None))
+        self.assertEqual("", patuh._window_time(""))
+        self.assertEqual("", patuh._window_time("not-a-number"))
+        self.assertEqual("2026-12-30T14:11:13Z", patuh._window_time("1798639873"))
 
     def test_a_plain_403_is_not_a_rate_limit(self):
         e = urllib.error.HTTPError("u", 403, "Forbidden",
@@ -5727,7 +5740,7 @@ class RateLimitTests(unittest.TestCase):
         rep.add("bendang", patuh.FAIL, "push-guard", "CONTRIBUTORS missing or unreadable: HTTP Error 403: Forbidden")
         severity = rep.rows[-1][1]
         self.assertEqual(patuh.SKIP, severity)
-        self.assertIn("not judged", rep.rows[-1][3])
+        self.assertIn("not measured", rep.rows[-1][3])
 
     def test_a_real_finding_is_not_downgraded(self):
         patuh.RATE_LIMIT["hit"] = True
@@ -5746,7 +5759,7 @@ class BudgetFloorTests(unittest.TestCase):
     """
 
     def setUp(self):
-        patuh.BUDGET.update({"remaining": None, "stopped": 0})
+        patuh.BUDGET.update({"remaining": None, "reset": None, "stopped": 0})
         patuh.BUDGET["floor"] = 300
         patuh.RATE_LIMIT["hit"] = False
         patuh.RATE_LIMIT["detail"] = ""
@@ -5768,7 +5781,25 @@ class BudgetFloorTests(unittest.TestCase):
         self.assertEqual([], called, "no request left the machine")
         self.assertEqual(1, patuh.BUDGET["stopped"])
         self.assertTrue(patuh.RATE_LIMIT["hit"])
-        self.assertIn("budget floor", patuh.RATE_LIMIT["detail"])
+        self.assertIn("API budget spent", patuh.RATE_LIMIT["detail"])
+
+    def test_the_window_is_remembered_from_a_response_and_named_at_the_floor(self):
+        class Resp:
+            headers = {"x-ratelimit-remaining": "5", "x-ratelimit-reset": "1798639873"}
+            def read(self): return b'{"ok": 1}'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        real = patuh.urllib.request.urlopen
+        patuh.urllib.request.urlopen = lambda *a, **k: Resp()
+        try:
+            patuh.api_get("https://api.github.com/repos/a/b/commits")
+        finally:
+            patuh.urllib.request.urlopen = real
+        self.assertEqual("1798639873", patuh.BUDGET["reset"])
+        with self.assertRaises(urllib.error.HTTPError):
+            patuh.api_get("https://api.github.com/repos/a/b/issues")
+        self.assertEqual("API budget spent, window resets at 2026-12-30T14:11:13Z",
+                         patuh.RATE_LIMIT["detail"])
 
     def test_a_read_above_the_floor_is_made(self):
         patuh.BUDGET["remaining"] = 301
@@ -5795,7 +5826,7 @@ class BudgetFloorTests(unittest.TestCase):
         except urllib.error.HTTPError as e:
             rep.add("a", patuh.FAIL, "commit-identity", "could not read: HTTP Error 403: %s" % e)
         self.assertEqual(patuh.SKIP, rep.rows[-1][1])
-        self.assertIn("not judged", rep.rows[-1][3])
+        self.assertIn("not measured", rep.rows[-1][3])
 
     def test_the_run_reports_what_the_floor_stopped(self):
         patuh.BUDGET["stopped"] = 4
@@ -6164,6 +6195,65 @@ class CoverageHistoryTests(unittest.TestCase):
                                scheduled={"id": 7, "created_at": "2026-12-21T08:30:05Z",
                                           "conclusion": "failure"})
         self.assertIn("weekly consistency check", loud)
+
+    def test_a_refused_run_is_unmeasured_rather_than_a_set_of_new_findings(self):
+        """A refused run did not measure the estate, so it cannot be compared to a baseline.
+
+        On 2026-12-30 a refused read still printed as a count and the delta compared it as if
+        it were the estate (main, 2026-12-30 20:15).
+        """
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        report = os.path.join(d, "report.json")
+        with open(report, "w", encoding="utf-8") as f:
+            json.dump([
+                {"project": "(registry)", "severity": "WARN", "check": "rate-limit",
+                 "message": "not measured: API budget spent, window resets at 2026-12-30T14:11:13Z, "
+                            "so every row that says a read was refused is a SKIP"},
+                {"project": "semat", "severity": "FAIL", "check": "commit-title",
+                 "message": "4 commits carry no issue number"},
+            ], f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.delta.main(["--report", report, "--baseline", os.path.join(d, "b.json")])
+        text = out.getvalue()
+        self.assertEqual(2, code, "a run that could not read does not pass")
+        self.assertIn("not measured: API budget spent, window resets at 2026-12-30T14:11:13Z", text)
+        self.assertIn("no comparison was made", text)
+        self.assertNotIn("NEW", text, "a refused run reports no new finding")
+
+    def test_a_refused_run_does_not_write_a_baseline(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        report = os.path.join(d, "report.json")
+        with open(report, "w", encoding="utf-8") as f:
+            json.dump([{"project": "(registry)", "severity": "SKIP", "check": "budget-floor",
+                        "message": "not measured: API budget spent, window resets at 2026-12-30T14:11:13Z"}], f)
+        baseline = os.path.join(d, "b.json")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.delta.main(["--report", report, "--baseline", baseline,
+                                    "--write-baseline"])
+        self.assertEqual(2, code)
+        self.assertIn("cannot write a baseline", out.getvalue())
+        self.assertFalse(os.path.exists(baseline), "a partial set is never recorded as the known set")
+
+    def test_the_fallback_listing_names_the_set_it_judged(self):
+        """56 repositories against the estate's 95, and a count nobody could check (patuh #37)."""
+        def refuse(url, token=None):
+            raise OSError("a test reached the network")
+        real = self.mod._read_public
+        self.mod._read_public = refuse
+        self.addCleanup(setattr, self.mod, "_read_public", real)
+        history = {"started": "2026-12-26", "points": [], "no_gate": ["bayang", "kemas"]}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.mod.collect(history)
+        text = out.getvalue()
+        self.assertIn("the set came from report.json and the registry", text)
+        self.assertIn("judged this set, not the owner listing", text)
+        self.assertIn("bayang", text)
+        self.assertIn("kemas", text)
 
     def point(self, repo="kemas", run_id=1, when="2026-12-26T11:00:00Z", lines=99.5):
         return {"repo": repo, "run_id": run_id, "run_at": when,
@@ -8962,7 +9052,7 @@ class Plumbing(unittest.TestCase):
         patuh._note_rate_limit(self.http_error(403, {"x-ratelimit-remaining": "0",
                                                      "x-ratelimit-reset": "1700000000"}))
         self.assertTrue(patuh.RATE_LIMIT["hit"])
-        self.assertIn("resets at 1700000000", patuh.RATE_LIMIT["detail"])
+        self.assertIn("window resets at 2023-11-14T22:13:20Z", patuh.RATE_LIMIT["detail"])
 
         patuh.RATE_LIMIT.update({"hit": False, "detail": ""})
         patuh._note_rate_limit(self.http_error(429))

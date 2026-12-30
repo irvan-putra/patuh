@@ -68,9 +68,12 @@ class Report:
         # A read refused for the run's rate limit is not drift: the check could
         # not look. It reports SKIP with the reason, and the run says once that
         # the limit is why.
+        # "Not measured", not "not judged": a read that was refused never looked, so there is
+        # no judgement to record and the line must not be read as a finding about the thing it
+        # could not read (main, 2026-12-30 21:01).
         if severity == FAIL and RATE_LIMIT["hit"] and "403" in str(message):
             severity = SKIP
-            message = "%s (not judged: %s)" % (message, RATE_LIMIT["detail"])
+            message = "%s (not measured: %s)" % (message, RATE_LIMIT["detail"])
         self.rows.append((project, severity, check_id, message))
 
     def counts(self):
@@ -126,8 +129,37 @@ RATE_LIMIT = {"hit": False, "detail": ""}
 # with the reason, never a silent pass. The floor is small enough to leave the deploy's
 # handful of calls and large enough that the audit can finish its last check.
 BUDGET = {"remaining": None,
+          "reset": None,
           "floor": int(os.environ.get("PATUH_BUDGET_FLOOR") or 300),
           "stopped": 0}
+
+
+def _window_time(epoch=None):
+    """The rate-limit window's reset as the time a person reads.
+
+    GitHub sends the reset as epoch seconds, and "it resets at 1700000000" is not a time
+    anybody reads. An epoch that cannot be read says nothing rather than printing a number
+    that means nothing, and the caller then says the window is not named.
+    """
+    if epoch in (None, ""):
+        return ""
+    try:
+        when = datetime.datetime.fromtimestamp(int(float(epoch)), datetime.timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _budget_detail(epoch=None):
+    """What a refused read says, in one sentence: the budget is spent, and when it turns.
+
+    main, 2026-12-30 21:01: "When a step is refused for budget, its output must say 'not
+    measured: API budget spent, window resets at <time>' and not read like a finding."
+    """
+    window = _window_time(epoch)
+    if window:
+        return "API budget spent, window resets at %s" % window
+    return "API budget spent, and the window is not named"
 
 
 def _note_budget(headers):
@@ -139,8 +171,11 @@ def _note_budget(headers):
     """
     try:
         remaining = (headers or {}).get("x-ratelimit-remaining")
+        reset = (headers or {}).get("x-ratelimit-reset")
     except Exception:
-        remaining = None
+        remaining, reset = None, None
+    if reset is not None:
+        BUDGET["reset"] = reset
     if remaining is None:
         return
     try:
@@ -159,8 +194,7 @@ def _note_rate_limit(e):
         remaining, reset = "", ""
     if remaining == "0" or getattr(e, "code", None) == 429:
         RATE_LIMIT["hit"] = True
-        RATE_LIMIT["detail"] = ("this run's token spent its request limit"
-                                + (" (it resets at %s)" % reset if reset else ""))
+        RATE_LIMIT["detail"] = _budget_detail(reset)
         return True
     return False
 
@@ -224,9 +258,7 @@ def api_get(url):
         if BUDGET["remaining"] is not None and BUDGET["remaining"] <= BUDGET["floor"]:
             BUDGET["stopped"] += 1
             RATE_LIMIT["hit"] = True
-            RATE_LIMIT["detail"] = ("the run stopped reading at the budget floor with %d "
-                                    "request(s) left, so the deploy after it could publish"
-                                    % BUDGET["remaining"])
+            RATE_LIMIT["detail"] = _budget_detail(BUDGET["reset"])
             raise urllib.error.HTTPError(url, 403, "403: budget floor", {}, None)
         req = urllib.request.Request(url, headers={"User-Agent": "patuh",
                                                    "Accept": "application/vnd.github+json"})
@@ -4478,14 +4510,15 @@ def main(argv):
 
     if BUDGET["stopped"]:
         rep.add("(registry)", SKIP, "budget-floor",
-                "%d read(s) were not made because the run reached its budget floor "
-                "(%d request(s) left when it stopped, kept for the deploy), so the checks that "
-                "needed them are SKIP rather than judged" % (BUDGET["stopped"], BUDGET["remaining"]))
+                "not measured: %s; %d read(s) were not made because the run reached its budget "
+                "floor (%d request(s) left when it stopped, kept for the deploy), so the checks "
+                "that needed them are SKIP rather than judged"
+                % (_budget_detail(BUDGET["reset"]), BUDGET["stopped"], BUDGET["remaining"]))
     if RATE_LIMIT["hit"]:
         rep.add("(registry)", WARN, "rate-limit",
-                "the run could not read everything: %s, so every row that says a read was refused "
-                "is a SKIP, not drift. Nothing in this run proves those repositories are clean; "
-                "re-run when the limit resets." % RATE_LIMIT["detail"])
+                "not measured: %s, so every row that says a read was refused is a SKIP, not "
+                "drift, and the counts in this run are a floor. Nothing here proves those "
+                "repositories are clean; re-run when the window turns." % RATE_LIMIT["detail"])
     save_file_cache(cache)
     save_cache(args.cache, cache)
     print(rep.text())
