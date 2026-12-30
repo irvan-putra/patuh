@@ -402,6 +402,45 @@ def _parse_stamp(stamp):
         return None
 
 
+def data_age_phrase(history, generated_at=None):
+    """How old the collected data is at the moment this page was built, in words.
+
+    The page already carries a live age computed in the browser, but that needs a script to run
+    and it sits on the collection line further down. Main, 30 December 2026: the age belongs where
+    a reader sees it, because "this data is 20 hours old" is a fact they can weigh and a red dot at
+    ninety minutes is one they learn to dismiss. So the top line says it in words, at build time,
+    and the browser line keeps it true after the page is cached.
+    """
+    collected = _parse_stamp(history.get("aggregated_at") or "")
+    if collected is None:
+        return ""
+    if isinstance(generated_at, datetime.datetime):
+        when = generated_at
+    elif isinstance(generated_at, str):
+        when = _parse_stamp(generated_at) or None
+        if when is None:
+            try:
+                when = datetime.datetime.strptime(generated_at, "%Y-%m-%d %H:%M UTC").replace(
+                    tzinfo=datetime.timezone.utc)
+            except ValueError:
+                when = None
+    else:
+        when = None
+    if when is None:
+        when = datetime.datetime.now(datetime.timezone.utc)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    minutes = int((when - collected).total_seconds() // 60)
+    if minutes < 0:
+        return ""
+    if minutes < 1:
+        return "under a minute"
+    if minutes < 60:
+        return "%d minute%s" % (minutes, "" if minutes == 1 else "s")
+    hours = minutes / 60.0
+    return "%.1f hours" % hours
+
+
 AGGREGATE_MAX_AGE_HOURS = 2
 
 
@@ -654,8 +693,8 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
  .stamp { color: #666; font-size: .85rem; margin: -12px 0 16px; }
  /* The age of the newest point, read against the reader's clock rather than baked in at build
     time: a stale page has to say it is stale, not wait to be rebuilt to admit it. Red only when
-    the numbers are genuinely out of date (six hours); waiting for the next run is ordinary
-    colour, because it is ordinary. */
+    the numbers are genuinely out of date (26 hours, the cadence the schedules here actually
+    deliver); waiting for the next run is ordinary colour, because it is ordinary. */
  .age { color: #666; }
  .age.stale { color: #a11212; font-weight: 600; }
  code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
@@ -680,7 +719,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    .spark { width: 100%%; max-width: 92px; height: auto; }
  }
 </style></head><body>
-<div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s</p></div>
+<div class="top"><h1>Coverage over time</h1><p class="updated">updated %(stamp)s%(data_age)s</p></div>
 %(bubbles)s
 %(credit)s
 <p class="lead"><strong>%(hundred)d of %(total)d</strong> repositories are at 100%% lines.
@@ -716,18 +755,19 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    the internal alarm: it lives in the workflow, where a stale build fails and the aggregate is
    dispatched. Past it the page says plainly that it is waiting for the next run, in the ordinary
    colour, because a visitor has not been let down by an hour-old figure.
-   Red was six hours until 30 December 2026, when it was set to eight (main). Six was an ideal
-   rather than what the schedules deliver: the collection reached 363 minutes that evening with
-   nothing broken, because the aggregate has no schedule of its own, discover's :17 cron arrived
-   97 minutes late, and the page build's own hourly cron did not fire at all. A quiet evening is
-   not a fault, so red is kept for data old enough that it cannot be quiet: eight hours. */
+   Red was six hours until 30 December 2026, then eight, and now twenty-six (main, 30 December
+   2026). Eight was still an ideal: a survey of every schedule in the account that night found that
+   no hourly cron here fires hourly - patuh's own discover cron has a median gap of 24.1 hours and
+   a maximum of 33.7 - while daily crons are honoured about daily. A red at eight hours on a daily
+   cadence only teaches people to ignore red, so red is set past what the account can deliver: 26
+   hours, daily plus slack. */
 (function () {
   var el = document.querySelector('.age');
   if (!el) return;
   var then = Date.parse(el.getAttribute('data-point') || '');
   if (isNaN(then)) return;
   var waiting = parseInt(el.getAttribute('data-limit'), 10) || 90;
-  var out_of_date = parseInt(el.getAttribute('data-stale'), 10) || 480;
+  var out_of_date = parseInt(el.getAttribute('data-stale'), 10) || 1560;
   var minutes = Math.floor((Date.now() - then) / 60000);
   var age = minutes < 1 ? 'under a minute'
           : minutes < 60 ? minutes + (minutes === 1 ? ' minute' : ' minutes')
@@ -748,9 +788,11 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
        "rows": "\n".join(rows) or
        '<tr role="row"><td role="cell" colspan="4">no measurement recorded yet</td></tr>',
        "stamp": stamp,
+       "data_age": (" - its coverage data is %s old" % data_age_phrase(history, generated_at))
+                   if data_age_phrase(history, generated_at) else "",
        "newest": ("newest point across all repositories recorded %s"
                   % newest_point(points)) if points else "",
-       "collected_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="480"></span>'
+       "collected_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="1560"></span>'
                          % collected_iso(history)) if collected_iso(history) else "",
        "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
        "aggregated": ("collected from the repositories %s"

@@ -80,11 +80,13 @@ jobs:
           echo "::error::could not push the registry after three attempts"
           exit 1
 
-  # The page's own hourly cron has never produced a scheduled run: it landed at 112c155
-  # (2026-12-30T06:40:59Z, "37 * * * *") and six slots came due - 07:37 through 12:37Z - with no
-  # schedule event at all, while this workflow's :17 cron fired (issue #33). The schedule block is
-  # on the default branch, the workflow is active, nothing excludes it and the YAML parses, so the
-  # page's freshness is carried here instead, by the schedule that does fire.
+  # A second daily attempt at the page, not a carrier for hourly freshness: there is no hourly
+  # freshness to carry. The page's own hourly cron has never produced a scheduled run (112c155,
+  # 2026-12-30T06:40:59Z, "37 * * * *", six slots due from 07:37 to 12:37Z with no schedule event
+  # at all), and this workflow's own hourly cron is not hourly either: a survey of every schedule in
+  # the account on 30 December 2026 found a median gap of 24.1 hours and a maximum of 33.7 on this
+  # one, while the daily crons are honoured about daily. So the page's red threshold is 26 hours,
+  # and this job is one more chance a day at a fresh build. It stays because it costs nothing.
   #
   # A dispatch of the page build, not a second copy of it: one implementation of the page, so a fix
   # to the page is a fix in one place and the two cannot drift. The page's own cron stays, so we can

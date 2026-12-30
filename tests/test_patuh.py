@@ -6328,13 +6328,42 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("collected from the repositories 27 Dec 2026 17:30 WIB", page)
         self.assertIn('class="age" data-point="2026-12-27T10:30:00Z" data-limit="90"', page,
                       "the age is measured from the collection, not from the newest point")
-        self.assertIn('data-stale="480"', page)
+        self.assertIn('data-stale="1560"', page,
+                      "26 hours: no hourly cron in this account fires hourly, and daily ones are "
+                      "honoured about daily, so eight hours was still an ideal (30 December 2026)")
         self.assertIn("the next collection has not run yet", page,
                       "past ninety minutes it says the collection is due, in the ordinary colour")
         self.assertIn("out of date", page,
-                      "past eight hours it says the numbers are old: six was an ideal rather "
-                      "than what the schedules deliver (30 December 2026)")
+                      "past twenty-six hours it says the numbers are old: the schedules here "
+                      "deliver about daily, not hourly (30 December 2026)")
         self.assertIn(".age.stale", page, "and the out-of-date form is styled, not only described")
+
+    def test_the_age_of_the_data_is_stated_where_a_reader_sees_it(self):
+        """Main, 30 December 2026: not only in a status field.
+
+        "This data is 20 hours old" is a fact a reader can weigh; a red dot at ninety minutes is
+        one they learn to dismiss. So the top line says it in words at build time, above the
+        bubbles and the table, and the browser line keeps it true once the page is cached.
+        """
+        self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
+        self.history["aggregated_at"] = "2026-12-27T10:30:00Z"
+        page = self.mod.render(self.history, generated_at="2026-12-28T07:00:00Z")
+        self.assertIn("its coverage data is 20.5 hours old", page)
+        self.assertLess(page.index("its coverage data is 20.5 hours old"),
+                        page.index('class="table-scroll"'),
+                        "the age is at the top, not at the foot of the page")
+
+        page = self.mod.render(self.history, generated_at="2026-12-27T11:05:00Z")
+        self.assertIn("its coverage data is 35 minutes old", page)
+
+        page = self.mod.render(self.history, generated_at="2026-12-27T10:30:00Z")
+        self.assertIn("its coverage data is under a minute old", page)
+
+    def test_a_page_with_no_collection_states_no_age(self):
+        self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
+        page = self.mod.render(self.history, generated_at="2026-12-28T07:00:00Z")
+        self.assertNotIn("its coverage data is", page,
+                         "no recorded collection, so there is no age to state")
 
     def test_a_page_with_no_collection_carries_no_age(self):
         self.history["points"] = [self.point(when="2026-12-27T09:38:00Z")]
