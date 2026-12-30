@@ -6,13 +6,20 @@ name: patuh consistency check
 # releases - investigate, don't silence.
 on:
   schedule:
-    # Mondays 02:00 UTC = 09:00 WIB, the weekly read Irvan approved on 2026-11-20.
-    - cron: "0 2 * * 1"
+    # Mondays 02:07 UTC = 09:07 WIB, the weekly read Irvan approved on 2026-11-20. :07 rather
+    # than :00 because the hour boundary is where GitHub's scheduler queue is busiest, and the
+    # family's crons now each sit on their own minute (main, 2026-12-30 21:24: "none on the
+    # hour boundary" should be true of the whole set or it is a rule with an exception nobody
+    # can see the reason for).
+    - cron: "7 2 * * 1"
     # Nightly 19:00 UTC = 02:00 WIB (main, 2026-12-29 17:38). A weekly read let a stale gallery
     # card sit as an unread red from 26 December: the release was fine, the catalog behind it was
     # old, and nobody saw it for three days. The same read, the same minutes, seven times as
     # often, so a drift between releases is caught the same day rather than the next Monday.
-    - cron: "0 19 * * *"
+    #
+    # 19:07 rather than 19:00 for the same reason, and close enough that the estate read still
+    # happens when it happened before.
+    - cron: "7 19 * * *"
   workflow_dispatch:
     inputs:
       apk:
