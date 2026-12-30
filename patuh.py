@@ -2047,7 +2047,7 @@ def check_commit_titles(rep, repositories, rule, workdir, log=None, identity_rul
         rep.add("(registry)", FAIL, "commit-title",
                 "the rule names no start, so which commits it applies to is unproven")
         return
-    pattern = re.compile(rule.get("pattern") or r"\(#[0-9]+\)")
+    pattern = re.compile(rule.get("pattern") or r"\(#[0-9]+(?:, *#[0-9]+)*\)")
     link = re.compile(rule.get("issue_link") or
                       r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+")
     bot_patterns = (identity_rule or {}).get("bot_patterns") or ["[bot]", "noreply@github.com",
@@ -3490,7 +3490,9 @@ def check_issue_provenance(rep, repositories, rule, post=None, owner=None, get=N
             bad.append(name)
             rep.add(name, FAIL, "issue-provenance",
                     "%d issue(s) opened since %s do not say where they came from and why they can "
-                    "wait: %s" % (len(missing), rule.get("since"), "; ".join(missing[:6])))
+                    "wait: %s%s"
+                    % (len(missing), rule.get("since"), "; ".join(missing[:6]),
+                       " and %d more" % (len(missing) - 6) if len(missing) > 6 else ""))
     if bad:
         rep.add("(registry)", FAIL, "issue-provenance",
                 "%d of %d repositories have an issue with no stated origin" % (len(set(bad)), len(set(bad)) + 1))

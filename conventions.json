@@ -166,7 +166,8 @@
   "commit_titles": {
     "owner": "irvan-putra",
     "since": "2026-12-26T10:32:00+07:00",
-    "pattern": "\\(#[0-9]+\\)",
+    "pattern": "\\(#[0-9]+(?:, *#[0-9]+)*\\)",
+    "pattern_note": "A commit that closes several issues names them in one pair of parentheses, as semat's 3b5c36a does: (#1, #2, #3, #4, #5). The rule asks for the issue number in the title; a list is the same statement, so the pattern reads a list and still refuses a bare #1 with no parentheses. Widened on 2026-12-30 after the consistency check reported that commit as carrying no issue number when it carries five.",
     "issue_link": "github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+",
     "source": "Irvan, app chat 2026-12-26 10:32: every commit title and pull request title carries the issue number it belongs to, like 'Fix the empty navigation stack (#6)'; when the issue is not in the title, the body links to the issue comment. From the moment he said it, so commits written before 10:32 are not judged - a rule cannot be met by history already written. Bots and merge commits are exempt, as bots are for identity. Pull request titles are outside this check: patuh does not read pull requests.",
     "cannot_be_amended": [

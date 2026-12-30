@@ -3655,6 +3655,15 @@ class IssueProvenanceTests(unittest.TestCase):
         self.assertIn("FAIL", self.severities(rep))
         self.assertIn("not proven either way", rep.text())
 
+    def test_a_long_list_says_how_many_more_it_did_not_name(self):
+        """semat had nine issues with no stated origin; the message named six and stopped, so it
+        read as the whole list. The count and the names must agree."""
+        issues = [self.issue(number=n, body="From: the build\n") for n in range(1, 10)]
+        rep = self.run_check(issues)
+        text = " ".join(m for _, _, c, m in rep.rows if c == "issue-provenance")
+        self.assertIn("9 issue(s)", text)
+        self.assertIn("and 3 more", text)
+
     def test_an_issue_with_neither_follows_nor_standalone_fails(self):
         rep = self.run_check([self.issue(body="From: the app chat\nWhy later: it waits\n")])
         self.assertIn("FAIL", self.severities(rep))
@@ -9637,6 +9646,20 @@ class CommitTitles(unittest.TestCase):
         self.assertIn("every one of 2 commits since", text)
 
         text = self.run_check([{"name": "alpha"}], [self.commit("c" * 40, "fix: no issue here")])
+        self.assertIn("1 of 1 commits since", text)
+        self.assertIn("carry no issue number in the title and no issue link", text)
+
+    def test_a_title_naming_several_issues_in_one_pair_of_parentheses_passes(self):
+        """semat's 3b5c36a says "(#1, #2, #3, #4, #5)" and the check called it a commit with no
+        issue number, because the pattern read one issue in one pair of parentheses. The rule
+        asks for the issue number in the title; a list is that same statement, so the list is
+        read. What the rule refuses is a number with no parentheses at all, which is still
+        refused here, so widening the pattern did not empty the rule."""
+        text = self.run_check([{"name": "alpha"}],
+                              [self.commit("a" * 40, "docs: the board and the roadmap (#1, #2, #3, #4, #5)")])
+        self.assertIn("every one of 1 commits since", text)
+
+        text = self.run_check([{"name": "alpha"}], [self.commit("b" * 40, "fix: the thing #6")])
         self.assertIn("1 of 1 commits since", text)
         self.assertIn("carry no issue number in the title and no issue link", text)
 
