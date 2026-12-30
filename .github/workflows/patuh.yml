@@ -20,7 +20,11 @@ on:
         type: boolean
         default: false
 jobs:
-  check:
+  gate:
+    # The gate half of what used to be one job: the lint, the coverage gate and the inner pin.
+    # It is its own job so a green coverage figure can be read on its own, without the estate
+    # audit's reds sitting in the same job and turning the whole run red (main, 2026-12-30 18:30).
+    name: "the gate: lint, coverage, the inner pin"
     runs-on: ubuntu-latest
     env:
       # Public repositories only (Irvan, app chat 2026-12-13): the audit reads
@@ -53,16 +57,6 @@ jobs:
         # carry older debt of their own and are not gated yet; linting them here tonight would make
         # this step red for reasons that have nothing to do with what gets copied to other repos.
         run: python3 -m ruff check ci/ --output-format=concise
-      - name: Restore the unchanged-work cache
-        # Remembers the last checked commit per repository and the verified
-        # release-asset digests, so a weekly run skips what provably has not
-        # changed instead of fetching it again (his review choice 2026-12-11).
-        # Losing this cache only costs a full run.
-        uses: actions/cache/restore@v4
-        with:
-          path: .patuh-cache
-          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: patuh-cache-
       - name: tests (positive and known-bad cases), with the coverage gate
         # The gate went on while the figure is still short, on purpose: a gate
         # that waits for a green number is not there. ci/coverage.sh holds the
@@ -91,6 +85,39 @@ jobs:
         # coverage number and nothing about the estate (Irvan, 28 December 2026 23:23).
         if: always()
         run: python3 tools/check_inner_pin.py
+  audit:
+    # The estate, read once, and every finding it produces. This is the half that stays honestly
+    # red until its rows are gone: no baseline, no floor note, and a read that could not complete
+    # says so rather than reporting a partial count as the total.
+    name: the estate audit
+    runs-on: ubuntu-latest
+    env:
+      # Public repositories only (Irvan, app chat 2026-12-13): the audit reads
+      # public repositories with the run's own token, so no personal access
+      # token is used and no private repository is read.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The board half of issue-recorded needs a credential that can see a
+      # user's project boards. Irvan chose this one on 2026-12-26 16:36: a
+      # classic token with read:project and nothing else, narrowing his
+      # public-only no-token rule for this read alone (conventions.json
+      # board_token). Missing secret: a SKIP that names it. Failed read: a FAIL
+      # with the reason. Never a silent fall-through.
+      PATUH_PROJECT_TOKEN: ${{ secrets.PATUH_PROJECT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install coverage==7.16.2 hypothesis==6.168.5 pillow==12.3.0 pyyaml==6.0.2 ruff==0.17.6
+      - name: Restore the unchanged-work cache
+        # Remembers the last checked commit per repository and the verified
+        # release-asset digests, so a weekly run skips what provably has not
+        # changed instead of fetching it again (his review choice 2026-12-11).
+        # Losing this cache only costs a full run.
+        uses: actions/cache/restore@v4
+        with:
+          path: .patuh-cache
+          key: patuh-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: patuh-cache-
       - name: the estate, read once, with the APKs when asked
         # One read, not two (#25). This was two steps - "source + release + gallery checks" then
         # "APK verification" - and both ran patuh.py over the whole estate. --apk only adds the
@@ -173,7 +200,7 @@ jobs:
 
   record:
     name: record this run's coverage
-    needs: check
+    needs: gate
     # always(): a red gate is the run whose figure matters most, the same rule the
     # other repositories' record steps follow. Nothing here measures anything: it
     # writes the point the check job already measured.
@@ -247,7 +274,7 @@ jobs:
   # (Irvan, app chat 2026-12-28 09:35). One issue, commented on and closed rather than filed
   # again: a weekly red would otherwise be a new issue every Monday.
   announce:
-    needs: check
+    needs: [gate, audit]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -256,7 +283,8 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULT: ${{ needs.check.result }}
+      RESULT: ${{ needs.audit.result }}
+      GATE: ${{ needs.gate.result }}
       EVENT: ${{ github.event_name }}
     steps:
       - name: read the report this run wrote
@@ -280,6 +308,12 @@ jobs:
           else
             fails=""
           fi
+          # The gate is its own job now, so a red gate no longer appears among the report's rows.
+          # It is added here rather than left out: a run whose lint or coverage failed is not a
+          # green run, and the issue has to say which half went red.
+          if [ "$GATE" != "success" ]; then
+            fails=$(printf '%s\n%s' "$fails" "FAIL gate: the gate job (lint, coverage, inner pin) concluded $GATE" | sed '/^$/d' | sort)
+          fi
           if [ -n "$fails" ]; then
             print=$fails
             fingerprint=$(printf '%s\n' "$fails" | sha256sum | cut -d' ' -f1)
@@ -291,7 +325,7 @@ jobs:
           fi
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
                   --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
-          if [ "$RESULT" = "success" ]; then
+          if [ "$RESULT" = "success" ] && [ "$GATE" = "success" ]; then
             if [ -n "$num" ]; then
               gh issue close "$num" --repo "$GITHUB_REPOSITORY" \
                 --comment "Green again: the $EVENT run concluded success at commit $GITHUB_SHA. $RUN_URL"
