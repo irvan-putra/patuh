@@ -357,10 +357,15 @@ jobs:
             echo ""
             printf '%s\n' "$print"
           } >> "$GITHUB_STEP_SUMMARY"
+          # The body goes through a file: the estate's rows run to tens of kilobytes and
+          # passing them as an argument fails with "Argument list too long" (exit 126), which
+          # is how run 52741808678 lost its announcement after the audit had done its work.
+          body_file="$RUNNER_TEMP/patuh-red-body.md"
+          printf '%s\n' "$body" > "$body_file"
           if [ -n "$num" ]; then
-            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body-file "$body_file"
             echo "commented on issue $num"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body_file"
             echo "opened the issue"
           fi
