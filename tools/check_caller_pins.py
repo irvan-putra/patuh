@@ -25,6 +25,11 @@ that matched the file name missed all three.
 
 Needs GITHUB_TOKEN in the environment. Fails closed: a pin it cannot read is a failure, never a
 pass. Public repositories only, the same scope discovery uses.
+
+Exit codes say which kind of red this is: 0 every pin is current, 1 a pin names something older than
+patuh's main (a finding), 2 nothing was judged because the API budget was spent or a read was
+refused (not a finding). The line reads "NOT MEASURED gate-pin: ..." and the check's annotation
+carries the same title, so a spent budget is never read as a pin that is wrong.
 """
 import argparse
 import hashlib
@@ -170,7 +175,28 @@ def main():
     ap.add_argument("--repo", action="append", default=[])
     ap.add_argument("--ref", default=None)
     args = ap.parse_args()
+    try:
+        return _measure(args)
+    except api_budget.BudgetTooFar as e:
+        # A run that could not read the pins found nothing. Printed as the same red as a bad pin,
+        # it teaches people to read both as noise, and then the bad pin is the one that hides.
+        return not_measured("the API budget was spent before the pins could be read, so no pin "
+                            "was judged: %s" % e)
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            return not_measured("the API refused a read with 403 before the pins could be read, "
+                                "so no pin was judged: %s" % e)
+        raise
 
+
+def not_measured(reason):
+    """Exit 2: nothing was judged, which is not the same finding as a pin that is wrong (exit 1)."""
+    print("NOT MEASURED gate-pin: %s" % reason)
+    print("::error title=gate pin NOT MEASURED::%s" % reason)
+    return 2
+
+
+def _measure(args):
     # Ask the shared pool before the first call: the pin reads every workflow in every
     # repository, so it is the heaviest reader here and the first to meet a spent budget.
     api_budget.await_budget(os.environ.get("GITHUB_TOKEN"))
@@ -182,14 +208,12 @@ def main():
         gate = text_at("patuh", "main", ".github/workflows/release-gate.yml")
         found = INNER.search((gate or b"").decode("utf-8", "replace"))
         if not found:
-            print("cannot read the checker ref from patuh's release gate")
-            return 1
+            return not_measured("cannot read the checker ref from patuh's release gate")
         current = found.group(1)
     cache = {}
     wanted = copies(current, paths, cache)
     if any(v is None for v in wanted.values()):
-        print("cannot read patuh's guard copies at %s" % current)
-        return 1
+        return not_measured("cannot read patuh's guard copies at %s" % current)
 
     problems = []
     checked = 0

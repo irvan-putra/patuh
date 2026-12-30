@@ -10475,6 +10475,65 @@ class ApiBudgetWiringTests(unittest.TestCase):
         self.assertEqual(2, len(calls))
 
 
+class CallerPinOutcomeTests(unittest.TestCase):
+    """A red that says "not measured" must not read like a red that says "found something"
+    (main, 2026-12-30 18:57). On 2026-12-30 the gate pin went red twice on a spent API budget and
+    printed a traceback, which reads as a crash in the pin, not as "no pin was read"."""
+
+    def load(self):
+        import importlib.util
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(os.path.dirname(here), "tools", "check_caller_pins.py")
+        spec = importlib.util.spec_from_file_location("patuh_caller_pins_outcome", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def run_main(self, mod, argv=("check_caller_pins.py",)):
+        import contextlib, io
+        saved = sys.argv
+        sys.argv = list(argv)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = mod.main()
+        finally:
+            sys.argv = saved
+        return code, out.getvalue()
+
+    def test_a_spent_budget_exits_two_and_says_not_measured(self):
+        mod = self.load()
+        def spent(token, **k):
+            raise mod.api_budget.BudgetTooFar("the installation's budget is spent")
+        mod.api_budget.await_budget = spent
+        code, out = self.run_main(mod)
+        self.assertEqual(2, code, "not measured is its own outcome, not a finding")
+        self.assertIn("NOT MEASURED gate-pin", out)
+        self.assertIn("::error title=gate pin NOT MEASURED::", out)
+        self.assertNotIn("FAIL caller-pin", out)
+
+    def test_guard_copies_that_cannot_be_read_exit_two_rather_than_one(self):
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.text_at = lambda repo, ref, path: None
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(2, code)
+        self.assertIn("NOT MEASURED gate-pin: cannot read patuh's guard copies", out)
+
+    def test_a_stale_pin_still_exits_one_with_a_failure_line(self):
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.repositories = lambda: ["alpha"]
+        mod.workflows = lambda repo: [("w.yml", "uses: irvan-putra/cetakan/.github/workflows/"
+                                                 "identity-guard.yml@" + "a" * 40)]
+        mod.text_at = lambda repo, ref, path: b"name: guard\non: push\n"
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(1, code, "a pin that cannot be judged is still a finding")
+        self.assertIn("FAIL caller-pin alpha w.yml", out)
+        self.assertNotIn("NOT MEASURED", out)
+
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
     # it silently unrun, which is how the coverage tests went unrun on 2026-12-26.
