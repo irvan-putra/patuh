@@ -6470,7 +6470,7 @@ class CoverageHistoryTests(unittest.TestCase):
                          "no points, no stamp to read the clock against")
 
     def test_the_page_build_carries_its_own_cron(self):
-        """The page build schedules itself, because discovery's cron cannot be depended on.
+        """The page build schedules itself, and the cron is daily because hourly is starved here.
 
         Measured from 22:00 WIB on 28 December to 09:57 the next morning: the aggregate's hourly
         cron fired once in eleven slots, the watchdog once in twenty-four, and the page's own
@@ -6478,9 +6478,16 @@ class CoverageHistoryTests(unittest.TestCase):
         discovery's completion. On 30 December that failed in the other direction: discovery's
         :17 arrived 97 minutes late, and between 00:31Z and 13:40Z it did not arrive at all, so
         the newest point reached 363 minutes and the page read out of date for six hours on a
-        quiet evening. Main, 30 December 2026: the page build gets its own hourly cron, because
-        the guard that goes red on old data cannot fire without a build. The other two keep no
-        cron of their own: the aggregate is dispatched, and the watchdog is a hand dispatch.
+        quiet evening. Main, 30 December 2026: the page build gets a cron of its own, because the
+        guard that goes red on old data cannot fire without a build.
+
+        Hourly was tried the same evening and never fired once - 0 of its runs were schedule
+        events - and the survey of every schedule in the account found no hourly cron here that
+        delivers hourly, so the cron is daily at 20:53 UTC (03:53 WIB), after the audit's run and
+        before the morning, on its own minute rather than a shared one (Irvan, 30 December 2026:
+        "bring all less daily to daily, spread it around, not same hour"). It matches the
+        26-hour red line the page was given. The other two keep no cron of their own: the
+        aggregate is dispatched, and the watchdog is a hand dispatch.
         """
         import yaml
         def triggers(name):
@@ -6494,8 +6501,9 @@ class CoverageHistoryTests(unittest.TestCase):
             self.assertIn("workflow_dispatch", triggers(name),
                           "%s keeps a hand dispatch for on-demand freshness" % name)
         page_cron = triggers("pages.yml").get("schedule")
-        self.assertEqual([{"cron": "37 * * * *"}], page_cron,
-                         "the page build fires hourly at :37, off discovery's :17")
+        self.assertEqual([{"cron": "53 20 * * *"}], page_cron,
+                         "the page build fires daily at 20:53 UTC, after the audit and before the "
+                         "morning: hourly was starved here and never fired once")
         self.assertIn("workflow_dispatch", triggers("pages.yml"),
                       "the page keeps a hand dispatch too")
         self.assertIn("schedule", triggers("discover.yml"),
