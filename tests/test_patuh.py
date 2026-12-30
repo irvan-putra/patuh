@@ -6451,8 +6451,7 @@ class CoverageHistoryTests(unittest.TestCase):
         # everyone to ignore the page, so the scheduled run fails only on what is not known.
         known = [{"project": "kemas", "check": "coverage", "message": "the old one",
                   "severity": "FAIL"}]
-        base = {"taken": "2026-12-30", "findings": [{"project": "kemas", "check": "coverage",
-                                                     "message": "the old one"}]}
+        base = {"taken": "2026-12-30", "findings": [{"project": "kemas", "check": "coverage"}]}
         new, gone = self.delta.compare(self.delta.failures(known), base)
         self.assertEqual([], new)
         self.assertEqual([], gone)
@@ -6460,21 +6459,32 @@ class CoverageHistoryTests(unittest.TestCase):
             self.delta.failures(known + [{"project": "petak", "check": "ai-declaration",
                                           "message": "missing", "severity": "FAIL"}]),
             base)
-        self.assertEqual([("petak", "ai-declaration", "missing")], new)
+        self.assertEqual([("petak", "ai-declaration")], new)
         new, gone = self.delta.compare([], base)
         self.assertEqual([], new)
-        self.assertEqual([("kemas", "coverage", "the old one")], gone)
+        self.assertEqual([("kemas", "coverage")], gone)
+
+    def test_a_recurring_finding_with_new_counts_is_not_new(self):
+        # The message carries counts ("18 of 87 commits carry no issue number"), so keying a
+        # finding on its message made every recurring one new as soon as a commit landed: the
+        # first real run reported 478 against 474 as if all of them were fresh (run 52741808678).
+        base = {"taken": "2026-12-30",
+                "findings": [{"project": "ambang", "check": "commit-title"}]}
+        today = [{"project": "ambang", "check": "commit-title",
+                  "message": "18 of 87 commits carry no issue number", "severity": "FAIL"}]
+        self.assertEqual(([], []), self.delta.compare(self.delta.failures(today), base))
 
     def test_a_message_with_a_separator_stays_one_finding(self):
         # The first version joined project, check and message into one string, and a message
         # containing " | " then split into two findings (found 2026-12-30 07:38).
         rows = [{"project": "a", "check": "b", "message": "x | y", "severity": "FAIL"}]
-        self.assertEqual([("a", "b", "x | y")], self.delta.failures(rows))
+        self.assertEqual([("a", "b")], self.delta.failures(rows),
+                         "a finding is its project and check, whatever its message says")
 
     def test_only_a_fail_is_a_finding(self):
         rows = [{"project": "a", "check": "b", "message": "m", "severity": "WARN"},
                 {"project": "a", "check": "b", "message": "n", "severity": "FAIL"}]
-        self.assertEqual([("a", "b", "n")], self.delta.failures(rows))
+        self.assertEqual([("a", "b")], self.delta.failures(rows))
 
     def test_the_collected_point_carries_what_the_gate_excluded(self):
         # bendang, 30 December 2026 02:01: the collect step rebuilt each point from a fixed list

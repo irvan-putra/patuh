@@ -31,25 +31,31 @@ DEFAULT = os.path.join(ROOT, "tools", "findings-baseline.json")
 
 
 def finding(row):
-    """One finding as a tuple: project, check, message.
+    """One finding as a tuple: the project and the check that failed.
 
-    A tuple rather than a joined string, because a message can contain any separator this
-    file might choose and a joined key would then split one finding into two (found
-    2026-12-30 07:38, on a message containing " | ").
+    The message is not part of the identity. A finding's message carries counts - "18 of 87
+    commits carry no issue number" - so keying on it made every recurring finding new each
+    time a commit landed, and the first real run of this tool reported 478 findings against
+    474 in the baseline as if all of them were fresh (run 52741808678, 30 December 2026).
+    What is new is a project and a check that were not failing before; the message is the
+    detail of that failure, printed beside it rather than compared.
     """
     return (
         (row.get("project") or "").strip(),
         (row.get("check") or "").strip(),
-        (row.get("message") or "").strip(),
     )
+
+
+def message(row):
+    return (row.get("message") or "").strip()
 
 
 def as_row(item):
     if isinstance(item, dict):
         return finding(item)
-    if isinstance(item, (list, tuple)) and len(item) == 3:
-        return (str(item[0]), str(item[1]), str(item[2]))
-    return ("", "", str(item))
+    if isinstance(item, (list, tuple)) and len(item) >= 2:
+        return (str(item[0]), str(item[1]))
+    return ("", str(item))
 
 
 def failures(rows):
@@ -87,9 +93,7 @@ def write_baseline(path, current, source):
             "stays in the report and on the page, and a fixed one drops out of the page by "
             "itself. Refresh this deliberately, with a new date, not to silence a red."
         ),
-        "findings": [
-            {"project": p, "check": c, "message": m} for (p, c, m) in current
-        ],
+        "findings": [{"project": p, "check": c} for (p, c) in current],
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)
@@ -126,8 +130,9 @@ def main(argv=None):
         "findings_delta: %d finding(s) now, %d in the baseline taken %s"
         % (len(current), len(baseline.get("findings") or []), baseline.get("taken") or "never")
     )
+    detail = {finding(r): message(r) for r in rows if r.get("severity") == "FAIL"}
     for item in new:
-        print("  NEW  %s" % show(item))
+        print("  NEW  %s | %s" % (show(item), detail.get(item, "")))
     for item in gone:
         print("  gone %s" % show(item))
     if new:
