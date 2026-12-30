@@ -1410,6 +1410,45 @@ def check_upstream_contact(rep, projects, rule, get=None):
             rule.get("gap", "issues and pull requests only: comments are not enumerated"))
 
 
+def unmodified_fork(name, owner, get):
+    """True when a repository is a fork nobody has committed to on top of upstream.
+
+    A fork whose head is an upstream commit holds no work of the owner's, so there is
+    nothing for a declaration to be about (main, 2026-12-30 07:42). The test is the
+    record, not the fact of forking: the moment the owner commits, the head stops being an
+    upstream commit and the declaration is required again. Anything unreadable answers
+    False, so a fork that cannot be checked is checked the ordinary way.
+    """
+    try:
+        meta = get("%s/repos/%s/%s" % (GH_API, owner, name))
+    except Exception:
+        return False, ""
+    if not meta.get("fork"):
+        return False, ""
+    parent = (meta.get("parent") or {}).get("full_name")
+    if not parent:
+        return False, ""
+    try:
+        head = get("%s/repos/%s/%s/commits?per_page=1" % (GH_API, owner, name))
+        first = head[0]
+        sha = first["sha"]
+    except Exception:
+        return False, ""
+    author = ((first.get("author") or {}).get("login") or "").lower()
+    email = (((first.get("commit") or {}).get("author") or {}).get("email") or "").lower()
+    if author == owner.lower() or "irvan.putra" in email:
+        return False, ""
+    try:
+        get("%s/repos/%s/commits/%s" % (GH_API, parent, sha))
+    except Exception:
+        return False, ""
+    return True, (
+        "an unmodified fork of %s: its head %s is a commit of the upstream, so nothing has "
+        "been committed on top of it, and the owner has no work here to declare"
+        % (parent, sha[:7])
+    )
+
+
 def check_ai_declaration(rep, projects, repositories, rule, get=None):
     """Every owner repository carries AI-DECLARATION.md (Irvan, WhatsApp
     2026-12-09 18:25: "let's add AI-DECLARATION.md in all our repos", then
@@ -1428,6 +1467,7 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
     exempt = rule.get("exempt", {})
     stance = {p["repo"]: (p.get("ai_stance") or {}) for p in projects}
     checked, bad, exempted = 0, 0, 0
+    fork_exempt = []
     for r in sorted(repositories, key=lambda x: x["name"]):
         name = r["name"]
         group = stance.get(name, {}).get("group")
@@ -1466,6 +1506,14 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
             if not got.get("path"):
                 raise KeyError("no path in the contents response")
         except Exception as e:
+            forked, why = unmodified_fork(name, owner, get)
+            if forked:
+                # Visible, not silent: the repository is named with the reason it is out of
+                # scope, and the summary line counts it with the other exemptions.
+                exempted += 1
+                fork_exempt.append(name)
+                rep.add(name, PASS, "ai-declaration", "no %s, exempt: %s" % (path, why))
+                continue
             bad += 1
             rep.add(name, FAIL, "ai-declaration", "%s missing or unreadable: %s" % (path, e))
             continue
@@ -1474,6 +1522,10 @@ def check_ai_declaration(rep, projects, repositories, rule, get=None):
         if proj.get("visibility") == "private":
             rep.add(proj["repo"], INFO, "ai-declaration",
                     "private repository, outside the public listing this check reads")
+    if fork_exempt:
+        rep.add("(registry)", INFO, "ai-declaration",
+                "unmodified fork(s), exempt because the owner has no work in them: %s"
+                % ", ".join(sorted(fork_exempt)))
     if not bad:
         rep.add("(registry)", PASS, "ai-declaration",
                 "all %d public owner repositories carry %s (%d exempt, reasons listed)"

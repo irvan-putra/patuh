@@ -1544,11 +1544,6 @@
    "message": "36 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #13 has no Type: line; #13 carries no reasoning label; #14 has no Type: line; #14 carries no reasoning label; #16 has no Type: line; #16 carries no reasoning label"
   },
   {
-   "project": "petak",
-   "check": "ai-declaration",
-   "message": "AI-DECLARATION.md missing or unreadable: HTTP Error 404: Not Found"
-  },
-  {
    "project": "picu",
    "check": "commit-title",
    "message": "9 of 13 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 13b58a5 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; d54b01f \"ci(guards): the push guard's read-back fix, synced from patu\"; 12000c4 'Sync the ruff-clean push guard and move the patuh pin to pat' and 6 more"
@@ -2377,6 +2372,13 @@
    "project": "wujud",
    "check": "issue-type",
    "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label"
+  }
+ ],
+ "removed": [
+  {
+   "on": "2026-12-30",
+   "what": "petak ai-declaration: AI-DECLARATION.md missing or unreadable: HTTP Error 404: Not Found",
+   "why": "An unmodified fork is now exempt from the ai-declaration check, so this finding no longer exists: petak is a fork of cyharyanto/recipe-for-buildings whose head 8c6fbd7 is an upstream commit authored by cyharyanto, and the owner has no work there for a declaration to be about (main, 2026-12-30 07:42)."
   }
  ]
 }

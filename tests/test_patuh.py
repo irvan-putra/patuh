@@ -425,6 +425,60 @@ class AIDeclarationTests(unittest.TestCase):
         patuh.check_ai_declaration(r, [], [{"name": "a"}], self.RULE, get=lambda u: {})
         self.assertEqual([row[1] for row in r.rows], [patuh.FAIL])
 
+    def test_an_unmodified_fork_is_exempt_and_says_why(self):
+        # main, 2026-12-30 07:42: petak is a fork of cyharyanto/recipe-for-buildings whose
+        # every commit is the upstream author's, so there is no owner work for a declaration
+        # to be about. The exemption is named in the run's own output rather than applied
+        # quietly, and it disappears the moment the owner commits.
+        def get(url):
+            if url.endswith("/contents/AI-DECLARATION.md"):
+                raise OSError("HTTP Error 404: Not Found")
+            if url.endswith("/repos/me/petak"):
+                return {"fork": True, "parent": {"full_name": "up/recipe"}}
+            if "/commits?per_page=1" in url:
+                return [{"sha": "abc1234", "author": {"login": "someone"},
+                         "commit": {"author": {"email": "someone@example.com"}}}]
+            if url.endswith("/repos/up/recipe/commits/abc1234"):
+                return {"sha": "abc1234"}
+            raise OSError("HTTP Error 404: Not Found")
+        r = patuh.Report()
+        patuh.check_ai_declaration(r, [], [{"name": "petak"}], self.RULE, get=get)
+        rows = [row for row in r.rows if row[0] == "petak"]
+        self.assertEqual(rows[0][1], patuh.PASS)
+        self.assertIn("unmodified fork of up/recipe", rows[0][3])
+        self.assertTrue(any(row[0] == "(registry)" and row[1] == patuh.INFO
+                            and "petak" in row[3] for row in r.rows),
+                        "the exemption is named, not silent")
+
+    def test_a_fork_the_owner_has_committed_to_is_not_exempt(self):
+        def get(url):
+            if url.endswith("/contents/AI-DECLARATION.md"):
+                raise OSError("HTTP Error 404: Not Found")
+            if url.endswith("/repos/me/petak"):
+                return {"fork": True, "parent": {"full_name": "up/recipe"}}
+            if "/commits?per_page=1" in url:
+                return [{"sha": "def5678", "author": {"login": "me"},
+                         "commit": {"author": {"email": "irvan.putra@gmail.com"}}}]
+            raise OSError("HTTP Error 404: Not Found")
+        r = patuh.Report()
+        patuh.check_ai_declaration(r, [], [{"name": "petak"}], self.RULE, get=get)
+        self.assertEqual([row[1] for row in r.rows if row[0] == "petak"], [patuh.FAIL])
+
+    def test_a_fork_with_its_own_commit_on_top_is_not_exempt(self):
+        # The head is not an upstream commit, so something was committed on top of it.
+        def get(url):
+            if url.endswith("/contents/AI-DECLARATION.md"):
+                raise OSError("HTTP Error 404: Not Found")
+            if url.endswith("/repos/me/petak"):
+                return {"fork": True, "parent": {"full_name": "up/recipe"}}
+            if "/commits?per_page=1" in url:
+                return [{"sha": "fff0000", "author": {"login": "someone"},
+                         "commit": {"author": {"email": "someone@example.com"}}}]
+            raise OSError("HTTP Error 404: Not Found")
+        r = patuh.Report()
+        patuh.check_ai_declaration(r, [], [{"name": "petak"}], self.RULE, get=get)
+        self.assertEqual([row[1] for row in r.rows if row[0] == "petak"], [patuh.FAIL])
+
     def test_exempt_repo_passes_with_its_reason(self):
         rows = self.run_check([{"name": "own-words"}], {})
         self.assertEqual([row[1] for row in rows], [patuh.PASS, patuh.PASS])
