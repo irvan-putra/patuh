@@ -420,6 +420,22 @@ class AIDeclarationTests(unittest.TestCase):
         rows = self.run_check([{"name": "a"}], {"a": OSError("rate limited")})
         self.assertEqual([row[1] for row in rows], [patuh.FAIL])
 
+    def test_a_fork_with_no_parent_name_is_checked_the_ordinary_way(self):
+        # unmodified_fork compares the head with the upstream's, so a fork whose metadata
+        # names no parent cannot be judged unmodified: it answers no and the ordinary
+        # declaration check runs, rather than the fork being passed over on a guess.
+        self.assertEqual(patuh.unmodified_fork("a", "me", lambda url: {"fork": True}),
+                         (False, ""))
+
+    def test_a_commits_read_that_fails_is_checked_the_ordinary_way(self):
+        # the same rule for a read that fails: a fork that cannot be checked is checked the
+        # ordinary way, which is the answer that never lets work through unexamined.
+        def get(url):
+            if "/commits?per_page=1" in url:
+                raise OSError("rate limited")
+            return {"fork": True, "parent": {"full_name": "up/a"}}
+        self.assertEqual(patuh.unmodified_fork("a", "me", get), (False, ""))
+
     def test_empty_contents_response_fails_closed(self):
         r = patuh.Report()
         patuh.check_ai_declaration(r, [], [{"name": "a"}], self.RULE, get=lambda u: {})
@@ -8178,6 +8194,23 @@ class SourceTree(unittest.TestCase):
         self.assertEqual(merged, None)
         self.assertEqual(version, None)
         self.assertIn("could not clone", rep.text())
+
+    def test_a_clone_whose_head_cannot_be_read_warns_rather_than_stopping(self):
+        # the commit the verdict is about is reported when it can be read, and a warning when
+        # it cannot: the repository is still checked, and the report says the commit is
+        # missing rather than printing a verdict with no commit behind it.
+        self.quiet()
+        real = patuh.subprocess.check_output
+
+        def boom(*a, **k):
+            raise OSError("git is not here")
+
+        patuh.subprocess.check_output = boom
+        self.addCleanup(setattr, patuh.subprocess, "check_output", real)
+        rep, merged, version = self.run_tree({"app": "alpha", "repo": "alpha", "kind": "android-app",
+                                              "module": "app"})
+        self.assertIn("could not read the clone's HEAD", rep.text())
+        self.assertEqual(version, "1.2.3")
 
     def test_a_repository_patuh_json_overrides_the_registry_entry(self):
         self.quiet()
