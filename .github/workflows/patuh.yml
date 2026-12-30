@@ -1,10 +1,19 @@
 name: patuh consistency check
-# On demand and weekly. The weekly schedule was approved by Irvan on
-# 2026-11-20 (WhatsApp) when he made these checks required across the app
-# family; the README said "weekly" from the start but no schedule existed
-# until then. A red scheduled run means family drift was found between
-# releases - investigate, don't silence.
+# On demand, on a push to main, and weekly. The weekly schedule was approved by Irvan on
+# 2026-11-20 (WhatsApp) when he made these checks required across the app family; the README
+# said "weekly" from the start but no schedule existed until then. A red scheduled run means
+# family drift was found between releases - investigate, don't silence.
 on:
+  # A push to main runs the gate and nothing else. The rule this enforces: a change to a
+  # workflow file in this repository is a change to code the repository's own tests read, so it
+  # needs the suite and not just a YAML parse. On 31 December 2026 a cron change to pages.yml
+  # (12dda7b) broke test_the_page_build_carries_its_own_cron, and nothing said so for eight
+  # hours: this gate ran on schedule and dispatch only, so a broken test waited for the next
+  # scheduled run to page someone (run 52851579707 is the sibling that fixed the assertion,
+  # 30760fd3). The audit stays off this trigger - it reads the whole estate and spends the
+  # hour's API budget, which a push must not do.
+  push:
+    branches: [main]
   schedule:
     # Mondays 02:07 UTC = 09:07 WIB, the weekly read Irvan approved on 2026-11-20. :07 rather
     # than :00 because the hour boundary is where GitHub's scheduler queue is busiest, and the
@@ -96,6 +105,11 @@ jobs:
     # The estate, read once, and every finding it produces. This is the half that stays honestly
     # red until its rows are gone: no baseline, no floor note, and a read that could not complete
     # says so rather than reporting a partial count as the total.
+    #
+    # Not on a push: the estate read costs the installation's hourly API budget, and a push is a
+    # person or an agent waiting for an answer about the commit they just made, not a reason to
+    # read 95 repositories.
+    if: github.event_name != 'push'
     name: the estate audit
     runs-on: ubuntu-latest
     env:
@@ -282,7 +296,8 @@ jobs:
   # again: a weekly red would otherwise be a new issue every Monday.
   announce:
     needs: [gate, audit]
-    if: always()
+    # Nothing to announce when there was no audit: a push run has no rows to post.
+    if: ${{ always() && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
