@@ -1,0 +1,2382 @@
+{
+ "taken": "2026-12-30",
+ "source": "patuh consistency check run 52642257658 (2026-12-30T00:03:49Z), the first scheduled nightly, parsed from that run's own log",
+ "why": "The FAIL findings that were already there when this baseline was taken. The scheduled run fails only on a finding that is not in this list, so the alarm means drift rather than the standing backlog. Nothing is hidden: every finding stays in the report and on the page, and a fixed one drops out of the page by itself. Refresh this deliberately, with a new date, not to silence a red.",
+ "findings": [
+  {
+   "project": "(registry)",
+   "check": "commit-identity",
+   "message": "an identity nobody owns carries commits in 4 of 85 repositories (18133 commits read, ['ci/push-head']); each row above names the address, the field and where it sits"
+  },
+  {
+   "project": "(registry)",
+   "check": "commit-title",
+   "message": "85 of 85 repositories have a commit with no issue number (5110 commits judged since 2026-12-26T10:32:00+07:00)"
+  },
+  {
+   "project": "(registry)",
+   "check": "commit-type",
+   "message": "1 of 2 repositories have a commit with no kind in its subject"
+  },
+  {
+   "project": "(registry)",
+   "check": "commit-type",
+   "message": "85 of 86 repositories have a commit with no kind in its subject"
+  },
+  {
+   "project": "(registry)",
+   "check": "conventions-doc",
+   "message": "81 repositories carry the current section, 3 carry none, 0 carry a stale copy"
+  },
+  {
+   "project": "(registry)",
+   "check": "fake-line",
+   "message": "91 of 91 browser or device test file(s) carry no 'Fake would miss:' line in a repository pushed to since 2026-12-26T10:55:00+07:00"
+  },
+  {
+   "project": "(registry)",
+   "check": "issue-first",
+   "message": "22 of 85 repositories have a commit older than the issue it names (1520 commits judged since 2026-12-26T10:32:00+07:00, 4419 with no issue named and left to commit-title)"
+  },
+  {
+   "project": "(registry)",
+   "check": "issue-provenance",
+   "message": "79 of 80 repositories have an issue with no stated origin"
+  },
+  {
+   "project": "(registry)",
+   "check": "issue-recorded",
+   "message": "78 of 137 repositories have an open issue that is not recorded"
+  },
+  {
+   "project": "(registry)",
+   "check": "issue-type",
+   "message": "80 of 81 repositories have an issue with no kind or no support"
+  },
+  {
+   "project": "(registry)",
+   "check": "roadmap-budget",
+   "message": "1 of 83 roadmap(s) are past the 41 fail line"
+  },
+  {
+   "project": "(registry)",
+   "check": "unit-tests-first",
+   "message": "1 of 85 repositories have browser or device tests and no unit test"
+  },
+  {
+   "project": "adaptek",
+   "check": "commit-title",
+   "message": "5 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: b3a06e0 \"ci(guards): the push guard's read-back fix, synced from patu\"; 9b5afc9 'ci(guards): the push guard and its pin go back to the review'; fb3f786 'ci(push): take the canonical push guard from patuh (a78da3a)' and 2 more"
+  },
+  {
+   "project": "adaptek",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: b3a06e0 \"ci(guards): the push guard's read-back fix, synced\"; 9b5afc9 'ci(guards): the push guard and its pin go back to '; fb3f786 'ci(push): take the canonical push guard from patuh'; dca5124 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "adaptek",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #2"
+  },
+  {
+   "project": "adaptek",
+   "check": "issue-type",
+   "message": "1 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor"
+  },
+  {
+   "project": "ajuk",
+   "check": "commit-title",
+   "message": "38 of 50 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: ab9275e 'ci(gate): the release gate is pinned to the canonical that c'; ed36ca5 'ci(guards): the push guard reads the branch back in its own '; a381d9a 'ci(guards): the push guard and its pin go back to the review' and 35 more"
+  },
+  {
+   "project": "ajuk",
+   "check": "commit-type",
+   "message": "27 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: cc948e3 \"chore(ci): the patuh gate pins a commit on patuh's\"; ab9275e 'ci(gate): the release gate is pinned to the canoni'; ed36ca5 'ci(guards): the push guard reads the branch back i'; a381d9a 'ci(guards): the push guard and its pin go back to '; f528223 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "ajuk",
+   "check": "issue-provenance",
+   "message": "3 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "ajuk",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #4, #5, #6"
+  },
+  {
+   "project": "ajuk",
+   "check": "issue-type",
+   "message": "6 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label"
+  },
+  {
+   "project": "ambang",
+   "check": "commit-identity",
+   "message": "committer Instinct Agent <agent@instinct.com> on 1 of 101 commits (newest 47444bb, 2026-12-29T16:09:31+07:00, on main, origin): an address nobody here owns: not one of the owner's verified addresses, not recorded in this repository's CONTRIBUTORS, not a bot; rewrite these commits to irvan.putra@gmail.com, irvan-putra@users.noreply.github.com, or record the address in this repository's CONTRIBUTORS with the reason it belongs to somebody"
+  },
+  {
+   "project": "ambang",
+   "check": "commit-title",
+   "message": "17 of 85 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 2843f61 \"chore: record this run's coverage\"; 8726a14 \"chore: record this run's coverage\"; b9ef5f5 \"chore: record this run's coverage\" and 14 more"
+  },
+  {
+   "project": "ambang",
+   "check": "commit-type",
+   "message": "15 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 8c07f21 'twin: read at their current main, and the gate cou'; 061a35b 'spec: a line that asks for two rails is not a numb'; 10b5008 'page: the form is a page per area, the examples ge'; a4aaf93 'page: three tools, each an index with small pages '; 5e79c2a 'page: every table is static HTML, each with its ow'"
+  },
+  {
+   "project": "ambang",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks Follows: #N or Standalone: yes; #2 lacks Follows: #N or Standalone: yes; #3 lacks Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "ambang",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 7 open issue(s): #1, #2, #3, #4, #5, #6, #7"
+  },
+  {
+   "project": "ambang",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 carries no reasoning label; #3 carries no reasoning label; #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label"
+  },
+  {
+   "project": "anyam",
+   "check": "commit-title",
+   "message": "11 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: a2838ec 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 7e2609f \"ci(guards): the push guard's read-back fix, synced from patu\"; 9459552 'ci(guards): the push guard and its pin go back to the review' and 8 more"
+  },
+  {
+   "project": "anyam",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: ad1849a \"chore(ci): the patuh gate pins a commit on patuh's\"; a2838ec 'ci(guards): pin the identity guard at cetakan 0e3a'; 7e2609f \"ci(guards): the push guard's read-back fix, synced\"; 9459552 'ci(guards): the push guard and its pin go back to '; 628decb 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "anyam",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "anyam",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 3 open issue(s): #1, #2, #3"
+  },
+  {
+   "project": "anyam",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "ayak",
+   "check": "commit-title",
+   "message": "32 of 33 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 47a1d15 'ayak: all 21 patterns on one page, with the three decisions '; a46d26e 'ayak: a link between the timeline and the patterns page, in '; 40ae84e 'ayak: share of the log by provider, and the notice runway' and 29 more"
+  },
+  {
+   "project": "ayak",
+   "check": "commit-type",
+   "message": "32 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 47a1d15 'ayak: all 21 patterns on one page, with the three '; a46d26e 'ayak: a link between the timeline and the patterns'; 40ae84e 'ayak: share of the log by provider, and the notice'; 94e8dc3 'ayak: breaks per provider per quarter, with the tr'; f0af03e 'ayak: entries per month, quiet months included'"
+  },
+  {
+   "project": "ayak",
+   "check": "conventions-doc",
+   "message": "no CONTRIBUTING.md, so the conventions have nowhere to live here"
+  },
+  {
+   "project": "ayak",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "ayak",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #7"
+  },
+  {
+   "project": "ayak",
+   "check": "issue-type",
+   "message": "1 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #7 carries no reasoning label"
+  },
+  {
+   "project": "bakat",
+   "check": "commit-title",
+   "message": "14 of 19 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 8dec846 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 40abfe1 \"ci(guards): the push guard's read-back fix, synced from patu\"; 9193cff 'ci(guards): the push guard and its pin go back to the review' and 11 more"
+  },
+  {
+   "project": "bakat",
+   "check": "commit-type",
+   "message": "1 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a802faf \"chore(ci): the patuh gate pins a commit on patuh's\""
+  },
+  {
+   "project": "bakat",
+   "check": "commit-type",
+   "message": "1 of 2 repositories have a commit with no kind in its subject"
+  },
+  {
+   "project": "bakat",
+   "check": "commit-type",
+   "message": "14 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a802faf \"chore(ci): the patuh gate pins a commit on patuh's\"; 8dec846 'ci(guards): pin the identity guard at cetakan 0e3a'; 40abfe1 \"ci(guards): the push guard's read-back fix, synced\"; 9193cff 'ci(guards): the push guard and its pin go back to '; c278eef 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "bakat",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "bakat",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #3"
+  },
+  {
+   "project": "bakat",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "bedah",
+   "check": "commit-title",
+   "message": "12 of 17 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 49887d8 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; d33766d \"ci(guards): the push guard's read-back fix, synced from patu\"; 1cb548a 'ci(guards): the push guard and its pin go back to the review' and 9 more"
+  },
+  {
+   "project": "bedah",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: eacd073 \"chore(ci): the patuh gate pins a commit on patuh's\"; 49887d8 'ci(guards): pin the identity guard at cetakan 0e3a'; d33766d \"ci(guards): the push guard's read-back fix, synced\"; 1cb548a 'ci(guards): the push guard and its pin go back to '; 3641ac3 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "bedah",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "bedah",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #3"
+  },
+  {
+   "project": "bedah",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "bendang",
+   "check": "commit-identity",
+   "message": "committer Instinct Agent <agent@instinct.com> on 1 of 3361 commits (newest dea0783, 2026-12-27T11:46:08+07:00, on ci/bisect-states, ci/first-view-markers, ci/voy2-base, ci/voy2-fix): an address nobody here owns: not one of the owner's verified addresses, not recorded in this repository's CONTRIBUTORS, not a bot; rewrite these commits to irvan.putra@gmail.com, irvan-putra@users.noreply.github.com, or record the address in this repository's CONTRIBUTORS with the reason it belongs to somebody"
+  },
+  {
+   "project": "bendang",
+   "check": "commit-title",
+   "message": "761 of 1053 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: bef92c1 \"chore: record this run's coverage (js)\"; 5f26a99 \"chore: record this run's coverage (js)\"; be76612 \"chore: record this run's coverage (js)\" and 758 more"
+  },
+  {
+   "project": "bendang",
+   "check": "commit-type",
+   "message": "701 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 78b1047 \"chore(ci): the patuh gate pins a commit on patuh's\"; 848fc38 'Revert \"test: the no-path state puts its thrower b'; d00afbf 'record: the far-holdings panel is redrawn against '; 4f48d27 'record: the golden path re-recorded with the Antar'; 19c73a5 'record: the border record is regenerated against t'"
+  },
+  {
+   "project": "bendang",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: e2072f3 'bug: the balance harness starts a real game instea' was authored 2026-12-29T09:48:00+07:00, and irvan-putra/bendang#123 was opened later at 2026-12-29T02:48:06+00:00"
+  },
+  {
+   "project": "bendang",
+   "check": "issue-provenance",
+   "message": "28 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #89 lacks From:, Why later:, Follows: #N or Standalone: yes; #92 lacks From:, Why later:, Follows: #N or Standalone: yes; #93 lacks From:, Why later:, Follows: #N or Standalone: yes; #94 lacks From:, Why later:, Follows: #N or Standalone: yes; #96 lacks From:, Why later:, Follows: #N or Standalone: yes; #103 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "bendang",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) are not on 'Bendang roadmap': #38"
+  },
+  {
+   "project": "bendang",
+   "check": "issue-type",
+   "message": "56 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #89 has no Type: line; #89 carries no reasoning label; #92 has no Type: line; #92 carries no reasoning label; #93 has no Type: line; #93 carries no reasoning label"
+  },
+  {
+   "project": "bidik",
+   "check": "commit-title",
+   "message": "84 of 353 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e90c449 'coverage: the gate is named for what it does, and the ratche'; e4feab1 'ci: the site deploy waits on unit-check, not on the coverage'; 92a6615 'fix(record): the record the run writes is formatted, and one' and 81 more"
+  },
+  {
+   "project": "bidik",
+   "check": "commit-type",
+   "message": "1 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 5b24309 'test(device): a truncated clip ends the grid pass '"
+  },
+  {
+   "project": "bidik",
+   "check": "commit-type",
+   "message": "234 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 92749ad 'test(device): a truncated recording is an empty lo'; c7a8cff \"test(device): prove the decoder's open-failure pat\"; eea0771 'fix(ci): retry a rate-limited dependency download '; 658c69f 'test(device): a dot-only take saves the clip and w'; ce178a8 'fix: a consent with no projection reports failed i'"
+  },
+  {
+   "project": "bidik",
+   "check": "fake-line",
+   "message": "23 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/bidik/AppAudioRecorderTest.kt, app/src/androidTest/java/com/vanipy/bidik/AudioLoudnessTest.kt, app/src/androidTest/java/com/vanipy/bidik/DiagnosticsExportDeviceTest.kt, app/src/androidTest/java/com/vanipy/bidik/DubActivityRealSeamsDeviceTest.kt, app/src/androidTest/java/com/vanipy/bidik/DubMuxerTest.kt, app/src/androidTest/java/com/vanipy/bidik/DubRecorderMicTest.kt and 17 more"
+  },
+  {
+   "project": "bidik",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 2e6fd1d 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:31+07:00, and irvan-putra/bidik#11 was opened later at 2026-12-29T10:30:48+00:00"
+  },
+  {
+   "project": "bidik",
+   "check": "issue-provenance",
+   "message": "9 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "bidik",
+   "check": "issue-recorded",
+   "message": "8 open issue(s) have no line in the roadmap: #7, #8, #9, #10, #11, #12, #13, #14"
+  },
+  {
+   "project": "bidik",
+   "check": "issue-type",
+   "message": "18 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "bingkai",
+   "check": "commit-title",
+   "message": "12 of 17 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 62d401f 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 8ea1eac \"ci(guards): the push guard's read-back fix, synced from patu\"; 21d83ac 'ci(guards): the push guard and its pin go back to the review' and 9 more"
+  },
+  {
+   "project": "bingkai",
+   "check": "commit-type",
+   "message": "15 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 1d57ad7 \"chore(ci): the patuh gate pins a commit on patuh's\"; 62d401f 'ci(guards): pin the identity guard at cetakan 0e3a'; 8ea1eac \"ci(guards): the push guard's read-back fix, synced\"; 21d83ac 'ci(guards): the push guard and its pin go back to '; f122cac 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "bingkai",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #10 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "bingkai",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "buat",
+   "check": "commit-title",
+   "message": "13 of 18 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: d51ac95 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; b6b1bc3 \"ci(guards): the push guard's read-back fix, synced from patu\"; 965a458 'ci(guards): the push guard and its pin go back to the review' and 10 more"
+  },
+  {
+   "project": "buat",
+   "check": "commit-type",
+   "message": "1 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 0160acd \"chore(ci): the patuh gate pins a commit on patuh's\""
+  },
+  {
+   "project": "buat",
+   "check": "commit-type",
+   "message": "1 of 2 repositories have a commit with no kind in its subject"
+  },
+  {
+   "project": "buat",
+   "check": "commit-type",
+   "message": "13 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 0160acd \"chore(ci): the patuh gate pins a commit on patuh's\"; d51ac95 'ci(guards): pin the identity guard at cetakan 0e3a'; b6b1bc3 \"ci(guards): the push guard's read-back fix, synced\"; 965a458 'ci(guards): the push guard and its pin go back to '; 77c6cad 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "buat",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #25 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "buat",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #25"
+  },
+  {
+   "project": "buat",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #24 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #25 has no Type: line; #25 carries no reasoning label"
+  },
+  {
+   "project": "cabang",
+   "check": "commit-title",
+   "message": "35 of 47 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: bf931d0 'test: pin the same 2.70.0 pair senyap now runs, so the two a'; d905a7d 'ci: the device job asks for macos-latest, because macos-14 i'; 2860138 'ci: arm64 coverage on every push, and the device route back ' and 32 more"
+  },
+  {
+   "project": "cabang",
+   "check": "commit-type",
+   "message": "31 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 6055dfe \"chore(ci): the patuh gate pins a commit on patuh's\"; 4747f7f 'docs(roadmap): the three questions, for anything t'; d905a7d 'ci: the device job asks for macos-latest, because '; 2860138 'ci: arm64 coverage on every push, and the device r'; ad8e95f 'ci: the arm64 device route runs on arm64 Linux'"
+  },
+  {
+   "project": "cabang",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 0bc73bb 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:34+07:00, and irvan-putra/cabang#11 was opened later at 2026-12-26T11:34:18+00:00"
+  },
+  {
+   "project": "cabang",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #12 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks Why later:; #15 lacks From:, Why later:, Follows: #N or Standalone: yes; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "cabang",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #13, #15, #16, #17"
+  },
+  {
+   "project": "cabang",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #12 has no Type: line; #12 carries no reasoning label; #13 has no Type: line; #13 carries no reasoning label; #15 has no Type: line; #15 carries no reasoning label"
+  },
+  {
+   "project": "cangkang",
+   "check": "commit-title",
+   "message": "5 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 65a8e6d \"ci(guards): the push guard's read-back fix, the recorder's b\"; dfb7895 'ci(guards): the push guard and its pin go back to the review'; aa881cd 'ci(push): take the canonical push guard from patuh (a78da3a)' and 2 more"
+  },
+  {
+   "project": "cangkang",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 65a8e6d \"ci(guards): the push guard's read-back fix, the re\"; dfb7895 'ci(guards): the push guard and its pin go back to '; aa881cd 'ci(push): take the canonical push guard from patuh'; 51f9ca4 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "cetakan",
+   "check": "commit-title",
+   "message": "48 of 63 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 011578e \"chore: record this run's rust coverage\"; ac73141 \"chore: record this run's rust coverage\"; 8e82c35 'docs: the sandbox workaround covers one binary, and vitest i' and 45 more"
+  },
+  {
+   "project": "cetakan",
+   "check": "commit-type",
+   "message": "43 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 459ef1f 'chore(ci): the release gate pin names a commit pat'; cb079e7 \"chore(ci): the patuh gate pins a commit on patuh's\"; 3483ce4 'ci: the Rust crate records its own coverage point'; 96ca8eb 'ci: the coverage figure is recorded even when the '; f840a16 \"readme: read the commit's own stat, because the tr\""
+  },
+  {
+   "project": "cetakan",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes; #18 lacks From:, Why later:, Follows: #N or Standalone: yes; #19 lacks From:, Why later:, Follows: #N or Standalone: yes; #20 lacks From:, Why later:, Follows: #N or Standalone: yes; #21 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "cetakan",
+   "check": "issue-recorded",
+   "message": "7 open issue(s) have no line in the roadmap: #16, #17, #18, #19, #20, #21, #22"
+  },
+  {
+   "project": "cetakan",
+   "check": "issue-type",
+   "message": "14 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #16 has no Type: line; #16 carries no reasoning label; #17 has no Type: line; #17 carries no reasoning label; #18 has no Type: line; #18 carries no reasoning label"
+  },
+  {
+   "project": "code4nation.id",
+   "check": "commit-title",
+   "message": "4 of 7 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e72f250 \"ci(guards): the push guard's read-back fix, synced from patu\"; 20cf535 'ci(guards): the push guard and its pin go back to the review'; 31ddbb3 'ci(push): take the canonical push guard from patuh (a78da3a)' and 1 more"
+  },
+  {
+   "project": "code4nation.id",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: e72f250 \"ci(guards): the push guard's read-back fix, synced\"; 20cf535 'ci(guards): the push guard and its pin go back to '; 31ddbb3 'ci(push): take the canonical push guard from patuh'; 5ad0ceb \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "code4nation.id",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "code4nation.id",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "code4nation.id",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "daya",
+   "check": "commit-title",
+   "message": "162 of 195 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 68e67bc \"chore: record this run's coverage\"; 0d86e51 \"chore: record this run's coverage\"; 0915d2f \"chore: record this run's coverage\" and 159 more"
+  },
+  {
+   "project": "daya",
+   "check": "commit-type",
+   "message": "89 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7ac496e \"chore(ci): the patuh gate pins a commit on patuh's\"; 7d475e1 'docs(roadmap): the three questions before a recipe'; 1f134c8 'test(coverage): the clipboard seam, the throwing e'; 8e9375b 'test(coverage): an engine that refuses, and a repl'; 9d699a0 'test(coverage): the merge refuses scaffolding that'"
+  },
+  {
+   "project": "daya",
+   "check": "fake-line",
+   "message": "12 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/daya/AppSmokeTest.java, tests/browser/compose-driver.js, tests/browser/compose-fail-driver.js, tests/browser/languagemodel-mock.js, tests/browser/preload-driver.js, tests/browser/transformers-stub.js and 6 more"
+  },
+  {
+   "project": "daya",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 95549ab 'docs: Record the open issues in the roadmap (#27)' was authored 2026-12-26T10:49:31+07:00, and irvan-putra/daya#27 was opened later at 2026-12-26T09:38:54+00:00"
+  },
+  {
+   "project": "daya",
+   "check": "issue-provenance",
+   "message": "10 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #30 lacks From:, Why later:, Follows: #N or Standalone: yes; #31 lacks Follows: #N or Standalone: yes; #34 lacks Follows: #N or Standalone: yes; #35 lacks Why later:, Follows: #N or Standalone: yes; #36 lacks Why later:, Follows: #N or Standalone: yes; #37 lacks Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "daya",
+   "check": "issue-recorded",
+   "message": "6 open issue(s) have no line in the roadmap: #35, #36, #37, #38, #41, #42"
+  },
+  {
+   "project": "daya",
+   "check": "issue-type",
+   "message": "15 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #30 has no Type: line; #30 carries no reasoning label; #31 has no Type: line; #31 carries no reasoning label; #32 has no Type: line; #32 carries no reasoning label"
+  },
+  {
+   "project": "denting",
+   "check": "commit-title",
+   "message": "102 of 121 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 95c57a6 \"chore: record this run's coverage\"; a725ee7 \"chore: record this run's coverage\"; 0218734 \"chore: record this run's coverage\" and 99 more"
+  },
+  {
+   "project": "denting",
+   "check": "commit-type",
+   "message": "104 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 3edc9af 'chore(ci): the release gate pin names a commit pat'; 23cdce4 \"chore(ci): the patuh gate pins a commit on patuh's\"; 46fe8a1 \"ci: record this run's coverage, red or green\"; e655b4e 'fix(coverage): the ABC flow serves the page it dri'; 888b220 'check(pages): the no-actions answer is read from t'"
+  },
+  {
+   "project": "denting",
+   "check": "fake-line",
+   "message": "22 browser or device test file(s) do not say what a fake would miss: tests/browser/abc-edges.cjs, tests/browser/abc-flow.cjs, tests/browser/assistant-bridge.cjs, tests/browser/clipboard-flow.cjs, tests/browser/commands.cjs, tests/browser/coverage.cjs and 16 more"
+  },
+  {
+   "project": "denting",
+   "check": "issue-first",
+   "message": "4 commit(s) whose issue was opened after them: d01e186 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:38+07:00, and irvan-putra/denting#11 was opened later at 2026-12-28T02:36:14+00:00; 80ec0c0 'feature: Collect coverage from the browser flows t' was authored 2026-12-26T13:29:28+07:00, and irvan-putra/denting#5 was opened later at 2026-12-26T06:29:58+00:00; a235c95 'chore: Load playwright from the repo instead of a ' was authored 2026-12-26T13:29:14+07:00, and irvan-putra/denting#5 was opened later at 2026-12-26T06:29:58+00:00 and 1 more"
+  },
+  {
+   "project": "denting",
+   "check": "issue-provenance",
+   "message": "10 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #13 lacks Follows: #N or Standalone: yes; #14 lacks Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "denting",
+   "check": "issue-recorded",
+   "message": "10 open issue(s) have no line in the roadmap: #7, #8, #9, #10, #11, #13, #14, #16, #17, #18"
+  },
+  {
+   "project": "denting",
+   "check": "issue-type",
+   "message": "18 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "denting",
+   "check": "unit-tests-first",
+   "message": "its 22 test file(s) all drive a browser or a device and it has no unit test, so nothing cheap proves its logic"
+  },
+  {
+   "project": "denyut",
+   "check": "commit-title",
+   "message": "51 of 75 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 0f1ed65 \"chore: record this run's device coverage\"; a76b490 \"chore: record this run's device coverage\"; 0786cb7 \"chore: record this run's device coverage\" and 48 more"
+  },
+  {
+   "project": "denyut",
+   "check": "commit-type",
+   "message": "23 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 94093d8 \"chore(ci): the patuh gate pins a commit on patuh's\"; a006ab8 'docs(roadmap): the three questions before a skill '; 244decd 'coverage: the gate is a flat 100, not a ratchet, a'; eddc5ed 'ci: record the device coverage point the ratchet g'; c075ee1 'ci(guards): pin the identity guard at cetakan 0e3a'"
+  },
+  {
+   "project": "denyut",
+   "check": "fake-line",
+   "message": "4 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/denyut/LitertEngineTest.java, android/app/src/androidTest/java/com/vanipy/denyut/LocalModelImportTest.java, android/app/src/androidTest/java/com/vanipy/denyut/ModelLoadTest.java, android/app/src/androidTest/java/com/vanipy/denyut/PythonBridgeTest.java"
+  },
+  {
+   "project": "denyut",
+   "check": "issue-provenance",
+   "message": "13 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #42 lacks Why later:, Follows: #N or Standalone: yes; #43 lacks From:, Why later:, Follows: #N or Standalone: yes; #44 lacks Why later:; #45 lacks Follows: #N or Standalone: yes; #46 lacks Follows: #N or Standalone: yes; #47 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "denyut",
+   "check": "issue-recorded",
+   "message": "10 open issue(s) have no line in the roadmap: #42, #43, #47, #48, #49, #50, #51, #52, #53, #54"
+  },
+  {
+   "project": "denyut",
+   "check": "issue-type",
+   "message": "20 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #42 has no Type: line; #42 carries no reasoning label; #43 has no Type: line; #43 carries no reasoning label; #47 has no Type: line; #47 carries no reasoning label"
+  },
+  {
+   "project": "denyut",
+   "check": "roadmap-budget",
+   "message": "53 open items in the roadmap, past the 41 fail line (20 budget + 20 buffer): move 33 to the project board, oldest first - #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12 and 21 more (nothing is moved here; the move needs his word)"
+  },
+  {
+   "project": "dinding",
+   "check": "commit-title",
+   "message": "14 of 20 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: acc30d2 \"chore: record this run's coverage\"; 3ec2b6c \"chore: record this run's coverage\"; 3b5be01 \"chore: record this run's coverage\" and 11 more"
+  },
+  {
+   "project": "dinding",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a47e00b 'chore(record): format the coverage record the work'; 4889d60 'fix(record): the record the run writes is formatte'; 4099eb6 'ci(guards): pin the identity guard at cetakan 0e3a'; 3df2f03 \"ci(guards): the push guard's read-back fix, synced\"; 13fe0dc 'ci(guards): the push guard goes back to the review'"
+  },
+  {
+   "project": "dinding",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "dinding",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #9, #10"
+  },
+  {
+   "project": "dinding",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "endus",
+   "check": "commit-title",
+   "message": "11 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: afcfb4b \"chore: record this run's coverage\"; 0be369e \"chore: record this run's coverage\"; 1b9899b \"ci: record this run's coverage, red or green\" and 8 more"
+  },
+  {
+   "project": "endus",
+   "check": "commit-type",
+   "message": "6 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 1b9899b \"ci: record this run's coverage, red or green\"; 041d223 \"ci(guards): the push guard's read-back fix, synced\"; 774656d 'ci(guards): the push guard goes back to the review'; 9cb5b36 'ci(push): take the canonical push guard from patuh'; 513a0aa \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "endus",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes; #2 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "endus",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 2 open issue(s): #1, #2"
+  },
+  {
+   "project": "endus",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label; #2 has no Type: line; #2 carries no reasoning label"
+  },
+  {
+   "project": "fantasi",
+   "check": "commit-title",
+   "message": "17 of 23 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 92eb7b0 'chore(record): format the coverage record the workflow wrote'; 5975d59 'fix(record): the record the run writes is formatted, and one'; 199500c 'ci(guards): pin the identity guard at cetakan 0e3a3ed' and 14 more"
+  },
+  {
+   "project": "fantasi",
+   "check": "commit-type",
+   "message": "17 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 8336762 \"chore(ci): the patuh gate pins a commit on patuh's\"; 92eb7b0 'chore(record): format the coverage record the work'; 5975d59 'fix(record): the record the run writes is formatte'; 199500c 'ci(guards): pin the identity guard at cetakan 0e3a'; 286f6b5 \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "fantasi",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "fantasi",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #4, #5"
+  },
+  {
+   "project": "fantasi",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #3 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label"
+  },
+  {
+   "project": "gasing",
+   "check": "commit-title",
+   "message": "15 of 19 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: b48db02 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 433ed4e \"ci(guards): the push guard's read-back fix, synced from patu\"; 193d583 'ci(guards): the push guard goes back to the reviewed ref' and 12 more"
+  },
+  {
+   "project": "gasing",
+   "check": "commit-type",
+   "message": "14 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 30d6095 \"chore(ci): the patuh gate pins a commit on patuh's\"; b48db02 'ci(guards): pin the identity guard at cetakan 0e3a'; 433ed4e \"ci(guards): the push guard's read-back fix, synced\"; 193d583 'ci(guards): the push guard goes back to the review'; 9779ff1 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "gasing",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "gasing",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 3 open issue(s): #1, #2, #3"
+  },
+  {
+   "project": "gasing",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "genggam",
+   "check": "commit-title",
+   "message": "10 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 2cf4439 \"ci(guards): the push guard's read-back fix, the recorder's b\"; 31f4178 'Added Dev Container Folder'; 9803c3c 'ci(guards): the push guard goes back to the reviewed ref' and 7 more"
+  },
+  {
+   "project": "genggam",
+   "check": "commit-type",
+   "message": "7 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 43bd7ff 'docs(roadmap): the three questions, applied to the'; 2cf4439 \"ci(guards): the push guard's read-back fix, the re\"; 31f4178 'Added Dev Container Folder'; 9803c3c 'ci(guards): the push guard goes back to the review'; fe2e59d 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "genggam",
+   "check": "issue-provenance",
+   "message": "3 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks Why later:"
+  },
+  {
+   "project": "genggam",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #3"
+  },
+  {
+   "project": "genggam",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "gotong",
+   "check": "commit-title",
+   "message": "11 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 667834f 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; d5ce5d6 \"ci(guards): the push guard's read-back fix, synced from patu\"; c95e671 'ci(guards): the push guard goes back to the reviewed ref' and 8 more"
+  },
+  {
+   "project": "gotong",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: d30eb43 \"chore(ci): the patuh gate pins a commit on patuh's\"; 667834f 'ci(guards): pin the identity guard at cetakan 0e3a'; d5ce5d6 \"ci(guards): the push guard's read-back fix, synced\"; c95e671 'ci(guards): the push guard goes back to the review'; c239d92 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "gotong",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "gotong",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 3 open issue(s): #1, #2, #3"
+  },
+  {
+   "project": "gotong",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "hackathonmerdeka.id",
+   "check": "commit-title",
+   "message": "4 of 7 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 06991ee \"ci(guards): the push guard's read-back fix, synced from patu\"; d609193 'ci(guards): the push guard goes back to the reviewed ref'; e6655ef 'ci(push): take the canonical push guard from patuh (a78da3a)' and 1 more"
+  },
+  {
+   "project": "hackathonmerdeka.id",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 06991ee \"ci(guards): the push guard's read-back fix, synced\"; d609193 'ci(guards): the push guard goes back to the review'; e6655ef 'ci(push): take the canonical push guard from patuh'; 31e2579 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "hackathonmerdeka.id",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "hackathonmerdeka.id",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "hackathonmerdeka.id",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "himpun",
+   "check": "commit-title",
+   "message": "27 of 32 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: a0838eb \"chore: record this run's coverage\"; 3917c70 'chore(record): format the coverage record the workflow wrote'; 9660f8b \"chore: record this run's coverage\" and 24 more"
+  },
+  {
+   "project": "himpun",
+   "check": "commit-type",
+   "message": "17 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a790fb1 \"chore(ci): the patuh gate pins a commit on patuh's\"; 3917c70 'chore(record): format the coverage record the work'; 4b05b93 'ci(guards): pin the identity guard at cetakan 0e3a'; 75c26da \"ci(guards): the push guard's read-back fix, synced\"; d97e122 'ci(guards): the push guard and its pin go back to '"
+  },
+  {
+   "project": "himpun",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "himpun",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 2 open issue(s): #2, #3"
+  },
+  {
+   "project": "himpun",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "irvan-putra",
+   "check": "commit-title",
+   "message": "4 of 7 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 73e5913 \"ci(guards): the push guard's read-back fix, synced from patu\"; 007e62e 'ci(guards): the push guard goes back to the reviewed ref'; ec133ae 'ci(push): take the canonical push guard from patuh (a78da3a)' and 1 more"
+  },
+  {
+   "project": "irvan-putra",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 73e5913 \"ci(guards): the push guard's read-back fix, synced\"; 007e62e 'ci(guards): the push guard goes back to the review'; ec133ae 'ci(push): take the canonical push guard from patuh'; c0f33a8 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "irvan-putra.github.io",
+   "check": "commit-title",
+   "message": "10 of 14 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: f8c954c 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; c0c7199 \"ci(guards): the push guard's read-back fix, synced from patu\"; 2a9a593 'ci(guards): the push guard goes back to the reviewed ref' and 7 more"
+  },
+  {
+   "project": "irvan-putra.github.io",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 4ceee0b \"chore(ci): the patuh gate pins a commit on patuh's\"; f8c954c 'ci(guards): pin the identity guard at cetakan 0e3a'; c0c7199 \"ci(guards): the push guard's read-back fix, synced\"; 2a9a593 'ci(guards): the push guard goes back to the review'; 49ba7a4 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "irvan-putra.github.io",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "irvan-putra.github.io",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "irvan-putra.github.io",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "jasa",
+   "check": "commit-title",
+   "message": "10 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 1c472f4 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 645c5df \"ci(guards): the push guard's read-back fix, synced from patu\"; 61b4206 'ci(guards): the push guard goes back to the reviewed ref' and 7 more"
+  },
+  {
+   "project": "jasa",
+   "check": "commit-type",
+   "message": "13 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 50781e7 \"chore(ci): the patuh gate pins a commit on patuh's\"; 1c472f4 'ci(guards): pin the identity guard at cetakan 0e3a'; 645c5df \"ci(guards): the push guard's read-back fix, synced\"; 61b4206 'ci(guards): the push guard goes back to the review'; 21825e9 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "jasa",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "jasa",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 2 open issue(s): #1, #2"
+  },
+  {
+   "project": "jasa",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label"
+  },
+  {
+   "project": "jejak",
+   "check": "commit-title",
+   "message": "11 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 279f9b6 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 3b37f44 \"ci(guards): the push guard's read-back fix, synced from patu\"; df78aa6 'ci(guards): the push guard goes back to the reviewed ref' and 8 more"
+  },
+  {
+   "project": "jejak",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: f28edfd \"chore(ci): the patuh gate pins a commit on patuh's\"; 279f9b6 'ci(guards): pin the identity guard at cetakan 0e3a'; 3b37f44 \"ci(guards): the push guard's read-back fix, synced\"; df78aa6 'ci(guards): the push guard goes back to the review'; 331acca 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "jejak",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "jejak",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 3 open issue(s): #1, #2, #3"
+  },
+  {
+   "project": "jejak",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "jin",
+   "check": "commit-title",
+   "message": "62 of 74 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: a46f907 \"chore: record this run's coverage\"; 7ad95fe \"chore: record this run's coverage\"; f1ae193 \"chore: record this run's coverage\" and 59 more"
+  },
+  {
+   "project": "jin",
+   "check": "commit-type",
+   "message": "36 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: d326df8 'chore(ci): the release gate pin names a commit pat'; 022c2f8 \"chore(ci): the patuh gate pins a commit on patuh's\"; 3752e43 'docs(roadmap): the three questions before the bot '; a9ebd09 'ci: the Mac job asks for macos-latest, because mac'; e146609 'ci: the untranslated runtime runs the menu drag to'"
+  },
+  {
+   "project": "jin",
+   "check": "fake-line",
+   "message": "3 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/jin/BotServiceStartTest.java, app/src/androidTest/java/com/vanipy/jin/MenuEntryTest.java, app/src/test/java/com/vanipy/jin/MainActivityOldAndroidTest.java"
+  },
+  {
+   "project": "jin",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks From:, Why later:, Follows: #N or Standalone: yes; #15 lacks Why later:; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes; #18 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "jin",
+   "check": "issue-recorded",
+   "message": "5 open issue(s) have no line in the roadmap: #13, #16, #17, #18, #19"
+  },
+  {
+   "project": "jin",
+   "check": "issue-type",
+   "message": "12 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #13 has no Type: line; #13 carries no reasoning label; #14 has no Type: line; #14 carries no reasoning label; #16 has no Type: line; #16 carries no reasoning label"
+  },
+  {
+   "project": "jumpa",
+   "check": "commit-title",
+   "message": "52 of 64 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 7d37268 \"chore: record this run's coverage\"; e3fcc6d \"chore: record this run's coverage\"; 6ec86e1 \"chore: record this run's coverage\" and 49 more"
+  },
+  {
+   "project": "jumpa",
+   "check": "commit-type",
+   "message": "26 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: fe617bc 'chore(ci): the release gate pin names a commit pat'; 49da8ff \"chore(ci): the patuh gate pins a commit on patuh's\"; fdc23b6 'fix(record): the record the run writes is formatte'; 8313da7 'chore(record): format the coverage record the work'; bd6a713 'ci(guards): pin the identity guard at cetakan 0e3a'"
+  },
+  {
+   "project": "jumpa",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 5b1e577 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:53+07:00, and irvan-putra/jumpa#11 was opened later at 2026-12-29T10:53:19+00:00"
+  },
+  {
+   "project": "jumpa",
+   "check": "issue-provenance",
+   "message": "6 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #12 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "jumpa",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #9, #10, #11, #12"
+  },
+  {
+   "project": "jumpa",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #7 has no Type: line; #7 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "kaca",
+   "check": "commit-title",
+   "message": "10 of 14 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 46159ad 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 58ef505 \"ci(guards): the push guard's read-back fix, synced from patu\"; 7c135b0 'ci(guards): the push guard goes back to the reviewed ref' and 7 more"
+  },
+  {
+   "project": "kaca",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 0be8c95 \"chore(ci): the patuh gate pins a commit on patuh's\"; 46159ad 'ci(guards): pin the identity guard at cetakan 0e3a'; 58ef505 \"ci(guards): the push guard's read-back fix, synced\"; 7c135b0 'ci(guards): the push guard goes back to the review'; 565f0a3 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "kaca",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kaca",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "kaca",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "kaidah",
+   "check": "commit-title",
+   "message": "5 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 7fd3034 \"ci(guards): the push guard's read-back fix, synced from patu\"; 90cd129 'ci(guards): the push guard goes back to the reviewed ref'; eb536b8 'ci(push): take the canonical push guard from patuh (a78da3a)' and 2 more"
+  },
+  {
+   "project": "kaidah",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7fd3034 \"ci(guards): the push guard's read-back fix, synced\"; 90cd129 'ci(guards): the push guard goes back to the review'; eb536b8 'ci(push): take the canonical push guard from patuh'; 2ffdb65 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "kaidah",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kaidah",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "kaidah",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "kaji",
+   "check": "commit-title",
+   "message": "171 of 216 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e912107 'docs: a page on Skyline Map, a Cities: Skylines city read as'; bb3cac0 'docs: a page on what it takes to make a wish come true'; 1a50476 'docs(software-factory): the three skills she says are enough' and 168 more"
+  },
+  {
+   "project": "kaji",
+   "check": "commit-type",
+   "message": "123 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 5b65738 \"chore(ci): the patuh gate pins a commit on patuh's\"; 1a50476 'docs(software-factory): the three skills she says '; a6049bb 'docs(compiler-joke): the unaudited cryptography is'; 6b383c0 'docs(index): the Sonata page on the index, dated f'; 12bc3f6 'docs(sonata): what Sonata is, what it is built on,'"
+  },
+  {
+   "project": "kaji",
+   "check": "issue-first",
+   "message": "2 commit(s) whose issue was opened after them: bd4c904 'chore(bombadil): the crawl walks the accessibility' was authored 2026-12-28T11:08:15+07:00, and irvan-putra/kaji#30 was opened later at 2026-12-28T15:47:55+00:00; 800fcaa 'docs: four coverage decisions no test can settle, ' was authored 2026-12-27T13:57:00+07:00, and irvan-putra/kaji#24 was opened later at 2026-12-27T06:59:01+00:00"
+  },
+  {
+   "project": "kaji",
+   "check": "issue-provenance",
+   "message": "13 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #23 lacks From:, Why later:, Follows: #N or Standalone: yes; #24 lacks From:, Why later:, Follows: #N or Standalone: yes; #27 lacks Follows: #N or Standalone: yes; #28 lacks Follows: #N or Standalone: yes; #29 lacks Follows: #N or Standalone: yes; #30 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kaji",
+   "check": "issue-recorded",
+   "message": "13 open issue(s) have no line in the roadmap: #21, #23, #24, #25, #27, #28, #29, #30, #31, #32 and 3 more"
+  },
+  {
+   "project": "kaji",
+   "check": "issue-type",
+   "message": "15 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #21 carries no reasoning label; #23 has no Type: line; #23 carries no reasoning label; #24 has no Type: line; #24 carries no reasoning label; #25 has no Type: line"
+  },
+  {
+   "project": "kapan",
+   "check": "commit-title",
+   "message": "38 of 54 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 5e542fd 'fix(record): the record the run writes is formatted, and one'; 23f4a63 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 046d860 \"ci(guards): the push guard's read-back fix, synced from patu\" and 35 more"
+  },
+  {
+   "project": "kapan",
+   "check": "commit-type",
+   "message": "27 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a132041 'chore(ci): the release gate pin names a commit pat'; 2979a65 \"chore(ci): the patuh gate pins a commit on patuh's\"; 5e542fd 'fix(record): the record the run writes is formatte'; 23f4a63 'ci(guards): pin the identity guard at cetakan 0e3a'; 046d860 \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "kapan",
+   "check": "fake-line",
+   "message": "1 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/kapan/CountdownNotificationDeviceTest.java"
+  },
+  {
+   "project": "kapan",
+   "check": "issue-provenance",
+   "message": "4 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kapan",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #7, #8, #9, #10"
+  },
+  {
+   "project": "kapan",
+   "check": "issue-type",
+   "message": "9 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line"
+  },
+  {
+   "project": "kawung",
+   "check": "commit-title",
+   "message": "5 of 6 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: ab1fb7d 'docs: the roadmap, one issue per item, and the build decisio'; c0ccb1f 'docs: the name is kawung, chosen with the collisions known'; 9b6a63c 'docs: the tools measure marks, not layouts' and 2 more"
+  },
+  {
+   "project": "kawung",
+   "check": "commit-type",
+   "message": "1 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 324eda4 'feat: the design measuring tools, and the proof th'"
+  },
+  {
+   "project": "kawung",
+   "check": "conventions-doc",
+   "message": "no CONTRIBUTING.md, so the conventions have nowhere to live here"
+  },
+  {
+   "project": "kawung",
+   "check": "issue-provenance",
+   "message": "11 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes; #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kawung",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #11"
+  },
+  {
+   "project": "kawung",
+   "check": "issue-type",
+   "message": "21 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label; #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "kemas",
+   "check": "commit-title",
+   "message": "48 of 76 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: de86273 'ci: the gate is its own workflow, so the site deploy waits o'; fafe899 'ci: the coverage figure is recorded even when the run is red'; 5e4d193 'ci(guards): pin the identity guard at cetakan 0e3a3ed' and 45 more"
+  },
+  {
+   "project": "kemas",
+   "check": "commit-type",
+   "message": "30 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: be64e84 \"chore(ci): the patuh gate pins a commit on patuh's\"; de86273 'ci: the gate is its own workflow, so the site depl'; fafe899 'ci: the coverage figure is recorded even when the '; 5e4d193 'ci(guards): pin the identity guard at cetakan 0e3a'; 217639f 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "kemas",
+   "check": "fake-line",
+   "message": "2 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/kemas/CaptureInstrumentedTest.kt, app/src/androidTest/java/com/vanipy/kemas/ClutterCounterInstrumentedTest.kt"
+  },
+  {
+   "project": "kemas",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: c210543 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:58+07:00, and irvan-putra/kemas#11 was opened later at 2026-12-29T10:52:35+00:00"
+  },
+  {
+   "project": "kemas",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #12 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kemas",
+   "check": "issue-recorded",
+   "message": "5 open issue(s) have no line in the roadmap: #8, #9, #10, #11, #12"
+  },
+  {
+   "project": "kemas",
+   "check": "issue-type",
+   "message": "12 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label"
+  },
+  {
+   "project": "kembang",
+   "check": "commit-title",
+   "message": "10 of 16 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 4dfc590 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 04e212a \"ci(guards): the push guard's read-back fix, synced from patu\"; 49a0aa7 'ci(guards): the push guard goes back to the reviewed ref' and 7 more"
+  },
+  {
+   "project": "kembang",
+   "check": "commit-type",
+   "message": "12 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 30f8ebd \"chore(ci): the patuh gate pins a commit on patuh's\"; bf0db18 'docs(roadmap): the three questions before the scaf'; 4dfc590 'ci(guards): pin the identity guard at cetakan 0e3a'; 04e212a \"ci(guards): the push guard's read-back fix, synced\"; 49a0aa7 'ci(guards): the push guard goes back to the review'"
+  },
+  {
+   "project": "kembang",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: f3708c3 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:56:59+07:00, and irvan-putra/kembang#11 was opened later at 2026-12-29T09:51:46+00:00"
+  },
+  {
+   "project": "kembang",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #9 lacks Why later:; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kembang",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #11"
+  },
+  {
+   "project": "kembang",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #11 has no Type: line; #11 carries no reasoning label"
+  },
+  {
+   "project": "kenong",
+   "check": "commit-title",
+   "message": "9 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: a2d28e5 \"chore: record this run's coverage\"; 7902b50 'chore(record): format the coverage record the workflow wrote'; ae18374 'fix(record): the record the run writes is formatted, and one' and 6 more"
+  },
+  {
+   "project": "kenong",
+   "check": "commit-type",
+   "message": "9 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 9d70e4a 'docs(roadmap): the three questions before the queu'; 7902b50 'chore(record): format the coverage record the work'; ae18374 'fix(record): the record the run writes is formatte'; 5b627a6 \"ci(guards): the push guard's read-back fix, synced\"; 3a0b7c0 'ci(guards): the push guard goes back to the review'"
+  },
+  {
+   "project": "kenong",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 83d9181 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:00+07:00, and irvan-putra/kenong#11 was opened later at 2026-12-29T11:05:16+00:00"
+  },
+  {
+   "project": "kenong",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #10 lacks Why later:; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kenong",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #11"
+  },
+  {
+   "project": "kenong",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #11 has no Type: line; #11 carries no reasoning label"
+  },
+  {
+   "project": "kokok",
+   "check": "commit-title",
+   "message": "186 of 200 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 87c3af0 'release: the alarm feed waits on build for the same commit'; c7cacb0 'ci: the gate is its own workflow, so the site deploy waits o'; 08bb449 'ci(guards): pin the identity guard at cetakan 0e3a3ed' and 183 more"
+  },
+  {
+   "project": "kokok",
+   "check": "commit-type",
+   "message": "175 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 06a1878 'chore(ci): the release gate pin names a commit pat'; 7851dbb \"chore(ci): the patuh gate pins a commit on patuh's\"; 87c3af0 'release: the alarm feed waits on build for the sam'; c7cacb0 'ci: the gate is its own workflow, so the site depl'; 08bb449 'ci(guards): pin the identity guard at cetakan 0e3a'"
+  },
+  {
+   "project": "kokok",
+   "check": "fake-line",
+   "message": "5 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/kokok/MainActivitySleepDeviceTest.kt, app/src/androidTest/java/com/vanipy/kokok/NightNoiseServiceDeviceTest.kt, app/src/androidTest/java/com/vanipy/kokok/ScreenShotDeviceTest.kt, app/src/androidTest/java/com/vanipy/kokok/SleepMonitoringDeviceTest.kt, app/src/androidTest/java/com/vanipy/kokok/YamnetSnoreClassifierTest.kt"
+  },
+  {
+   "project": "kokok",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 0cf2b97 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:01+07:00, and irvan-putra/kokok#11 was opened later at 2026-12-29T09:11:45+00:00"
+  },
+  {
+   "project": "kokok",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #12 lacks From:, Why later:, Follows: #N or Standalone: yes; #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kokok",
+   "check": "issue-recorded",
+   "message": "6 open issue(s) have no line in the roadmap: #7, #11, #12, #13, #14, #15"
+  },
+  {
+   "project": "kokok",
+   "check": "issue-type",
+   "message": "12 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #11 has no Type: line; #11 carries no reasoning label; #12 has no Type: line; #12 carries no reasoning label"
+  },
+  {
+   "project": "kostum",
+   "check": "commit-title",
+   "message": "12 of 17 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 372cfea 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; dee7bda \"ci(guards): the push guard's read-back fix, synced from patu\"; 4bd0c8f 'ci(guards): the push guard and its pin go back to the review' and 9 more"
+  },
+  {
+   "project": "kostum",
+   "check": "commit-type",
+   "message": "15 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: d1a5110 \"chore(ci): the patuh gate pins a commit on patuh's\"; 372cfea 'ci(guards): pin the identity guard at cetakan 0e3a'; dee7bda \"ci(guards): the push guard's read-back fix, synced\"; 4bd0c8f 'ci(guards): the push guard and its pin go back to '; 9569c4c 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "kostum",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kostum",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #1"
+  },
+  {
+   "project": "kostum",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "kunjung",
+   "check": "commit-title",
+   "message": "12 of 16 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 959761b 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 380a4c8 \"ci(guards): the push guard's read-back fix, synced from patu\"; d6be096 'ci(guards): the push guard and its pin go back to the review' and 9 more"
+  },
+  {
+   "project": "kunjung",
+   "check": "commit-type",
+   "message": "1 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: eaec739 \"chore(ci): the patuh gate pins a commit on patuh's\""
+  },
+  {
+   "project": "kunjung",
+   "check": "commit-type",
+   "message": "1 of 2 repositories have a commit with no kind in its subject"
+  },
+  {
+   "project": "kunjung",
+   "check": "commit-type",
+   "message": "12 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: eaec739 \"chore(ci): the patuh gate pins a commit on patuh's\"; 959761b 'ci(guards): pin the identity guard at cetakan 0e3a'; 380a4c8 \"ci(guards): the push guard's read-back fix, synced\"; d6be096 'ci(guards): the push guard and its pin go back to '; 93d30b9 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "kunjung",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "kunjung",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 2 open issue(s): #1, #2"
+  },
+  {
+   "project": "kunjung",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label"
+  },
+  {
+   "project": "masak",
+   "check": "commit-title",
+   "message": "40 of 45 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 0138f35 \"chore: record this run's coverage\"; 5cdc788 \"chore: record this run's coverage\"; 7cfd144 'ci(guards): pin the identity guard at cetakan 0e3a3ed' and 37 more"
+  },
+  {
+   "project": "masak",
+   "check": "commit-type",
+   "message": "22 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 8fb9c57 \"chore(ci): the patuh gate pins a commit on patuh's\"; 7cfd144 'ci(guards): pin the identity guard at cetakan 0e3a'; 6c5bc3c 'chore(record): format the coverage record the work'; de96802 \"ci(guards): the push guard's read-back fix, synced\"; d81824b 'ci(guards): the push guard and its pin go back to '"
+  },
+  {
+   "project": "masak",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "masak",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #7, #8"
+  },
+  {
+   "project": "masak",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "menit",
+   "check": "commit-title",
+   "message": "35 of 48 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 168b938 \"chore: record this run's coverage\"; fb6e243 \"chore: record this run's coverage\"; fe79678 \"chore: record this run's coverage\" and 32 more"
+  },
+  {
+   "project": "menit",
+   "check": "commit-type",
+   "message": "27 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7bf6ad1 \"chore(ci): the patuh gate pins a commit on patuh's\"; 3189114 'docs(roadmap): the three questions, about the time'; 439bf81 'ci(guards): pin the identity guard at cetakan 0e3a'; 2879463 'fix(record): the record the run writes is formatte'; f56a200 'chore(record): format the coverage record the work'"
+  },
+  {
+   "project": "menit",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 6b1082b 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:06+07:00, and irvan-putra/menit#11 was opened later at 2026-12-26T16:29:45+00:00"
+  },
+  {
+   "project": "menit",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #12 lacks From:, Why later:, Follows: #N or Standalone: yes; #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks Why later:; #15 lacks Why later:; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "menit",
+   "check": "issue-recorded",
+   "message": "5 open issue(s) have no line in the roadmap: #12, #14, #16, #17, #18"
+  },
+  {
+   "project": "menit",
+   "check": "issue-type",
+   "message": "11 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #11 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #12 has no Type: line; #12 carries no reasoning label; #13 has no Type: line; #13 carries no reasoning label; #16 has no Type: line"
+  },
+  {
+   "project": "mimpi",
+   "check": "commit-title",
+   "message": "11 of 15 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 883ad35 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 357c113 \"ci(guards): the push guard's read-back fix, synced from patu\"; cc973f0 'ci(guards): the push guard goes back to the reviewed ref' and 8 more"
+  },
+  {
+   "project": "mimpi",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7fb5fc3 \"chore(ci): the patuh gate pins a commit on patuh's\"; 883ad35 'ci(guards): pin the identity guard at cetakan 0e3a'; 357c113 \"ci(guards): the push guard's read-back fix, synced\"; cc973f0 'ci(guards): the push guard goes back to the review'; b0cfd7b 'ci(push): take the canonical push guard from patuh'"
+  },
+  {
+   "project": "mimpi",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "mimpi",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 3 open issue(s): #2, #3, #4"
+  },
+  {
+   "project": "mimpi",
+   "check": "issue-type",
+   "message": "5 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #3 has no Type: line; #3 carries no reasoning label; #4 has no Type: line; #4 carries no reasoning label"
+  },
+  {
+   "project": "munyuk",
+   "check": "commit-title",
+   "message": "34 of 45 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 50b1d21 \"chore: record this run's unit coverage\"; c38f8d4 \"chore: record this run's coverage\"; 9b482d9 \"chore: record this run's unit coverage\" and 31 more"
+  },
+  {
+   "project": "munyuk",
+   "check": "commit-type",
+   "message": "24 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: c066c5a \"chore(ci): the patuh gate pins a commit on patuh's\"; 04a8c3e 'release: test the tagged commit before anything is'; a46d609 'ci: record the unit coverage point the gate verifi'; 02e93de 'ci: record the browser coverage point, red or gree'; 5571f37 'ci(guards): pin the identity guard at cetakan 0e3a'"
+  },
+  {
+   "project": "munyuk",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes; #18 lacks From:, Why later:, Follows: #N or Standalone: yes; #19 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "munyuk",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #16, #17, #18, #19"
+  },
+  {
+   "project": "munyuk",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #13 has no Type: line; #13 carries no reasoning label; #16 has no Type: line; #16 carries no reasoning label; #17 has no Type: line; #17 carries no reasoning label"
+  },
+  {
+   "project": "nada",
+   "check": "commit-title",
+   "message": "51 of 67 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 0fef461 \"chore: record this run's coverage\"; cd1566a \"chore: record this run's coverage\"; f74a1d0 \"chore: record this run's coverage\" and 48 more"
+  },
+  {
+   "project": "nada",
+   "check": "commit-type",
+   "message": "25 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: cb7cd18 'chore(ci): the release gate pin names a commit pat'; 7d8d2ae \"chore(ci): the patuh gate pins a commit on patuh's\"; 67a11ee 'ci(guards): pin the identity guard at cetakan 0e3a'; 93b3a3c 'fix(record): the record the run writes is formatte'; db86b31 'chore(record): format the coverage record the work'"
+  },
+  {
+   "project": "nada",
+   "check": "fake-line",
+   "message": "1 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/nada/WebViewSmokeTest.kt"
+  },
+  {
+   "project": "nada",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 83728a6 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:10+07:00, and irvan-putra/nada#11 was opened later at 2026-12-29T10:58:25+00:00"
+  },
+  {
+   "project": "nada",
+   "check": "issue-provenance",
+   "message": "6 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "nada",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #8, #9, #10, #11"
+  },
+  {
+   "project": "nada",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label"
+  },
+  {
+   "project": "naga",
+   "check": "commit-title",
+   "message": "8 of 13 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: bd88c46 \"ci(guards): the push guard's read-back fix, synced from patu\"; b1bb56d 'ci(guards): the push guard goes back to the reviewed ref'; 2f8d241 'ci(push): take the canonical push guard from patuh (a78da3a)' and 5 more"
+  },
+  {
+   "project": "naga",
+   "check": "commit-type",
+   "message": "7 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 669d09e 'docs(roadmap): the three questions, one per demo ('; bd88c46 \"ci(guards): the push guard's read-back fix, synced\"; b1bb56d 'ci(guards): the push guard goes back to the review'; 2f8d241 'ci(push): take the canonical push guard from patuh'; b76d864 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "naga",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks Why later:"
+  },
+  {
+   "project": "naga",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "naung",
+   "check": "commit-identity",
+   "message": "author Irvan Putra <irvan@users.noreply.github.com> on 2 of 281 commits (newest 8d00f5a, 2026-12-27T16:40:04+07:00, on main, origin): the maintainer's own name, and the maintainer is not a contributor of his own repository, so recording it in CONTRIBUTORS does not make it somebody's; rewrite these commits to irvan.putra@gmail.com, irvan-putra@users.noreply.github.com, or record the address in this repository's CONTRIBUTORS with the reason it belongs to somebody"
+  },
+  {
+   "project": "naung",
+   "check": "commit-title",
+   "message": "74 of 80 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: cb785ca \"chore: record this run's coverage\"; 5e16bb7 \"chore: record this run's coverage\"; 40e6bf5 \"chore: record this run's coverage\" and 71 more"
+  },
+  {
+   "project": "naung",
+   "check": "commit-type",
+   "message": "46 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 992c18f \"chore(ci): the patuh gate pins a commit on patuh's\"; 71d9d74 \"ci: record this run's coverage, red or green\"; a89ddf6 'coverage: reshape the reply and reconcile paths, a'; 6904597 'tests: the resend proof makes its own peer account'; a505e85 'uptime: a deleted project is closed, not failing'"
+  },
+  {
+   "project": "naung",
+   "check": "issue-provenance",
+   "message": "4 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "naung",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #3, #4, #5, #6"
+  },
+  {
+   "project": "naung",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label; #4 has no Type: line; #4 carries no reasoning label"
+  },
+  {
+   "project": "onda",
+   "check": "commit-title",
+   "message": "48 of 60 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e17ceb8 \"chore: record this run's coverage\"; cf7d508 \"chore: record this run's coverage\"; 8068e34 \"chore: record this run's coverage\" and 45 more"
+  },
+  {
+   "project": "onda",
+   "check": "commit-type",
+   "message": "26 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 634ed9d \"chore(ci): the patuh gate pins a commit on patuh's\"; b7dfb94 'docs(roadmap): the three questions before another '; e382741 'ci: drop the local coverage step, whose subcommand'; cce22c7 'ci: the gate reads the report in its own workflow,'; ea998a2 'ci(guards): pin the identity guard at cetakan 0e3a'"
+  },
+  {
+   "project": "onda",
+   "check": "fake-line",
+   "message": "1 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/onda/ModelInferenceTest.java"
+  },
+  {
+   "project": "onda",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 0c22b6e 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:13+07:00, and irvan-putra/onda#11 was opened later at 2026-12-29T10:58:18+00:00"
+  },
+  {
+   "project": "onda",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks Why later:; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "onda",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #9, #10, #11"
+  },
+  {
+   "project": "onda",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #7 has no Type: line; #7 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "pangkas",
+   "check": "commit-title",
+   "message": "15 of 19 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 7fb3807 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 03cd06f \"ci(guards): the push guard's read-back fix, synced from patu\"; 71a9228 'ci(guards): the push guard and its pin go back to the review' and 12 more"
+  },
+  {
+   "project": "pangkas",
+   "check": "commit-type",
+   "message": "15 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 408defa \"chore(ci): the patuh gate pins a commit on patuh's\"; 7fb3807 'ci(guards): pin the identity guard at cetakan 0e3a'; 03cd06f \"ci(guards): the push guard's read-back fix, synced\"; 71a9228 'ci(guards): the push guard and its pin go back to '; 0dedf73 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "pangkas",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "pangkas",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #9, #10"
+  },
+  {
+   "project": "pangkas",
+   "check": "issue-type",
+   "message": "6 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "patuh",
+   "check": "commit-identity",
+   "message": "committer Instinct Agent <agent@instinct.com> on 1 of 537 commits (newest 3a22f61, 2026-12-27T00:47:35+07:00, on ci/push-head): an address nobody here owns: not one of the owner's verified addresses, not recorded in this repository's CONTRIBUTORS, not a bot; rewrite these commits to irvan.putra@gmail.com, irvan-putra@users.noreply.github.com, or record the address in this repository's CONTRIBUTORS with the reason it belongs to somebody"
+  },
+  {
+   "project": "patuh",
+   "check": "commit-title",
+   "message": "158 of 279 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 6ccdd56 \"chore: record this run's coverage\"; 48cde90 \"chore: record this run's coverage\"; 6eff243 \"chore: record this run's coverage\" and 155 more"
+  },
+  {
+   "project": "patuh",
+   "check": "commit-type",
+   "message": "186 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: bb9285a 'chore(ci): the consistency check reads the referen'; a48d47d 'chore(ci): the record commit names the issue it se'; 8e9e318 'ci: make site/ before writing the last-check file'; 19fe304 'ci: fix the pages workflow I broke, and read the l'; 62e0c9a \"ci: patuh's own branch coverage back to 100, and t\""
+  },
+  {
+   "project": "patuh",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: cc15d73 \"bug: the release gate's checker ref is a commit th\" was authored 2026-12-29T16:08:52+07:00, and irvan-putra/patuh#28 was opened later at 2026-12-29T09:09:09+00:00"
+  },
+  {
+   "project": "patuh",
+   "check": "issue-provenance",
+   "message": "19 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #12 lacks Why later:; #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks From:, Why later:, Follows: #N or Standalone: yes; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes; #18 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "patuh",
+   "check": "issue-recorded",
+   "message": "18 open issue(s) have no line in the roadmap: #12, #13, #16, #17, #18, #19, #20, #21, #22, #23 and 8 more"
+  },
+  {
+   "project": "patuh",
+   "check": "issue-type",
+   "message": "36 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #13 has no Type: line; #13 carries no reasoning label; #14 has no Type: line; #14 carries no reasoning label; #16 has no Type: line; #16 carries no reasoning label"
+  },
+  {
+   "project": "petak",
+   "check": "ai-declaration",
+   "message": "AI-DECLARATION.md missing or unreadable: HTTP Error 404: Not Found"
+  },
+  {
+   "project": "picu",
+   "check": "commit-title",
+   "message": "9 of 13 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 13b58a5 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; d54b01f \"ci(guards): the push guard's read-back fix, synced from patu\"; 12000c4 'Sync the ruff-clean push guard and move the patuh pin to pat' and 6 more"
+  },
+  {
+   "project": "picu",
+   "check": "commit-type",
+   "message": "9 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: daba166 \"chore(ci): the patuh gate pins a commit on patuh's\"; 13b58a5 'ci(guards): pin the identity guard at cetakan 0e3a'; d54b01f \"ci(guards): the push guard's read-back fix, synced\"; 12000c4 'Sync the ruff-clean push guard and move the patuh '; 87a59eb 'Move the patuh gate pin to patuh 45555ef'"
+  },
+  {
+   "project": "picu",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes; #2 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "picu",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 2 open issue(s): #1, #2"
+  },
+  {
+   "project": "picu",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label; #2 has no Type: line; #2 carries no reasoning label"
+  },
+  {
+   "project": "pustaka",
+   "check": "commit-title",
+   "message": "9 of 14 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: ba934b8 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 2caa477 \"ci(guards): the push guard's read-back fix, synced from patu\"; bab92e2 'Sync the ruff-clean push guard and move the patuh pin to pat' and 6 more"
+  },
+  {
+   "project": "pustaka",
+   "check": "commit-type",
+   "message": "11 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 498bae9 \"chore(ci): the patuh gate pins a commit on patuh's\"; ba934b8 'ci(guards): pin the identity guard at cetakan 0e3a'; 2caa477 \"ci(guards): the push guard's read-back fix, synced\"; bab92e2 'Sync the ruff-clean push guard and move the patuh '; 02a00aa 'Move the patuh gate pin to patuh 45555ef'"
+  },
+  {
+   "project": "pustaka",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "pustaka",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "pustaka",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "sabet",
+   "check": "commit-title",
+   "message": "24 of 29 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: aa23549 'feature: the mascot is Sabet, the stone'; c465102 'feature: sudden death ramps the window instead of ending on '; 7630b87 'Bot tuning: the four dials in named constants' and 21 more"
+  },
+  {
+   "project": "sabet",
+   "check": "commit-type",
+   "message": "22 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7630b87 'Bot tuning: the four dials in named constants'; 0a69066 'game: thirty-second rounds, a race bar, a countdow'; 3bef16a 'ui: the room screen fits the frame it is drawn in'; f1f7fc9 \"sabet: a monster's chip sits clear of the board\"; f7b7e54 'sabet: the role label stays on one line at phone w'"
+  },
+  {
+   "project": "sabet",
+   "check": "conventions-doc",
+   "message": "no CONTRIBUTING.md, so the conventions have nowhere to live here"
+  },
+  {
+   "project": "sabet",
+   "check": "issue-first",
+   "message": "3 commit(s) whose issue was opened after them: 0ea4cab \"bug: the guest's countdown follows the host's numb\" was authored 2026-12-28T17:03:41+07:00, and irvan-putra/sabet#4 was opened later at 2026-12-28T15:49:53+00:00; 236b79b 'feature: the host-left notice is drawn in the lobb' was authored 2026-12-28T16:58:31+07:00, and irvan-putra/sabet#3 was opened later at 2026-12-28T15:42:12+00:00; 1f19877 'docs: every place the old sixty appeared now says ' was authored 2026-12-28T16:25:47+07:00, and irvan-putra/sabet#2 was opened later at 2026-12-28T09:42:18+00:00"
+  },
+  {
+   "project": "sabet",
+   "check": "issue-provenance",
+   "message": "4 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes; #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sabet",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 4 open issue(s): #1, #2, #3, #4"
+  },
+  {
+   "project": "sabet",
+   "check": "issue-type",
+   "message": "7 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label; #2 has no Type: line; #2 carries no reasoning label; #3 carries no reasoning label; #4 has no Type: line"
+  },
+  {
+   "project": "sahut",
+   "check": "commit-title",
+   "message": "59 of 87 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: c18b0b4 'stage: the clamp as one expression, so the floor is counted'; 12a23c2 'coverage driver: the stage in a box too small for its tiles,'; 800ba4c 'coverage driver: the player with none of its optional callba' and 56 more"
+  },
+  {
+   "project": "sahut",
+   "check": "commit-type",
+   "message": "55 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 1f4a35b \"chore(ci): the patuh gate pins a commit on patuh's\"; c18b0b4 'stage: the clamp as one expression, so the floor i'; 12a23c2 'coverage driver: the stage in a box too small for '; 800ba4c 'coverage driver: the player with none of its optio'; c792a61 \"import: store the record, not the model's turn, so\""
+  },
+  {
+   "project": "sahut",
+   "check": "issue-provenance",
+   "message": "12 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #19 lacks From:, Why later:, Follows: #N or Standalone: yes; #20 lacks From:, Why later:, Follows: #N or Standalone: yes; #21 lacks From:, Why later:, Follows: #N or Standalone: yes; #23 lacks From:, Why later:, Follows: #N or Standalone: yes; #25 lacks From:, Why later:, Follows: #N or Standalone: yes; #26 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sahut",
+   "check": "issue-recorded",
+   "message": "12 open issue(s) have no line in the roadmap: #19, #20, #22, #23, #25, #26, #27, #28, #29, #30 and 2 more"
+  },
+  {
+   "project": "sahut",
+   "check": "issue-type",
+   "message": "26 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #19 has no Type: line; #19 carries no reasoning label; #20 has no Type: line; #20 carries no reasoning label; #21 has no Type: line; #21 carries no reasoning label"
+  },
+  {
+   "project": "saku",
+   "check": "commit-title",
+   "message": "34 of 47 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 232cd49 'ci: the gate reads the report in its own workflow, so the de'; 613756c 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; fb5ef82 'fix(record): the record the run writes is formatted, and one' and 31 more"
+  },
+  {
+   "project": "saku",
+   "check": "commit-type",
+   "message": "30 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 951a670 \"chore(ci): the patuh gate pins a commit on patuh's\"; 232cd49 'ci: the gate reads the report in its own workflow,'; 613756c 'ci(guards): pin the identity guard at cetakan 0e3a'; fb5ef82 'fix(record): the record the run writes is formatte'; 2b608ff \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "saku",
+   "check": "fake-line",
+   "message": "4 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/saku/sync/SyncApplierInstrumentedTest.kt, app/src/androidTest/java/com/vanipy/saku/sync/SyncInstrumentedTest.kt, prototypes/keepassdx-local-vault/androidTest/LocalVaultStoreAndroidTest.kt, prototypes/keepassdx-local-vault/androidTest/SyncPayloadAndroidTest.kt"
+  },
+  {
+   "project": "saku",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 7c9bf9d 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:22+07:00, and irvan-putra/saku#11 was opened later at 2026-12-29T10:58:50+00:00"
+  },
+  {
+   "project": "saku",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks Why later:; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "saku",
+   "check": "issue-recorded",
+   "message": "5 open issue(s) have no line in the roadmap: #7, #8, #9, #10, #11"
+  },
+  {
+   "project": "saku",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label"
+  },
+  {
+   "project": "sambung",
+   "check": "commit-title",
+   "message": "35 of 50 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 53800d3 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 8a99d41 'fix(record): the record the run writes is formatted, and one'; d2cbaf3 \"ci(guards): the push guard's read-back fix, synced from patu\" and 32 more"
+  },
+  {
+   "project": "sambung",
+   "check": "commit-type",
+   "message": "30 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: de3246b 'chore(ci): the release gate pin names a commit pat'; c4a558d \"chore(ci): the patuh gate pins a commit on patuh's\"; 4c21912 'docs(roadmap): the three questions before a brief '; 53800d3 'ci(guards): pin the identity guard at cetakan 0e3a'; 8a99d41 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "sambung",
+   "check": "fake-line",
+   "message": "1 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/sambung/SambungFlowTest.kt"
+  },
+  {
+   "project": "sambung",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #5 lacks Why later:; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sambung",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #6, #7, #8, #9"
+  },
+  {
+   "project": "sambung",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "sanggup",
+   "check": "commit-title",
+   "message": "66 of 95 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: d97bb45 'feat: end every path at the real credential and the real com'; a615655 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 467f0ed 'fix(record): the record the run writes is formatted, and one' and 63 more"
+  },
+  {
+   "project": "sanggup",
+   "check": "commit-type",
+   "message": "52 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: c181ab5 'chore(ci): the release gate pin names a commit pat'; 346cfd9 \"chore(ci): the patuh gate pins a commit on patuh's\"; d97bb45 'feat: end every path at the real credential and th'; a615655 'ci(guards): pin the identity guard at cetakan 0e3a'; 467f0ed 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "sanggup",
+   "check": "fake-line",
+   "message": "1 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/sanggup/WidgetHostTest.kt"
+  },
+  {
+   "project": "sanggup",
+   "check": "issue-first",
+   "message": "2 commit(s) whose issue was opened after them: b196c11 'feature: Collect coverage from the browser run the' was authored 2026-12-26T13:27:50+07:00, and irvan-putra/sanggup#46 was opened later at 2026-12-26T06:27:53+00:00; 78cc3e0 'docs: Record the open issues in the roadmap (#46)' was authored 2026-12-26T10:48:08+07:00, and irvan-putra/sanggup#46 was opened later at 2026-12-26T06:27:53+00:00"
+  },
+  {
+   "project": "sanggup",
+   "check": "issue-provenance",
+   "message": "14 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #47 lacks From:, Why later:, Follows: #N or Standalone: yes; #48 lacks From:, Why later:, Follows: #N or Standalone: yes; #49 lacks From:, Why later:, Follows: #N or Standalone: yes; #50 lacks Why later:; #51 lacks From:, Why later:, Follows: #N or Standalone: yes; #53 lacks Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sanggup",
+   "check": "issue-recorded",
+   "message": "8 open issue(s) have no line in the roadmap: #47, #49, #50, #51, #58, #59, #60, #61"
+  },
+  {
+   "project": "sanggup",
+   "check": "issue-type",
+   "message": "16 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #47 has no Type: line; #47 carries no reasoning label; #48 has no Type: line; #48 carries no reasoning label; #49 has no Type: line; #49 carries no reasoning label"
+  },
+  {
+   "project": "sapa",
+   "check": "commit-title",
+   "message": "87 of 97 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 6998feb 'ci: the gate is its own workflow, so the site deploy waits o'; adf1212 'ci: the coverage figure is recorded even when the run is red'; fb3f801 'ci(guards): pin the identity guard at cetakan 0e3a3ed' and 84 more"
+  },
+  {
+   "project": "sapa",
+   "check": "commit-type",
+   "message": "75 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 4ab3d03 \"chore(ci): the patuh gate pins a commit on patuh's\"; 6998feb 'ci: the gate is its own workflow, so the site depl'; adf1212 'ci: the coverage figure is recorded even when the '; fb3f801 'ci(guards): pin the identity guard at cetakan 0e3a'; 02a5354 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "sapa",
+   "check": "fake-line",
+   "message": "3 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/sapa/CounterAndModelPanelDeviceTest.java, app/src/androidTest/java/com/vanipy/sapa/KeyVaultDeviceTest.java, app/src/androidTest/java/com/vanipy/sapa/OnnxPoseModelDeviceTest.java"
+  },
+  {
+   "project": "sapa",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks Why later:; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sapa",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #6, #7, #8"
+  },
+  {
+   "project": "sapa",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label"
+  },
+  {
+   "project": "semestanya",
+   "check": "commit-title",
+   "message": "49 of 62 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 4182e02 \"chore: record this run's coverage\"; 870674e \"chore: record this run's coverage\"; e4c008e \"chore: record this run's coverage\" and 46 more"
+  },
+  {
+   "project": "semestanya",
+   "check": "commit-type",
+   "message": "23 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 79aee72 \"chore(ci): the patuh gate pins a commit on patuh's\"; b3433b7 'ci(guards): pin the identity guard at cetakan 0e3a'; 875a97a 'fix(record): the record the run writes is formatte'; 173a06c 'chore(record): format the coverage record the work'; 068b8f1 \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "semestanya",
+   "check": "issue-provenance",
+   "message": "3 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "semestanya",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #2, #3, #4"
+  },
+  {
+   "project": "semestanya",
+   "check": "issue-type",
+   "message": "6 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label; #4 has no Type: line; #4 carries no reasoning label"
+  },
+  {
+   "project": "simak",
+   "check": "commit-title",
+   "message": "69 of 81 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: fb565cb \"chore: record this run's coverage\"; 08715c2 \"chore: record this run's coverage\"; 59eb0bc \"chore: record this run's coverage\" and 66 more"
+  },
+  {
+   "project": "simak",
+   "check": "commit-type",
+   "message": "35 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7a56eea 'chore(ci): the release gate pin names a commit pat'; 1254b37 \"chore(ci): the patuh gate pins a commit on patuh's\"; 65ed495 \"ci: the browser coverage workflow's checkout keeps\"; 389187f 'ci(guards): pin the identity guard at cetakan 0e3a'; 56891ac 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "simak",
+   "check": "issue-provenance",
+   "message": "6 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "simak",
+   "check": "issue-recorded",
+   "message": "5 open issue(s) have no line in the roadmap: #6, #7, #8, #9, #10"
+  },
+  {
+   "project": "simak",
+   "check": "issue-type",
+   "message": "12 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #5 has no Type: line; #5 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label"
+  },
+  {
+   "project": "singgah",
+   "check": "commit-title",
+   "message": "12 of 16 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: ea6e832 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; cce7e16 \"ci(guards): the push guard's read-back fix, synced from patu\"; bb7cb11 'ci(guards): the push guard and its pin go back to the review' and 9 more"
+  },
+  {
+   "project": "singgah",
+   "check": "commit-type",
+   "message": "12 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 792966b \"chore(ci): the patuh gate pins a commit on patuh's\"; ea6e832 'ci(guards): pin the identity guard at cetakan 0e3a'; cce7e16 \"ci(guards): the push guard's read-back fix, synced\"; bb7cb11 'ci(guards): the push guard and its pin go back to '; 0e0a19b 'ci(guards): the pin is regenerated with the guard '"
+  },
+  {
+   "project": "singgah",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "singgah",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #2"
+  },
+  {
+   "project": "singgah",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #2 has no Type: line; #2 carries no reasoning label"
+  },
+  {
+   "project": "singkap",
+   "check": "commit-title",
+   "message": "19 of 25 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 156dbb4 \"chore: record this run's coverage\"; 37751ba 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 923bd1c 'fix(record): the record the run writes is formatted, and one' and 16 more"
+  },
+  {
+   "project": "singkap",
+   "check": "commit-type",
+   "message": "17 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 396b42f \"chore(ci): the patuh gate pins a commit on patuh's\"; 37751ba 'ci(guards): pin the identity guard at cetakan 0e3a'; 923bd1c 'fix(record): the record the run writes is formatte'; 6653a5a 'chore(record): format the coverage record the work'; b03e27b \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "singkap",
+   "check": "issue-provenance",
+   "message": "3 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes; #4 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "singkap",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #2, #3, #4"
+  },
+  {
+   "project": "singkap",
+   "check": "issue-type",
+   "message": "6 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label; #4 has no Type: line; #4 carries no reasoning label"
+  },
+  {
+   "project": "skills",
+   "check": "commit-title",
+   "message": "2 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e1b58aa 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 1f381bf \"ci(guards): the push guard's read-back fix, synced from patu\""
+  },
+  {
+   "project": "skills",
+   "check": "commit-type",
+   "message": "3 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: e1b58aa 'ci(guards): pin the identity guard at cetakan 0e3a'; 1f381bf \"ci(guards): the push guard's read-back fix, synced\"; 6ad466f \"ci: the guard copies are patuh's current ones\""
+  },
+  {
+   "project": "skills",
+   "check": "issue-provenance",
+   "message": "3 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks Follows: #N or Standalone: yes; #7 lacks Follows: #N or Standalone: yes; #8 lacks Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "skills",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #6, #7, #8"
+  },
+  {
+   "project": "suaka",
+   "check": "commit-title",
+   "message": "8 of 12 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 2d455b3 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; eaae8fd \"ci(guards): the push guard's read-back fix, synced from patu\"; 27fcb67 'Sync the ruff-clean push guard and move the patuh pin to pat' and 5 more"
+  },
+  {
+   "project": "suaka",
+   "check": "commit-type",
+   "message": "9 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 4816052 \"chore(ci): the patuh gate pins a commit on patuh's\"; 2d455b3 'ci(guards): pin the identity guard at cetakan 0e3a'; eaae8fd \"ci(guards): the push guard's read-back fix, synced\"; 27fcb67 'Sync the ruff-clean push guard and move the patuh '; afc9ce4 'Move the patuh gate pin to patuh 45555ef'"
+  },
+  {
+   "project": "suaka",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "suaka",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #2, #3"
+  },
+  {
+   "project": "suaka",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "sumo",
+   "check": "commit-title",
+   "message": "6 of 11 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 50b2a7f \"chore: record this run's coverage\"; 0ae8823 \"chore: record this run's coverage\"; 2f30f2f 'ci: the Go coverage profile is recorded, red or green' and 3 more"
+  },
+  {
+   "project": "sumo",
+   "check": "commit-type",
+   "message": "5 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 2f30f2f 'ci: the Go coverage profile is recorded, red or gr'; e77fba3 \"ci(guards): the push guard's read-back fix, synced\"; 5008bc5 \"ci: the identity guard pin reads the repository's \"; 0558a23 'fix(config): create sumo.json 0644, and never drop'; 5c9120c 'ci: run the tests at 100% of statements, and the t'"
+  },
+  {
+   "project": "sumo",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #2 lacks From:, Why later:, Follows: #N or Standalone: yes; #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "sumo",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #2, #3"
+  },
+  {
+   "project": "sumo",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 has no Type: line; #2 carries no reasoning label; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "tagih",
+   "check": "commit-title",
+   "message": "41 of 64 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: e7d149b 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 817b01c 'fix(record): the record the run writes is formatted, and one'; 9ba36c1 \"ci(guards): the push guard's read-back fix, synced from patu\" and 38 more"
+  },
+  {
+   "project": "tagih",
+   "check": "commit-type",
+   "message": "28 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 003f1ae 'chore(ci): the release gate pin names a commit pat'; b55b8ce \"chore(ci): the patuh gate pins a commit on patuh's\"; e7d149b 'ci(guards): pin the identity guard at cetakan 0e3a'; 817b01c 'fix(record): the record the run writes is formatte'; 9ba36c1 \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "tagih",
+   "check": "fake-line",
+   "message": "2 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/tagih/InvoiceLifecycleTest.kt, android/app/src/androidTest/java/com/vanipy/tagih/WebViewSmokeTest.kt"
+  },
+  {
+   "project": "tagih",
+   "check": "issue-provenance",
+   "message": "6 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks Follows: #N or Standalone: yes; #5 lacks Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tagih",
+   "check": "issue-recorded",
+   "message": "6 open issue(s) have no line in the roadmap: #4, #5, #6, #7, #8, #9"
+  },
+  {
+   "project": "tagih",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "tampung",
+   "check": "commit-title",
+   "message": "36 of 52 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: f05925b 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 118927e 'fix(record): the record the run writes is formatted, and one'; 49a86da \"ci(guards): the push guard's read-back fix, synced from patu\" and 33 more"
+  },
+  {
+   "project": "tampung",
+   "check": "commit-type",
+   "message": "28 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: f08e5c4 \"chore(ci): the patuh gate pins a commit on patuh's\"; f05925b 'ci(guards): pin the identity guard at cetakan 0e3a'; 118927e 'fix(record): the record the run writes is formatte'; 49a86da \"ci(guards): the push guard's read-back fix, synced\"; aa16102 'ci(guards): the push guard and its pin go back to '"
+  },
+  {
+   "project": "tampung",
+   "check": "issue-provenance",
+   "message": "4 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tampung",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #5, #6, #7"
+  },
+  {
+   "project": "tampung",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label"
+  },
+  {
+   "project": "tanah",
+   "check": "commit-title",
+   "message": "11 of 16 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: da16c18 \"chore: record this run's coverage\"; dc34572 \"chore: record this run's coverage\"; 6367bc5 'chore(record): format the coverage record the workflow wrote' and 8 more"
+  },
+  {
+   "project": "tanah",
+   "check": "commit-type",
+   "message": "5 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 6367bc5 'chore(record): format the coverage record the work'; d945edc \"ci(guards): the push guard's read-back fix, synced\"; 2100e24 'ci: the gate pin and the guard copies follow patuh'; d3965aa \"ci(coverage): the record is written on the remote'\"; 103546d 'ci(coverage): record each run in coverage-history.'"
+  },
+  {
+   "project": "tanah",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #12 lacks From:, Why later:, Follows: #N or Standalone: yes; #13 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tanah",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #13"
+  },
+  {
+   "project": "tanah",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #12 has no Type: line; #12 carries no reasoning label; #13 has no Type: line; #13 carries no reasoning label"
+  },
+  {
+   "project": "tangkai",
+   "check": "commit-title",
+   "message": "46 of 64 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 27e5461 'coverage: the unit gate measures the unit suite'; 5c34c56 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 17f734d \"ci(guards): the push guard's read-back fix, synced from patu\" and 43 more"
+  },
+  {
+   "project": "tangkai",
+   "check": "commit-type",
+   "message": "27 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 4ba415b 'chore(ci): the release gate pin names a commit pat'; d885733 \"chore(ci): the patuh gate pins a commit on patuh's\"; 27e5461 'coverage: the unit gate measures the unit suite'; 5c34c56 'ci(guards): pin the identity guard at cetakan 0e3a'; 17f734d \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "tangkai",
+   "check": "fake-line",
+   "message": "4 browser or device test file(s) do not say what a fake would miss: app/src/androidTest/java/com/vanipy/tangkai/AppScreensInstrumentedTest.java, app/src/androidTest/java/com/vanipy/tangkai/DocumentInstrumentedTest.java, app/src/androidTest/java/com/vanipy/tangkai/MainActivityInstrumentedTest.java, app/src/androidTest/java/com/vanipy/tangkai/PairingDialogsInstrumentedTest.java"
+  },
+  {
+   "project": "tangkai",
+   "check": "issue-first",
+   "message": "2 commit(s) whose issue was opened after them: 513b24a 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:44+07:00, and irvan-putra/tangkai#11 was opened later at 2026-12-29T11:02:37+00:00; 7eeed04 'feature: Collect coverage from the smoke run the t' was authored 2026-12-26T13:28:13+07:00, and irvan-putra/tangkai#3 was opened later at 2026-12-26T06:28:18+00:00"
+  },
+  {
+   "project": "tangkai",
+   "check": "issue-provenance",
+   "message": "7 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tangkai",
+   "check": "issue-recorded",
+   "message": "7 open issue(s) have no line in the roadmap: #5, #6, #8, #9, #10, #11, #12"
+  },
+  {
+   "project": "tangkai",
+   "check": "issue-type",
+   "message": "16 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label"
+  },
+  {
+   "project": "tapak",
+   "check": "commit-title",
+   "message": "5 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 7487c2d 'Refresh Tapak last-seen date'; b863b12 \"ci(guards): the push guard's read-back fix, synced from patu\"; 4c31982 'Refresh Tapak last-seen date' and 2 more"
+  },
+  {
+   "project": "tapak",
+   "check": "commit-type",
+   "message": "5 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 7487c2d 'Refresh Tapak last-seen date'; b863b12 \"ci(guards): the push guard's read-back fix, synced\"; 4c31982 'Refresh Tapak last-seen date'; d0038b6 \"ci: the identity guard pin reads the repository's \"; 9aefdbd 'Refresh Tapak last-seen date'"
+  },
+  {
+   "project": "tapak",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "tapak",
+   "check": "issue-type",
+   "message": "1 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor"
+  },
+  {
+   "project": "tayang",
+   "check": "commit-title",
+   "message": "4 of 7 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: dc7d9d3 \"ci(guards): the push guard's read-back fix, synced from patu\"; b335fd9 \"docs: say the work is tracked in this repository's issues\"; 81fabec 'chore: drop the archived details file' and 1 more"
+  },
+  {
+   "project": "tayang",
+   "check": "commit-type",
+   "message": "2 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: dc7d9d3 \"ci(guards): the push guard's read-back fix, synced\"; 0ff060e \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "tayang",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #1 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tayang",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #1"
+  },
+  {
+   "project": "tayang",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #1 has no Type: line; #1 carries no reasoning label"
+  },
+  {
+   "project": "tengok",
+   "check": "commit-title",
+   "message": "106 of 122 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 6d14bef \"chore: record this run's coverage\"; 71a15f5 \"chore: record this run's coverage\"; 5695846 \"chore: record this run's coverage\" and 103 more"
+  },
+  {
+   "project": "tengok",
+   "check": "commit-type",
+   "message": "53 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 652ad45 'chore(ci): the release gate pin names a commit pat'; e338d8f \"chore(ci): the patuh gate pins a commit on patuh's\"; 6bf8dd3 'ci(guards): pin the identity guard at cetakan 0e3a'; 9239bdb 'fix(record): the record the run writes is formatte'; 1112d57 'chore(record): format the coverage record the work'"
+  },
+  {
+   "project": "tengok",
+   "check": "issue-provenance",
+   "message": "10 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #14 lacks From:, Why later:, Follows: #N or Standalone: yes; #15 lacks From:, Why later:, Follows: #N or Standalone: yes; #16 lacks From:, Why later:, Follows: #N or Standalone: yes; #17 lacks From:, Why later:, Follows: #N or Standalone: yes; #18 lacks From:, Why later:, Follows: #N or Standalone: yes; #19 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tengok",
+   "check": "issue-recorded",
+   "message": "9 open issue(s) have no line in the roadmap: #15, #16, #17, #18, #19, #20, #21, #22, #23"
+  },
+  {
+   "project": "tengok",
+   "check": "issue-type",
+   "message": "20 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #14 has no Type: line; #14 carries no reasoning label; #15 has no Type: line; #15 carries no reasoning label; #16 has no Type: line; #16 carries no reasoning label"
+  },
+  {
+   "project": "tindak",
+   "check": "commit-title",
+   "message": "58 of 72 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 7e59a4a \"chore: record this run's coverage\"; eb3c842 \"chore: record this run's coverage\"; 28b5647 \"chore: record this run's coverage\" and 55 more"
+  },
+  {
+   "project": "tindak",
+   "check": "commit-type",
+   "message": "24 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: a8946e1 'chore(ci): the release gate pin names a commit pat'; 7225a04 \"chore(ci): the patuh gate pins a commit on patuh's\"; c8be4fe 'feed: publish current open todos'; f6c6aab 'ci(guards): pin the identity guard at cetakan 0e3a'; 7911160 'fix(record): the record the run writes is formatte'"
+  },
+  {
+   "project": "tindak",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 5105c25 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:50+07:00, and irvan-putra/tindak#11 was opened later at 2026-12-29T10:59:53+00:00"
+  },
+  {
+   "project": "tindak",
+   "check": "issue-provenance",
+   "message": "5 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #8 lacks From:, Why later:, Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #12 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tindak",
+   "check": "issue-recorded",
+   "message": "4 open issue(s) have no line in the roadmap: #9, #10, #11, #12"
+  },
+  {
+   "project": "tindak",
+   "check": "issue-type",
+   "message": "10 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #8 has no Type: line; #8 carries no reasoning label; #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label"
+  },
+  {
+   "project": "tuju",
+   "check": "commit-title",
+   "message": "35 of 51 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 441bd60 'docs: two roadmap lines from the Skyline Map video (#11, #12'; 229834f 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 8f1f7d0 'fix(record): the record the run writes is formatted, and one' and 32 more"
+  },
+  {
+   "project": "tuju",
+   "check": "commit-type",
+   "message": "28 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 3590c90 'chore(ci): the release gate pin names a commit pat'; d3ab9b0 \"chore(ci): the patuh gate pins a commit on patuh's\"; 229834f 'ci(guards): pin the identity guard at cetakan 0e3a'; 8f1f7d0 'fix(record): the record the run writes is formatte'; 53a35dc \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "tuju",
+   "check": "fake-line",
+   "message": "2 browser or device test file(s) do not say what a fake would miss: android/app/src/androidTest/java/com/vanipy/tuju/JourneyMeterTest.java, android/app/src/androidTest/java/com/vanipy/tuju/MapGestureTest.java"
+  },
+  {
+   "project": "tuju",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 27c1b81 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:52+07:00, and irvan-putra/tuju#11 was opened later at 2026-12-29T05:39:58+00:00"
+  },
+  {
+   "project": "tuju",
+   "check": "issue-provenance",
+   "message": "10 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks Follows: #N or Standalone: yes; #9 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks From:, Why later:, Follows: #N or Standalone: yes; #13 lacks From:, Why later:, Follows: #N or Standalone: yes; #14 lacks From:, Why later:, Follows: #N or Standalone: yes; #15 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tuju",
+   "check": "issue-recorded",
+   "message": "10 open issue(s) have no line in the roadmap: #7, #9, #10, #13, #14, #15, #16, #17, #18, #19"
+  },
+  {
+   "project": "tuju",
+   "check": "issue-type",
+   "message": "19 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #8 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #9 has no Type: line; #9 carries no reasoning label; #10 has no Type: line; #10 carries no reasoning label; #13 has no Type: line"
+  },
+  {
+   "project": "tumbuh",
+   "check": "commit-title",
+   "message": "39 of 62 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 28c8bfb 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; 6f13fcf 'fix(record): the record the run writes is formatted, and one'; 1185001 \"ci(guards): the push guard's read-back fix, synced from patu\" and 36 more"
+  },
+  {
+   "project": "tumbuh",
+   "check": "commit-type",
+   "message": "34 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 2783170 'chore(ci): the release gate pin names a commit pat'; 6176eff \"chore(ci): the patuh gate pins a commit on patuh's\"; 28c8bfb 'ci(guards): pin the identity guard at cetakan 0e3a'; 6f13fcf 'fix(record): the record the run writes is formatte'; 1185001 \"ci(guards): the push guard's read-back fix, synced\""
+  },
+  {
+   "project": "tumbuh",
+   "check": "issue-first",
+   "message": "1 commit(s) whose issue was opened after them: 948c938 'docs: give the conventions fence a language (#11)' was authored 2026-12-26T17:57:53+07:00, and irvan-putra/tumbuh#11 was opened later at 2026-12-29T05:20:08+00:00"
+  },
+  {
+   "project": "tumbuh",
+   "check": "issue-provenance",
+   "message": "12 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #10 lacks Follows: #N or Standalone: yes; #11 lacks From:, Why later:, Follows: #N or Standalone: yes; #12 lacks Follows: #N or Standalone: yes; #13 lacks Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "tumbuh",
+   "check": "issue-recorded",
+   "message": "8 open issue(s) have no line in the roadmap: #4, #10, #11, #15, #16, #17, #18, #19"
+  },
+  {
+   "project": "tumbuh",
+   "check": "issue-type",
+   "message": "14 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #7 has no Type: line; #7 carries no reasoning label; #11 has no Type: line; #11 carries no reasoning label"
+  },
+  {
+   "project": "tumpuk",
+   "check": "commit-title",
+   "message": "1 of 6 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: b3051e6 \"ci(guards): the push guard's read-back fix, synced from patu\""
+  },
+  {
+   "project": "tumpuk",
+   "check": "commit-type",
+   "message": "2 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: b3051e6 \"ci(guards): the push guard's read-back fix, synced\"; 0699dac \"ci: the guard copies are patuh's current ones\""
+  },
+  {
+   "project": "tunda",
+   "check": "commit-title",
+   "message": "3 of 6 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 50262f4 \"ci(guards): the push guard's read-back fix, the recorder's b\"; 03d2936 \"docs: the README is headed with the repository's name\"; bde1c59 'chore: drop the archived details file'"
+  },
+  {
+   "project": "tunda",
+   "check": "commit-type",
+   "message": "2 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 50262f4 \"ci(guards): the push guard's read-back fix, the re\"; 671b560 \"ci: the guard copies are patuh's current ones\""
+  },
+  {
+   "project": "unggah",
+   "check": "commit-title",
+   "message": "54 of 68 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 604f90c \"chore: record this run's coverage\"; 547a89d \"chore: record this run's coverage\"; 83d617d \"chore: record this run's coverage\" and 51 more"
+  },
+  {
+   "project": "unggah",
+   "check": "commit-type",
+   "message": "26 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: bc287b7 \"chore(ci): the patuh gate pins a commit on patuh's\"; 77ca117 'ci: the gate reads the report in its own workflow,'; 65e96f2 'ci(guards): pin the identity guard at cetakan 0e3a'; 02fcfc5 'fix(record): the record the run writes is formatte'; 0f3810f 'chore(record): format the coverage record the work'"
+  },
+  {
+   "project": "unggah",
+   "check": "issue-provenance",
+   "message": "4 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #4 lacks From:, Why later:, Follows: #N or Standalone: yes; #5 lacks From:, Why later:, Follows: #N or Standalone: yes; #6 lacks From:, Why later:, Follows: #N or Standalone: yes; #7 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "unggah",
+   "check": "issue-recorded",
+   "message": "3 open issue(s) have no line in the roadmap: #5, #6, #7"
+  },
+  {
+   "project": "unggah",
+   "check": "issue-type",
+   "message": "8 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #4 has no Type: line; #4 carries no reasoning label; #5 has no Type: line; #5 carries no reasoning label; #6 has no Type: line; #6 carries no reasoning label"
+  },
+  {
+   "project": "utak",
+   "check": "commit-title",
+   "message": "8 of 12 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 948abec 'ci(guards): pin the identity guard at cetakan 0e3a3ed'; b671aee \"ci(guards): the push guard's read-back fix, synced from patu\"; ef27975 'Sync the ruff-clean push guard and move the patuh pin to pat' and 5 more"
+  },
+  {
+   "project": "utak",
+   "check": "commit-type",
+   "message": "9 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: d95c499 \"chore(ci): the patuh gate pins a commit on patuh's\"; 948abec 'ci(guards): pin the identity guard at cetakan 0e3a'; b671aee \"ci(guards): the push guard's read-back fix, synced\"; ef27975 'Sync the ruff-clean push guard and move the patuh '; 24a23af 'Move the patuh gate pin to patuh 45555ef'"
+  },
+  {
+   "project": "utak",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "utak",
+   "check": "issue-recorded",
+   "message": "2 open issue(s) have no line in the roadmap: #2, #3"
+  },
+  {
+   "project": "utak",
+   "check": "issue-type",
+   "message": "3 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #2 is Type: coverage, which is not one of bug, feature, test, docs, chore, refactor; #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "vnproject.id",
+   "check": "commit-title",
+   "message": "3 of 6 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 5d83431 \"ci(guards): the push guard's read-back fix, synced from patu\"; 6b50080 \"docs: say the work is tracked in this repository's issues\"; 41a40fb 'chore: drop the archived details file'"
+  },
+  {
+   "project": "vnproject.id",
+   "check": "commit-type",
+   "message": "2 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 5d83431 \"ci(guards): the push guard's read-back fix, synced\"; 4703a18 \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "vnproject.id",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #3 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "vnproject.id",
+   "check": "issue-recorded",
+   "message": "no board and no roadmap, and 1 open issue(s): #3"
+  },
+  {
+   "project": "vnproject.id",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #3 has no Type: line; #3 carries no reasoning label"
+  },
+  {
+   "project": "wanda",
+   "check": "commit-title",
+   "message": "5 of 11 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: ef2b3a4 \"chore: record this run's coverage\"; 776767d \"chore: record this run's coverage\"; ed9fb35 \"ci: record this run's coverage, red or green\" and 2 more"
+  },
+  {
+   "project": "wanda",
+   "check": "commit-type",
+   "message": "4 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: ed9fb35 \"ci: record this run's coverage, red or green\"; 49279e6 \"ci(guards): the push guard's read-back fix, synced\"; 98bdfac \"ci: the identity guard pin reads the repository's \"; 9475d4b 'ci: run the tests, and fail under 100% of scripts/'"
+  },
+  {
+   "project": "wanda",
+   "check": "issue-provenance",
+   "message": "2 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #7 lacks From:, Why later:, Follows: #N or Standalone: yes; #8 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "wanda",
+   "check": "issue-recorded",
+   "message": "1 open issue(s) have no line in the roadmap: #8"
+  },
+  {
+   "project": "wanda",
+   "check": "issue-type",
+   "message": "4 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #7 has no Type: line; #7 carries no reasoning label; #8 has no Type: line; #8 carries no reasoning label"
+  },
+  {
+   "project": "wujud",
+   "check": "commit-title",
+   "message": "3 of 8 commits since 2026-12-26T10:32:00+07:00 carry no issue number in the title and no issue link in the body: 93cc26c \"ci(guards): the push guard's read-back fix, the recorder's b\"; 2017464 'chore: the repository, its documents and its demo are wujud'; fcb628b 'chore: drop the archived details file'"
+  },
+  {
+   "project": "wujud",
+   "check": "commit-type",
+   "message": "2 commit(s) since 2026-12-26T11:00:00+07:00 do not start with a kind: 93cc26c \"ci(guards): the push guard's read-back fix, the re\"; 10900be \"ci: the identity guard pin reads the repository's \""
+  },
+  {
+   "project": "wujud",
+   "check": "issue-provenance",
+   "message": "1 issue(s) opened since 2026-12-26T10:50:00+07:00 do not say where they came from and why they can wait: #6 lacks From:, Why later:, Follows: #N or Standalone: yes"
+  },
+  {
+   "project": "wujud",
+   "check": "issue-type",
+   "message": "2 issue(s) opened since 2026-12-26T11:00:00+07:00 do not say their kind or their support: #6 has no Type: line; #6 carries no reasoning label"
+  }
+ ]
+}

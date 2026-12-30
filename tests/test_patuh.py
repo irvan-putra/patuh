@@ -6007,6 +6007,11 @@ class CoverageHistoryTests(unittest.TestCase):
         ispec = importlib.util.spec_from_file_location("patuh_data_invariants", ipath)
         self.invariants = importlib.util.module_from_spec(ispec)
         ispec.loader.exec_module(self.invariants)
+        # The baseline comparison, loaded the same way: the scheduled run's own rule.
+        dpath = os.path.join(patuh.REPO_DIR, "tools", "findings_delta.py")
+        dspec = importlib.util.spec_from_file_location("patuh_findings_delta", dpath)
+        self.delta = importlib.util.module_from_spec(dspec)
+        dspec.loader.exec_module(self.delta)
         # The probe's answers are the only source of gate state now, so the fixture carries them
         # the way collect() records them: every repository answered, gated or not
         # (Irvan, 2026-12-27 14:05).
@@ -6334,6 +6339,36 @@ class CoverageHistoryTests(unittest.TestCase):
             self.history, get=get, repos=[{"name": "patuh"}, {"name": "kemas"}])
         self.assertEqual(["kemas"], [p["repo"] for p in self.history["points"]])
         self.assertNotIn("patuh", no_gate, "it is not a repository with no gate either")
+
+    def test_the_baseline_tells_a_new_finding_from_a_known_one(self):
+        # main, 2026-12-30 07:36: a red that means "the same 475 things as yesterday" trains
+        # everyone to ignore the page, so the scheduled run fails only on what is not known.
+        known = [{"project": "kemas", "check": "coverage", "message": "the old one",
+                  "severity": "FAIL"}]
+        base = {"taken": "2026-12-30", "findings": [{"project": "kemas", "check": "coverage",
+                                                     "message": "the old one"}]}
+        new, gone = self.delta.compare(self.delta.failures(known), base)
+        self.assertEqual([], new)
+        self.assertEqual([], gone)
+        new, gone = self.delta.compare(
+            self.delta.failures(known + [{"project": "petak", "check": "ai-declaration",
+                                          "message": "missing", "severity": "FAIL"}]),
+            base)
+        self.assertEqual([("petak", "ai-declaration", "missing")], new)
+        new, gone = self.delta.compare([], base)
+        self.assertEqual([], new)
+        self.assertEqual([("kemas", "coverage", "the old one")], gone)
+
+    def test_a_message_with_a_separator_stays_one_finding(self):
+        # The first version joined project, check and message into one string, and a message
+        # containing " | " then split into two findings (found 2026-12-30 07:38).
+        rows = [{"project": "a", "check": "b", "message": "x | y", "severity": "FAIL"}]
+        self.assertEqual([("a", "b", "x | y")], self.delta.failures(rows))
+
+    def test_only_a_fail_is_a_finding(self):
+        rows = [{"project": "a", "check": "b", "message": "m", "severity": "WARN"},
+                {"project": "a", "check": "b", "message": "n", "severity": "FAIL"}]
+        self.assertEqual([("a", "b", "n")], self.delta.failures(rows))
 
     def test_the_collected_point_carries_what_the_gate_excluded(self):
         # bendang, 30 December 2026 02:01: the collect step rebuilt each point from a fixed list

@@ -109,18 +109,27 @@ jobs:
           # reason from another to stay quiet on a repeat, and a job cannot read another job's log.
           set -o pipefail
           if [ "$ASK_APK" = "1" ]; then
-            python3 patuh.py --apk --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
+            python3 patuh.py --apk --json "$RUNNER_TEMP/patuh.json" --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
           else
-            python3 patuh.py --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
+            python3 patuh.py --json "$RUNNER_TEMP/patuh.json" --cache .patuh-cache/verified.json --workdir "$RUNNER_TEMP/patuh-clones" | tee "$RUNNER_TEMP/patuh-report.txt"
           fi
       - name: Keep the report for the announce job
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: patuh-report
-          path: ${{ runner.temp }}/patuh-report.txt
+          path: |
+            ${{ runner.temp }}/patuh-report.txt
+            ${{ runner.temp }}/patuh.json
           if-no-files-found: warn
           retention-days: 14
+      # A red that means "the same findings as yesterday" trains everyone to ignore the page,
+      # so the scheduled run fails on a finding that is not in tools/findings-baseline.json
+      # rather than on the standing backlog. Nothing is hidden: every finding stays in the
+      # report and on the page, and a fixed one drops out by itself (main, 2026-12-30 07:36).
+      - name: Fail only on a finding that is new
+        if: always()
+        run: python3 tools/findings_delta.py --report "$RUNNER_TEMP/patuh.json"
       - name: Restore the smell-test model
         if: ${{ always() && github.event_name == 'schedule' }}
         uses: actions/cache/restore@v4
