@@ -6384,6 +6384,35 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("workflow_run", triggers("aggregate-coverage.yml"),
                       "the path the page depends on is discovery's completion")
 
+    def test_the_page_refresh_rides_discovery_because_its_own_cron_never_fires(self):
+        """Measured on 30 December 2026: the page's own cron has produced no run at all.
+
+        The cron landed at 112c155 (06:40:59Z, "37 * * * *"). Six slots came due - 07:37, 08:37,
+        09:37, 10:37, 11:37, 12:37Z - and the workflow's run list (id 428599242) held no schedule
+        event at all, every run being push or workflow_run, while discovery's :17 cron fired at
+        07:54:43Z. The schedule block is on the default branch, the workflow state is active,
+        nothing excludes the trigger and the YAML parses, so the page's freshness is carried by
+        discovery's scheduled run instead, and the page's own cron stays only to see whether GitHub
+        ever honours it.
+        """
+        import yaml
+        with open(os.path.join(patuh.REPO_DIR, ".github", "workflows", "discover.yml"),
+                  encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        jobs = doc.get("jobs") or {}
+        carriers = [name for name, job in jobs.items()
+                    if "gh workflow run pages.yml" in json.dumps(job)]
+        self.assertEqual(["refresh-page"], carriers,
+                         "discovery carries the page refresh, and exactly one job does")
+        job = jobs["refresh-page"]
+        self.assertEqual("discover", job.get("needs"))
+        self.assertIn("github.event_name == 'schedule'", job.get("if") or "",
+                      "a hand dispatch of discovery is not a page refresh")
+        self.assertIn("always()", job.get("if") or "",
+                      "a red discovery must not take the page's freshness with it")
+        self.assertEqual("write", (job.get("permissions") or {}).get("actions"),
+                         "dispatching a workflow needs actions: write on the run's own token")
+
     def test_the_gate_probe_rides_the_run_that_already_happens(self):
         """The probe had a cron of its own, and that cron never fired (main, 29 December 2026).
 

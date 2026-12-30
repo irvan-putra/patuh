@@ -79,3 +79,28 @@ jobs:
           done
           echo "::error::could not push the registry after three attempts"
           exit 1
+
+  # The page's own hourly cron has never produced a scheduled run: it landed at 112c155
+  # (2026-12-30T06:40:59Z, "37 * * * *") and six slots came due - 07:37 through 12:37Z - with no
+  # schedule event at all, while this workflow's :17 cron fired (issue #33). The schedule block is
+  # on the default branch, the workflow is active, nothing excludes it and the YAML parses, so the
+  # page's freshness is carried here instead, by the schedule that does fire.
+  #
+  # A dispatch of the page build, not a second copy of it: one implementation of the page, so a fix
+  # to the page is a fix in one place and the two cannot drift. The page's own cron stays, so we can
+  # still see whether GitHub ever starts honouring it.
+  #
+  # always(): a red discovery must not take the page's freshness with it. The page renders what the
+  # audit recorded, and discovery's own failure is reported by discovery's own run.
+  refresh-page:
+    if: always() && github.event_name == 'schedule'
+    needs: discover
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the page build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}"
