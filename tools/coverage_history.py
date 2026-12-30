@@ -715,15 +715,19 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
    Two thresholds, and they are not the same thing (main, 29 December 2026). Ninety minutes is
    the internal alarm: it lives in the workflow, where a stale build fails and the aggregate is
    dispatched. Past it the page says plainly that it is waiting for the next run, in the ordinary
-   colour, because a visitor has not been let down by an hour-old figure. Red is kept for data
-   that is genuinely out of date, six hours, which is a claim about the numbers themselves. */
+   colour, because a visitor has not been let down by an hour-old figure.
+   Red was six hours until 30 December 2026, when it was set to eight (main). Six was an ideal
+   rather than what the schedules deliver: the collection reached 363 minutes that evening with
+   nothing broken, because the aggregate has no schedule of its own, discover's :17 cron arrived
+   97 minutes late, and the page build's own hourly cron did not fire at all. A quiet evening is
+   not a fault, so red is kept for data old enough that it cannot be quiet: eight hours. */
 (function () {
   var el = document.querySelector('.age');
   if (!el) return;
   var then = Date.parse(el.getAttribute('data-point') || '');
   if (isNaN(then)) return;
   var waiting = parseInt(el.getAttribute('data-limit'), 10) || 90;
-  var out_of_date = parseInt(el.getAttribute('data-stale'), 10) || 360;
+  var out_of_date = parseInt(el.getAttribute('data-stale'), 10) || 480;
   var minutes = Math.floor((Date.now() - then) / 60000);
   var age = minutes < 1 ? 'under a minute'
           : minutes < 60 ? minutes + (minutes === 1 ? ' minute' : ' minutes')
@@ -746,7 +750,7 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
        "stamp": stamp,
        "newest": ("newest point across all repositories recorded %s"
                   % newest_point(points)) if points else "",
-       "collected_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="360"></span>'
+       "collected_age": ('<span class="age" data-point="%s" data-limit="90" data-stale="480"></span>'
                          % collected_iso(history)) if collected_iso(history) else "",
        "scheduled": ('<p class="stamp">%s</p>' % scheduled_line(scheduled)) if scheduled else "",
        "aggregated": ("collected from the repositories %s"

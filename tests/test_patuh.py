@@ -6265,10 +6265,12 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("collected from the repositories 27 Dec 2026 17:30 WIB", page)
         self.assertIn('class="age" data-point="2026-12-27T10:30:00Z" data-limit="90"', page,
                       "the age is measured from the collection, not from the newest point")
-        self.assertIn('data-stale="360"', page)
+        self.assertIn('data-stale="480"', page)
         self.assertIn("the next collection has not run yet", page,
                       "past ninety minutes it says the collection is due, in the ordinary colour")
-        self.assertIn("out of date", page, "past six hours it says the numbers are old")
+        self.assertIn("out of date", page,
+                      "past eight hours it says the numbers are old: six was an ideal rather "
+                      "than what the schedules deliver (30 December 2026)")
         self.assertIn(".age.stale", page, "and the out-of-date form is styled, not only described")
 
     def test_a_page_with_no_collection_carries_no_age(self):
@@ -6285,14 +6287,18 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual("", self.mod.newest_point_iso([]),
                          "no points, no stamp to read the clock against")
 
-    def test_one_schedule_carries_the_page(self):
-        """GitHub's scheduler is the unreliable part, so only one cron may carry freshness.
+    def test_the_page_build_carries_its_own_cron(self):
+        """The page build schedules itself, because discovery's cron cannot be depended on.
 
         Measured from 22:00 WIB on 28 December to 09:57 the next morning: the aggregate's hourly
         cron fired once in eleven slots, the watchdog once in twenty-four, and the page's own
-        daily cron never fired at all. Main, 29 December 2026: cut them to one, keep the
-        workflow_run path from discovery, and keep a hand dispatch. A second cron creeping back
-        is how the page came to look maintained by schedules that were not running.
+        daily cron never fired at all, so main cut them to one on 29 December and the page rode
+        discovery's completion. On 30 December that failed in the other direction: discovery's
+        :17 arrived 97 minutes late, and between 00:31Z and 13:40Z it did not arrive at all, so
+        the newest point reached 363 minutes and the page read out of date for six hours on a
+        quiet evening. Main, 30 December 2026: the page build gets its own hourly cron, because
+        the guard that goes red on old data cannot fire without a build. The other two keep no
+        cron of their own: the aggregate is dispatched, and the watchdog is a hand dispatch.
         """
         import yaml
         def triggers(name):
@@ -6300,13 +6306,18 @@ class CoverageHistoryTests(unittest.TestCase):
                       encoding="utf-8") as f:
                 doc = yaml.safe_load(f)
             return doc.get("on") or doc.get(True) or {}
-        for name in ("aggregate-coverage.yml", "keep-coverage-fresh.yml", "pages.yml"):
+        for name in ("aggregate-coverage.yml", "keep-coverage-fresh.yml"):
             self.assertNotIn("schedule", triggers(name),
-                             "%s must not carry a cron: discovery is the one that fires" % name)
+                             "%s must not carry a cron: it is dispatched, not scheduled" % name)
             self.assertIn("workflow_dispatch", triggers(name),
                           "%s keeps a hand dispatch for on-demand freshness" % name)
+        page_cron = triggers("pages.yml").get("schedule")
+        self.assertEqual([{"cron": "37 * * * *"}], page_cron,
+                         "the page build fires hourly at :37, off discovery's :17")
+        self.assertIn("workflow_dispatch", triggers("pages.yml"),
+                      "the page keeps a hand dispatch too")
         self.assertIn("schedule", triggers("discover.yml"),
-                      "discovery's cron is the one that fires, and the page rides its completion")
+                      "discovery's cron is the other one that fires, and the page rides its completion")
         self.assertIn("workflow_run", triggers("aggregate-coverage.yml"),
                       "the path the page depends on is discovery's completion")
 
