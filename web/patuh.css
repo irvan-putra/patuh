@@ -92,4 +92,7 @@ h2 .muted { font-weight: 400; }
 .pool span { display: block; height: 100%; background: #333; }
 table.wrap td, table.wrap th { white-space: normal; }
 td.when { color: #666; }
+/* The collected-at line carries the age and the absolute stamp, and at 390px the two do not fit on
+   one line: it wraps to the right rather than running off the edge. */
+.top .updated { white-space: normal; text-align: right; }
 .empty { color: #777; margin: 4px 0 0; }

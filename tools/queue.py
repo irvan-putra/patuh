@@ -282,6 +282,7 @@ def summary(snapshot):
         "running": len(snapshot.get("running") or []),
         "queued": len(snapshot.get("queued") or []),
         "failures": len(snapshot.get("failures") or []),
+        "failure_repos": len({r.get("repo") for r in snapshot.get("failures") or []}),
         "in_use": pool.get("in_use") or 0,
         "limit": pool.get("limit") or POOL_LIMIT,
     }
@@ -330,6 +331,7 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
 (function () {
   var RAW = '{raw}';
   var STALE_MINUTES = 60;
+  var FAILURE_ROWS = 25;
   var built = null;
   try { built = JSON.parse(document.getElementById('snapshot').textContent); } catch (e) { built = null; }
 
@@ -358,6 +360,15 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     if (minutes < 60) return Math.round(minutes) + ' min';
     if (minutes < 60 * 24) return (minutes / 60).toFixed(1) + ' h';
     return (minutes / (60 * 24)).toFixed(1) + ' d';
+  }
+  /* The page writes its moments in WIB, the way the coverage page does, so a reader compares
+     them to the clock on the wall rather than converting from UTC. */
+  function wib(iso) {
+    var d = new Date(iso || '');
+    if (isNaN(d)) return '';
+    var parts = d.toLocaleString('en-GB', {timeZone: 'Asia/Jakarta', day: '2-digit',
+      month: 'short', hour: '2-digit', minute: '2-digit', hour12: false}).split(',');
+    return parts.join(',').replace(',', '') + ' WIB';
   }
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -440,7 +451,8 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     lead.innerHTML = '<strong>' + (s.running || 0) + '</strong> running, <strong>' +
       (s.queued || 0) + '</strong> waiting, <strong>' + (pool.in_use || 0) + ' of ' +
       (pool.limit || 20) + '</strong> job slots in use, <strong>' + (s.failures || 0) +
-      '</strong> failed in the last 24 hours.';
+      '</strong> failed runs in the last 24 hours' +
+      (s.failure_repos ? ' across ' + s.failure_repos + ' repositories' : '') + '.';
     body.appendChild(lead);
     var oldest = (snap.queued || [])[0];
     var wait = el('p', 'waiting');
@@ -462,7 +474,7 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
           {text: r.run},
           {text: short(r.elapsed_minutes), cls: 'num'},
           {text: (r.jobs_running === null || r.jobs_running === undefined) ? 'unread'
-            : r.jobs_running + ' of ' + r.jobs_total, cls: 'num'},
+            : r.jobs_running + '/' + r.jobs_total, cls: 'num'},
           {text: r.branch || ''}
         ];
       }), 'wrap') : nothing('Nothing is running.')));
@@ -506,18 +518,43 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     }
     body.appendChild(section('Who is holding the pool', poolBlock));
 
-    body.appendChild(section('Failed in the last 24 hours', (snap.failures || []).length ? table(
-      ['Repository', 'Workflow', 'Run', 'When', 'Branch', 'How'],
-      (snap.failures || []).map(function (r) {
-        return [
-          {text: r.repo, href: r.url},
-          {text: r.workflow},
-          {text: r.run},
-          {text: (r.finished_at || '').replace('T', ' ').replace('Z', ' UTC'), cls: 'num when'},
-          {text: r.branch || ''},
-          {text: r.conclusion}
-        ];
-      }), 'wrap') : nothing('Nothing failed in the last 24 hours.')));
+    /* Failures are counted per repository and workflow, newest first: a red that repeats every
+       push is one thing to fix, not thirty rows, and a list of a hundred rows is a queue of its
+       own (Irvan asked for recent failures so a red does not hide behind the queue). The count
+       says how often it has failed in the day; the link goes to the newest run. */
+    var groups = [];
+    var byKey = {};
+    (snap.failures || []).forEach(function (r) {
+      var key = r.repo + '|' + r.workflow;
+      if (!byKey[key]) {
+        byKey[key] = {repo: r.repo, workflow: r.workflow, url: r.url, run: r.run,
+                      when: r.finished_at, count: 0, how: r.conclusion};
+        groups.push(byKey[key]);
+      }
+      byKey[key].count += 1;
+    });
+    var shown = groups.slice(0, FAILURE_ROWS);
+    var failureBlock = document.createDocumentFragment();
+    if (groups.length) {
+      failureBlock.appendChild(table(
+        ['Repository', 'Workflow', 'Newest run', 'When', 'Failures in 24h'],
+        shown.map(function (g) {
+          return [
+            {text: g.repo, href: g.url},
+            {text: g.workflow},
+            {text: g.run},
+            {text: wib(g.when), cls: 'num when'},
+            {text: g.count, cls: 'num'}
+          ];
+        }), 'wrap'));
+      if (groups.length > shown.length) {
+        failureBlock.appendChild(el('p', 'note', 'Showing the newest ' + shown.length + ' of ' +
+          groups.length + ' failing repository and workflow pairs; the rest are in queue.json.'));
+      }
+    } else {
+      failureBlock.appendChild(nothing('Nothing failed in the last 24 hours.'));
+    }
+    body.appendChild(section('Failed in the last 24 hours', failureBlock));
 
     var repos = snap.repos || {};
     var notes = el('p', 'note');

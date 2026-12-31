@@ -10963,8 +10963,8 @@ class QueuePageTests(unittest.TestCase):
             self.run_doc(status="queued", id=2),
             self.run_doc(conclusion="failure", id=3),
         ]}})
-        self.assertEqual({"running": 1, "queued": 1, "failures": 1, "in_use": 0, "limit": 20},
-                         snapshot["summary"])
+        self.assertEqual({"running": 1, "queued": 1, "failures": 1, "failure_repos": 1,
+                          "in_use": 0, "limit": 20}, snapshot["summary"])
 
     # ---- the words -------------------------------------------------------------------
 
