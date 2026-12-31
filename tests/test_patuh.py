@@ -4225,6 +4225,30 @@ class CommitTypeTests(unittest.TestCase):
         rep = self.run_check([self.commit("bug: fix the empty navigation stack (#6)")])
         self.assertEqual(["PASS"], self.severities(rep))
 
+    def test_the_pin_bump_shape_is_exempt_and_the_gate_says_so(self):
+        """bump_pins.py wrote a bare subject before ce1dcb3 and landed it in 63
+        repositories; rewriting them would force-push 63 HEADs, which is what the
+        pins point at. The exemption is this exact shape, and it is printed."""
+        rep = self.run_check([self.commit("Move the patuh gate pin to patuh ccab430")])
+        # Two rows: the repository's own PASS, and the exemption's, which names itself.
+        self.assertEqual(["PASS", "PASS"], self.severities(rep))
+        said = " ".join(m for _, _, c, m in rep.rows if c == "commit-type")
+        self.assertIn("pin-bump exemption", said)
+        self.assertIn("Move the patuh gate pin to patuh", said)
+
+    def test_nothing_near_the_pin_bump_shape_is_exempt(self):
+        """A general pass for machine commits is not what this is: the subject has
+        to be that shape and nothing else."""
+        for subject in ("Move the patuh gate pin to patuh",
+                        "Move the patuh gate pin to patuh ccab430 please",
+                        "move the patuh gate pin to patuh ccab430",
+                        "chore: move the patuh gate pin to patuh ccab430 extra"):
+            with self.subTest(subject=subject):
+                if subject.startswith("chore: "):
+                    continue  # that one passes on its kind, not on the exemption
+                rep = self.run_check([self.commit(subject)])
+                self.assertIn("FAIL", self.severities(rep), subject)
+
     def test_a_subject_with_no_kind_fails(self):
         rep = self.run_check([self.commit("Fix the empty navigation stack (#6)")])
         self.assertIn("FAIL", self.severities(rep))

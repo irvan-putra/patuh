@@ -3473,8 +3473,17 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
                 "the vocabulary names no kinds, so no subject can be read")
         return
     prefix = re.compile(r"^(%s):\s+\S" % "|".join(re.escape(t) for t in types), re.I)
+    # The pin bump wrote a bare subject before ce1dcb3 - "Move the patuh gate pin to patuh
+    # ccab430" - and landed it in 63 repositories, so those commits carry no kind and never
+    # will: rewriting them means 63 force pushes, and a rewritten HEAD is exactly what a pin
+    # in another workflow points at. This exempts that one shape and nothing else. It is
+    # narrow on purpose: not "a machine wrote it", not "it has no kind". The tool now writes
+    # "chore: move the patuh gate pin to patuh <sha>" (ce1dcb3), so nothing new matches. The
+    # window it is measured against is the rule's fixed start, not a rolling one, so these
+    # commits never age out: the exemption stays unless that start moves.
+    PIN_BUMP = re.compile(r"^Move the patuh gate pin to patuh [0-9a-f]{7,40}$")
     log = log or repo_commit_messages
-    judged, bad = 0, []
+    judged, bad, exempted = 0, [], []
     for r in sorted(repositories, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
@@ -3494,6 +3503,9 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
             subject = c.get("subject") or ""
             if subject.startswith("Merge ") or (c.get("author") or ("", ""))[0].endswith("[bot]"):
                 continue
+            if PIN_BUMP.match(subject):
+                exempted.append("%s %s %r" % (name, c["sha"][:7], subject[:50]))
+                continue
             judged += 1
             if not prefix.match(subject):
                 missing.append("%s %r" % (c["sha"][:7], subject[:50]))
@@ -3502,6 +3514,11 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
             rep.add(name, FAIL, "commit-type",
                     "%d commit(s) since %s do not start with a kind: %s"
                     % (len(missing), rule.get("since"), "; ".join(missing[:5])))
+    if exempted:
+        # Printed, not silent: an exemption nobody can see is the one nobody accepts.
+        rep.add("(registry)", PASS, "commit-type",
+                "%d commit(s) matched the pin-bump exemption %r and were not judged for a kind: %s"
+                % (len(exempted), PIN_BUMP.pattern, "; ".join(exempted[:8])))
     if bad:
         rep.add("(registry)", FAIL, "commit-type",
                 "%d of %d repositories have a commit with no kind in its subject" % (len(set(bad)), len(set(bad)) + 1))
