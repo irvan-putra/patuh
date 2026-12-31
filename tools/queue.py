@@ -28,6 +28,7 @@ import html
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -40,6 +41,14 @@ OWNER = "irvan-putra"
 # 31 December 2026). The page reports against the 20, which is what a matrix run competes for.
 POOL_LIMIT = 20
 # A failure older than this is history, not something a reader of this page is waiting on.
+# A refusal that names a wait is not a repository that went quiet. On 31 December 2026 the
+# collection after page 7 made 33 repositories answer "HTTP Error 403: Forbidden" - the extra job
+# reads had tripped the secondary limit - and the page went from 212 failures to 104 without a
+# single run being fixed. So a 403 waits out the window it names and reads again, and a repository
+# that still cannot be read keeps what the last snapshot knew about it.
+READ_ATTEMPTS = 3
+READ_WAIT_LIMIT = 60.0
+
 FAILURE_WINDOW_HOURS = 24
 # How many runs one request asks for. The collector reads a window, not a fixed count: it asks the
 # runs endpoint for everything created since the window opened and pages while a page comes back
@@ -169,7 +178,32 @@ def count_jobs(owner, repo, run_id, get):
     return running, len(jobs)
 
 
-def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, previous=None):
+def carry_repo(snapshot, previous, repo, window_start):
+    """Keep what the last snapshot knew about a repository this run could not read.
+
+    A refusal is not evidence that a repository went quiet. Dropping its runs made the page show
+    104 failures where the collection before it showed 212 (31 December 2026), and a reader cannot
+    tell an estate that got better from a collector that could not look. The entries are copied
+    as they were, so the page still says when each run finished.
+    """
+    if not previous:
+        return 0
+    carried = 0
+    for section in ("failures", "running", "queued"):
+        for entry in previous.get(section) or []:
+            if entry.get("repo") != repo:
+                continue
+            if section == "failures":
+                finished = parse_iso(entry.get("finished_at"))
+                if finished is not None and finished < window_start:
+                    continue
+            snapshot[section].append(dict(entry))
+            carried += 1
+    return carried
+
+
+def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, previous=None,
+            sleep=time.sleep):
     """Read every public repository's recent runs and write one snapshot.
 
     One request per repository, plus one per running run for its job count. A repository that
@@ -184,28 +218,50 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, 
         "running": [],
         "queued": [],
         "failures": [],
-        "repos": {"read": 0, "failed": [], "not_public": private},
+        "repos": {"read": 0, "failed": [], "carried": [], "not_public": private},
         "notes": [],
     }
     window_start = now - datetime.timedelta(hours=FAILURE_WINDOW_HOURS)
     for repo in repos or []:
         runs = []
-        try:
-            for page in range(1, RUNS_PAGES + 1):
-                doc = get(runs_url(owner, repo, page=page))
-                batch = doc.get("workflow_runs") or []
-                runs.extend(batch)
-                if len(batch) < RUNS_PER_PAGE:
+        problem = None
+        for attempt in range(1, READ_ATTEMPTS + 1):
+            runs = []
+            try:
+                for page in range(1, RUNS_PAGES + 1):
+                    doc = get(runs_url(owner, repo, page=page))
+                    batch = doc.get("workflow_runs") or []
+                    runs.extend(batch)
+                    if len(batch) < RUNS_PER_PAGE:
+                        break
+                    # The window is on the finish time, so the page to stop after is the one
+                    # holding a run that finished before it opened: everything after that is
+                    # outside the window.
+                    finished = [parse_iso(r.get("updated_at")) for r in batch]
+                    finished = [f for f in finished if f]
+                    if finished and min(finished) < window_start:
+                        break
+                problem = None
+                break
+            except urllib.error.HTTPError as refused:
+                problem = refused
+                wait = api_budget.reset_wait(getattr(refused, "headers", None))
+                if refused.code not in (403, 429) or attempt == READ_ATTEMPTS:
                     break
-                # The window is on the finish time, so the page to stop after is the one holding a
-                # run that finished before it opened: everything after that is outside the window.
-                finished = [parse_iso(r.get("updated_at")) for r in batch]
-                finished = [f for f in finished if f]
-                if finished and min(finished) < window_start:
+                if wait is None or wait > READ_WAIT_LIMIT:
                     break
-        except (urllib.error.URLError, OSError, ValueError) as problem:
+                snapshot["notes"].append(
+                    "%s was refused (%s); waiting %.0fs and reading it again"
+                    % (repo, refused, wait))
+                sleep(wait)
+            except (urllib.error.URLError, OSError, ValueError) as other:
+                problem = other
+                break
+        if problem is not None:
             snapshot["repos"]["failed"].append(repo)
             snapshot["notes"].append("%s could not be read: %s" % (repo, problem))
+            if carry_repo(snapshot, previous, repo, window_start):
+                snapshot["repos"]["carried"].append(repo)
             continue
         snapshot["repos"]["read"] += 1
         for run in runs:
@@ -400,6 +456,11 @@ def classify_pairs(failures, owner, get, previous=None):
             classified[key] = old
             continue
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
+        if steps is None and old and old.get("run") == failure.get("id"):
+            # The read failed, which says nothing about the run: keep the steps the last snapshot
+            # had for the same run rather than replacing them with "unread".
+            classified[key] = old
+            continue
         classified[key] = {"run": failure.get("id"), "steps": steps}
     return classified
 
@@ -823,6 +884,8 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     notes.textContent = 'Read ' + (repos.read || 0) + ' public repositories with the workflow\\'s own token. ' +
       (repos.not_public ? repos.not_public + ' private repositories are not read. ' : '') +
       ((repos.failed || []).length ? 'Could not be read this time: ' + repos.failed.join(', ') + '. ' : '') +
+      ((repos.carried || []).length ? 'Their runs are the ones the last snapshot held, not a fresh read: ' +
+        repos.carried.join(', ') + '. ' : '') +
       'A snapshot is collected on a schedule and on request (the queue snapshot workflow), so this ' +
       'page is not a live view: the line above says when it was collected. A failed run is a ' +
       'completed run that failed, finished in the last 24 hours.';
@@ -889,10 +952,11 @@ def main(argv=None):
         f.write("\n")
     s = snapshot["summary"]
     print("queue: %d running, %d waiting, %d of %d job slots in use, %d failed in %dh; "
-          "%d repositories read, %d unread"
+          "%d repositories read, %d unread, %d carried"
           % (s["running"], s["queued"], s["in_use"], s["limit"], s["failures"],
              FAILURE_WINDOW_HOURS, snapshot["repos"]["read"],
-             len(snapshot["repos"]["failed"])))
+             len(snapshot["repos"]["failed"]),
+             len(snapshot["repos"].get("carried") or [])))
     return 0
 
 

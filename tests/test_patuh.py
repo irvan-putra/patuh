@@ -10881,6 +10881,67 @@ class QueuePageTests(unittest.TestCase):
         self.assertIn("alpha could not be read", snapshot["notes"][0])
         self.assertEqual([], snapshot["running"])
 
+    def test_a_403_that_names_a_wait_is_read_again_instead_of_dropped(self):
+        # 31 December 2026: the collection after page 7 made 33 repositories answer 403, and the
+        # page fell from 212 failures to 104 with nothing fixed. A refusal that says how long to
+        # wait is waited out, not recorded as a repository that went quiet.
+        slept = []
+        asked = []
+
+        def get(url):
+            if "/jobs?per_page=100" in url:
+                return {"jobs": []}
+            asked.append(url)
+            if len(asked) == 1:
+                headers = {"X-RateLimit-Reset": str(int(time.time()) + 30)}
+                raise urllib.error.HTTPError("u", 403, "Forbidden", headers, None)
+            return {"workflow_runs": [self.run_doc(id=9, conclusion="failure",
+                                                   updated_at="2026-12-31T12:30:00Z")]}
+
+        snapshot = self.mod.collect(repos=["alpha"], get=get, now=self.NOW,
+                                    sleep=slept.append)
+        self.assertEqual([], snapshot["repos"]["failed"])
+        self.assertEqual(1, snapshot["repos"]["read"])
+        self.assertEqual(1, snapshot["summary"]["failures"])
+        self.assertTrue(slept, "it waited for the window the refusal named")
+        self.assertTrue(any("was refused" in note for note in snapshot["notes"]))
+
+    def test_a_repository_that_stays_unread_keeps_what_the_last_snapshot_knew(self):
+        previous = {
+            "failures": [
+                {"repo": "alpha", "workflow": "CI", "run": 3, "url": "u",
+                 "finished_at": "2026-12-31T12:30:00Z", "conclusion": "failure"},
+                {"repo": "beta", "workflow": "CI", "run": 4, "url": "u",
+                 "finished_at": "2026-12-31T12:30:00Z", "conclusion": "failure"},
+            ],
+            "running": [{"repo": "alpha", "workflow": "CI", "run": 5, "url": "u2"}],
+            "queued": [],
+        }
+
+        def get(url):
+            raise urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+
+        snapshot = self.mod.collect(repos=["alpha"], get=get, now=self.NOW,
+                                    previous=previous, sleep=lambda _: None)
+        self.assertEqual(["alpha"], snapshot["repos"]["failed"])
+        self.assertEqual(["alpha"], snapshot["repos"]["carried"])
+        self.assertEqual(1, snapshot["summary"]["failures"],
+                         "the failure the last snapshot knew about is still counted")
+        self.assertEqual(1, snapshot["summary"]["running"])
+        self.assertEqual("alpha", snapshot["failures"][0]["repo"])
+
+    def test_a_pair_whose_jobs_cannot_be_read_keeps_the_steps_it_had(self):
+        failures = [{"repo": "alpha", "workflow": "CI", "run": 7, "id": 700, "url": "u",
+                     "finished_at": "2026-12-31T12:30:00Z"}]
+        previous = {"classified": {"alpha|CI": {"run": 700, "steps": ["Lint"]}}}
+
+        def get(url):
+            raise urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+
+        classified = self.mod.classify_pairs(failures, "irvan-putra", get, previous)
+        self.assertEqual(["Lint"], classified["alpha|CI"]["steps"],
+                         "a failed read says nothing about the run")
+
     # ---- what is running -------------------------------------------------------------
 
     def test_a_running_run_carries_how_long_it_has_run_and_its_jobs(self):
