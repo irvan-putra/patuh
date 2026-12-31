@@ -880,7 +880,7 @@
    "run": 52963483524
   }
  },
- "collected_at": "2026-12-31T15:02:46Z",
+ "collected_at": "2026-12-31T15:06:24Z",
  "failures": [
   {
    "branch": "main",
@@ -3221,11 +3221,11 @@
  ],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 3,
+  "in_use": 4,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 12.0,
+    "elapsed_minutes": 15.6,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "tengok",
@@ -3233,19 +3233,27 @@
     "workflow": "tengok emulator smoke test (synthetic data)"
    },
    {
-    "elapsed_minutes": 3.4,
+    "elapsed_minutes": 0.1,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 3,
+    "run": 4,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": 2.7,
+    "elapsed_minutes": 0.1,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 376,
+    "run": 307,
+    "workflow": "gate pin"
+   },
+   {
+    "elapsed_minutes": -0.5,
+    "jobs_running": 1,
+    "jobs_total": 1,
+    "repo": "patuh",
+    "run": 378,
     "workflow": "patuh report page"
    }
   ]
@@ -3262,7 +3270,7 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 12.0,
+   "elapsed_minutes": 15.6,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
@@ -3274,35 +3282,47 @@
   },
   {
    "branch": "main",
-   "elapsed_minutes": 3.4,
+   "elapsed_minutes": 0.1,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 3,
-   "started_at": "2026-12-31T14:59:20Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986319921",
+   "run": 4,
+   "started_at": "2026-12-31T15:06:16Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52987387767",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 2.7,
+   "elapsed_minutes": 0.1,
+   "event": "push",
+   "jobs_running": 1,
+   "jobs_total": 1,
+   "repo": "patuh",
+   "run": 307,
+   "started_at": "2026-12-31T15:06:16Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52987386458",
+   "workflow": "gate pin"
+  },
+  {
+   "branch": "main",
+   "elapsed_minutes": -0.5,
    "event": "workflow_run",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 376,
-   "started_at": "2026-12-31T15:00:02Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986417145",
+   "run": 378,
+   "started_at": "2026-12-31T15:06:57Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52987486571",
    "workflow": "patuh report page"
   }
  ],
  "summary": {
   "failure_repos": 40,
   "failures": 212,
-  "in_use": 3,
+  "in_use": 4,
   "limit": 20,
   "queued": 0,
-  "running": 3
+  "running": 4
  }
 }
