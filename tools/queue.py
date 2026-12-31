@@ -283,7 +283,8 @@ CAUSES = (
     (("recorded identity",),
      "the identity guard",
      "a pushed commit carries an identity this repository does not record"),
-    (("Record this run's coverage", "Write them into the history", "Record this run's point"),
+    (("Record this run's coverage", "Write them into the history", "Write it into the history",
+      "Record this run's point"),
      "the coverage recorder",
      "the step that writes the run's coverage point failed, so the page loses that point"),
     (("emulator", "instrumentation tests on an emulator"),
@@ -296,6 +297,8 @@ CAUSES = (
      "the fork's table of upstream differences failed"),
     (("Snapshot public data",), "a closed repository's schedule",
      "the repository this workflow belongs to is closed, and its schedule still fires"),
+    (("Repair what collided",), "the entry pipeline",
+     "the step that repairs an entry's collided fields and fills what the page says failed"),
     (("Open the pull request",), "the pull-request step",
      "the entry could not open its pull request"),
     (("refresh the coverage data",), "the page's own stale-data dispatch",
@@ -329,16 +332,44 @@ def failing_steps(owner, repo, run_id, get):
     return steps
 
 
+FAMILIES = (
+    # A step nobody has seen before is still one of a few kinds of work. Matching the kind rather
+    # than the exact name is what keeps the page from growing a new cause per repository as the
+    # step names drift (main, 31 December 2026: the first snapshot's causes had eleven one-run
+    # buckets that were all a linter, a build or a test suite under a different name).
+    (("mutant", "mutation"), "mutation testing",
+     "the step that changes the code on purpose and expects a test to fail"),
+    (("dependabot",), "dependency updates", "the dependency update run failed"),
+    (("coverage", "gate"), "the coverage gate",
+     "the step that checks coverage failed: the figure the run measured is under the floor this "
+     "repository sets"),
+    (("format",), "the formatter", "the formatting check failed"),
+    (("lint",), "the linter", "the lint check failed"),
+    (("analysis",), "static analysis", "the analysis step failed"),
+    (("pin",), "the pin check", "a pinned reference does not match what it points at"),
+    (("hk run", "hook"), "the local checks", "the repository's own pre-push checks failed"),
+    (("test",), "the tests", "the test suite failed"),
+    (("build",), "the build", "the build failed"),
+)
+
+
 def classify(steps):
-    """(cause, what it is) from the failing step names of one run."""
-    joined = " | ".join(steps)
+    """(cause, what it is) from the failing step names of one run.
+
+    The named causes come first, then the kind of work the step is, and only then the step's own
+    name: a one-off cause is honest, but a page with thirty of them explains nothing.
+    """
+    joined = " | ".join(steps).lower()
     for needles, cause, note in CAUSES:
-        if any(needle in joined for needle in needles):
+        if any(needle.lower() in joined for needle in needles):
             return cause, note
     if not steps:
         return ("no failing step recorded",
                 "the run has no job with a failing step, which is what a workflow file that "
                 "cannot run looks like")
+    for needles, cause, note in FAMILIES:
+        if any(needle in joined for needle in needles):
+            return cause, note
     return "other: " + steps[0][:70], ""
 
 

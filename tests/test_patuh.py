@@ -11059,6 +11059,23 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual("no failing step recorded", self.mod.classify([])[0])
         self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
 
+    def test_a_step_nobody_has_named_is_read_by_the_kind_of_work_it_is(self):
+        """Eleven one-run causes in the first snapshot were a linter, a build or a test suite
+        under names the table had never seen (main, 31 December 2026)."""
+        for step, cause in (("Run npm test", "the tests"),
+                            ("Build", "the build"),
+                            ("Format", "the formatter"),
+                            ("Run Dependabot", "dependency updates"),
+                            ("Run the analysis", "static analysis"),
+                            ("Run the mutants over this shard", "mutation testing"),
+                            ("hk run check", "the local checks"),
+                            ("every caller pins a canonical that carries HEAD's guard copies",
+                             "the pin check"),
+                            ("Merge the coverage slices into one report, and run the gate over it",
+                             "the coverage gate"),
+                            ("Write it into the history, that file alone", "the coverage recorder")):
+            self.assertEqual(cause, self.mod.classify([step])[0], step)
+
     def test_every_cause_says_what_it_is(self):
         for needles, cause, note in self.mod.CAUSES:
             self.assertTrue(needles, cause)
