@@ -74,7 +74,7 @@ def main():
             print("%s: %s" % (name, ", ".join(edited)))
             changed.append(name)
             if apply:
-                run("git", *AUTHOR, "commit", "-qam", "Move the patuh gate pin to patuh %s" % head[:7], cwd=tmp + "/r")
+                run("git", *AUTHOR, "commit", "-qam", "chore: move the patuh gate pin to patuh %s" % head[:7], cwd=tmp + "/r")
                 run("git", "push", "-q", "origin", "HEAD:main", cwd=tmp + "/r")
     print("%s %d repos" % ("moved" if apply else "would move", len(changed)))
 
