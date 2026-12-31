@@ -142,6 +142,21 @@ For every repo:
   an open question. Only GitHub's own 404 counts as deleted, so an
   unanswered lookup shows as REVIEW instead of guessing either way.
 
+## What is built
+
+- The per-app checks: version, package ID, launcher label, permissions, icon family geometry, release shape and the gallery catalog, each against the convention and against the project's own approved baseline.
+- The cross-repository rules: the identity and push guards, the pins that point at patuh's own copies, and the fork-name rule.
+- The estate audit: one run over every registered repository, with the coverage page and the gate list it reads.
+- The pin and the gate that callers use, so a caller's own run judges itself by the same rules.
+
+## What is open
+
+- Its own numbers: the coverage gate red at 73 percent (#13), its own gate red on five statements and one branch (#35), mutation testing and the first measurement (#14), a sparkline per gated repository (#12).
+- What the audit's red means: a standing backlog making red meaningless (#32), the estate audit sharing a job with the code gate (#34), GitHub not running the scheduled workflows (#22), the weekly check reading the estate twice (#25), the gate running only on schedule and dispatch (#40), the page build's own cron (#33).
+- What the gate judges: a failing step hiding the checks behind it (#23), the gate never judging a commit's kind (#24), issue-first counting a synced commit in the wrong repository (#27), the coverage step judging a 56-repository fallback while the estate reads 95 (#37), a repository created mid-audit failing as unregistered (#39), the record's gate list missing eleven repositories (#20), the coverage page showing one figure where gate and point disagree (#31).
+- The local run: no coverage subcommand in ci/local-checks.sh (#19), .coverage still a tracked binary (#38).
+- The checks themselves: the consistency check red (#16), a registered check for data-file invariants (#17), the gallery check going silent (#21), and #18, whose title is just "x".
+
 ## Rules that live in one file
 
 `rules.json` holds one entry per rule this family agreed on: the rule in a
@@ -251,7 +266,7 @@ jobs:
     uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
     with:
       app: myapp
-      published: false   # pre-publish gate on the exact tree being released
+      published: false # pre-publish gate on the exact tree being released
   build:
     needs: consistency
     # ... build and sign the APK, upload it as an artifact named candidate-apk ...
@@ -261,7 +276,7 @@ jobs:
     with:
       app: myapp
       published: false
-      candidate_apk_artifact: candidate-apk   # byte-check BEFORE publishing
+      candidate_apk_artifact: candidate-apk # byte-check BEFORE publishing
   publish:
     needs: candidate-bytes
     # ... gh release create ...
@@ -270,7 +285,7 @@ jobs:
     uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
     with:
       app: myapp
-      published: true    # post-publish: verifies the live release + gallery
+      published: true # post-publish: verifies the live release + gallery
 ```
 
 The gate checks the caller's own code, never patuh's. Before publishing it
