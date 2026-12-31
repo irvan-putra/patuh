@@ -458,11 +458,11 @@ CAUSES = (
 def failing_steps(owner, repo, run_id, get, sleep=time.sleep, attempts=3):
     """The names of the steps that failed in a run, or None when its jobs cannot be read.
 
-    Three attempts with a widening pause. Reading every pair's jobs in one pass is the burst that
-    makes GitHub answer 403: one retry after 1.5 seconds still left 27 of 76 pairs unread on
-    31 December 2026, and 384 of 144 pairs' runs unread at 02:43 the next morning, when a night's
-    batch had made the population three times bigger. A refusal after the third attempt is
-    reported as unread, never guessed at.
+    Three attempts, pausing 2 seconds after the first refusal and 4 after the second. Reading
+    every pair's jobs in one pass is the burst that makes GitHub answer 403: one retry after 1.5
+    seconds still left 27 of 76 pairs unread on 31 December 2026, and at 02:43 the next morning,
+    when a night's batch had made the population three times bigger, 384 of 590 failed runs across
+    144 pairs went unread. A refusal after the third attempt is reported as unread, never guessed at.
     """
     doc = None
     for attempt in range(1, attempts + 1):
