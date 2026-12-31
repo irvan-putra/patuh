@@ -11175,6 +11175,14 @@ class QueuePageTests(unittest.TestCase):
                          "the pair that failed once is the tail, not the busiest")
         self.assertEqual(3, len(classified), "every pair is still on the page")
 
+    def test_the_collector_asks_for_enough_room_to_finish_its_own_collection(self):
+        # 1 January 2027, 03:57: the collection started with more than the old floor of 150 left,
+        # spent the pool partway through, and had every repository read refused after that. It
+        # published 604 failures having read none of them, all carried from the snapshot before.
+        self.assertGreaterEqual(self.mod.COST_FLOOR, 400,
+                                "the floor is what a collection costs, not what it starts with")
+        self.assertGreater(self.mod.COST_FLOOR, 150, "the floor that let that happen was 150")
+
     def test_a_collection_reads_every_pair_and_spaces_the_reads_out(self):
         # 1 January 2027, 02:43: 144 pairs against a cap of 25 left 44% of the page unread, and the
         # pairs at the tail were never reached because the busiest came first. The cap was the

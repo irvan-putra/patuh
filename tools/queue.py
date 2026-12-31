@@ -70,9 +70,16 @@ RUNS_PAGES = 3
 # runner and "waiting"/"pending" for one held by a concurrency group; all of them are waiting.
 QUEUED = ("queued", "waiting", "pending", "requested")
 FAILED = ("failure", "timed_out", "startup_failure")
-# The collector spends about one request per repository plus one per running run. It asks for this
-# much room before it starts rather than discovering the wall a hundred requests in.
-COST_FLOOR = 150
+# The collector spends about one request per repository plus one per running run, and then one per
+# failure pair: about 400 on a night with 99 repositories and 144 pairs. It asks for this much room
+# before it starts rather than discovering the wall a hundred requests in. The floor was 150, which
+# is enough room to start and not enough to finish: at 03:57 on 1 January 2027 the collection began
+# with more than 150 left, spent the pool partway through, and every repository read after that was
+# refused - "API rate limit exceeded for installation" - so it published 604 failures having read
+# nothing, all of them carried from the snapshot before. A snapshot that looks new and is not is
+# worse than no snapshot, so the floor is now what a collection actually costs, and a job that
+# cannot start with that much room waits for the window instead (api_budget.await_budget).
+COST_FLOOR = 500
 # How far apart the reads are. GitHub's secondary limit answers a burst, not a count, and the
 # guidance is a second between requests when there are many: one pair's jobs a second, and two
 # repositories a second, reads 113 pairs and 97 repositories in about three minutes - longer than
