@@ -4254,6 +4254,46 @@ class CommitTypeTests(unittest.TestCase):
         self.assertIn("FAIL", self.severities(rep))
         self.assertIn("do not start with a kind", " ".join(m for _, _, c, m in rep.rows if c == "commit-type"))
 
+    def test_a_scoped_subject_passes_because_the_kind_is_what_is_checked(self):
+        """`kind(scope): what changed` is conventional commits, and our own sync commits are
+        written that way. Rejecting the scope made the rule narrower than the convention, not
+        stricter about anything that matters (main, 1 January 2027)."""
+        for subject in ("bug(parser): fix the empty navigation stack (#6)",
+                        "chore(guards): the push guard is copied in (#12)",
+                        "docs: no scope at all still passes"):
+            with self.subTest(subject=subject):
+                rep = self.run_check([self.commit(subject)])
+                self.assertEqual(["PASS"], self.severities(rep), subject)
+
+    def test_a_scoped_subject_still_needs_a_kind(self):
+        """The scope is optional; the kind is not. A scoped subject with no kind, or with one
+        outside the vocabulary, fails exactly as an unscoped one does."""
+        for subject in ("(parser): fix the empty navigation stack (#6)",
+                        "fix(parser): the empty navigation stack (#6)",
+                        "Fix(parser): the empty navigation stack (#6)"):
+            with self.subTest(subject=subject):
+                rep = self.run_check([self.commit(subject)])
+                self.assertIn("FAIL", self.severities(rep), subject)
+
+    def test_the_historical_pin_bump_with_trailing_words_is_exempt_and_printed(self):
+        """One subject carried trailing words in 58 repositories before ce1dcb3. It is an exact
+        string in an allowlist, not a pattern, and every use is printed."""
+        subject = "Move the patuh gate pin to patuh fec4443 and sync the push guard"
+        rep = self.run_check([self.commit(subject)])
+        self.assertEqual(["PASS", "PASS"], self.severities(rep))
+        said = " ".join(m for _, _, c, m in rep.rows if c == "commit-type")
+        self.assertIn("historical pin-bump subjects exactly", said)
+        self.assertIn(subject, said)
+
+    def test_the_historical_allowlist_is_exact_and_does_not_widen(self):
+        """A pattern would pass any subject starting with those words; a fixed list cannot."""
+        for subject in ("Move the patuh gate pin to patuh fec4443 and sync the push guard please",
+                        "Move the patuh gate pin to patuh fec4444 and sync the push guard",
+                        "Move the patuh gate pin to patuh fec4443 and sync the push guard now"):
+            with self.subTest(subject=subject):
+                rep = self.run_check([self.commit(subject)])
+                self.assertIn("FAIL", self.severities(rep), subject)
+
     def test_a_commit_before_the_rule_is_not_judged(self):
         rep = self.run_check([self.commit("Fix the stack (#6)", when="2026-12-26T10:40:00+07:00")])
         self.assertEqual(["PASS"], self.severities(rep))

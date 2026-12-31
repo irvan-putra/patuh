@@ -3472,7 +3472,12 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
         rep.add("(registry)", FAIL, "commit-type",
                 "the vocabulary names no kinds, so no subject can be read")
         return
-    prefix = re.compile(r"^(%s):\s+\S" % "|".join(re.escape(t) for t in types), re.I)
+    # The kind is required; a scope is optional. "kind(scope): what changed" is as valid as
+    # "kind: what changed" - rejecting the scope was this rule being narrower than the
+    # convention everyone writes in, not stricter about anything that matters, and our own sync
+    # commits are written that way (main, 1 January 2027). The kind is still the thing checked:
+    # a scoped subject whose kind is missing or outside the vocabulary still fails.
+    prefix = re.compile(r"^(%s)(\([^)]*\))?:\s+\S" % "|".join(re.escape(t) for t in types), re.I)
     # The pin bump wrote a bare subject before ce1dcb3 - "Move the patuh gate pin to patuh
     # ccab430" - and landed it in 63 repositories, so those commits carry no kind and never
     # will: rewriting them means 63 force pushes, and a rewritten HEAD is exactly what a pin
@@ -3482,8 +3487,18 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
     # window it is measured against is the rule's fixed start, not a rolling one, so these
     # commits never age out: the exemption stays unless that start moves.
     PIN_BUMP = re.compile(r"^Move the patuh gate pin to patuh [0-9a-f]{7,40}$")
+    # One historical subject carried trailing words: "Move the patuh gate pin to patuh fec4443
+    # and sync the push guard", written in 58 repositories before ce1dcb3. It is listed here as
+    # an exact string rather than widened into a pattern, because a pattern would pass any
+    # subject that starts with those words - including one written tomorrow. These are
+    # historical and immutable: nothing new may be added to this tuple, and the commits it
+    # names are never rewritten (a rewritten HEAD is what the pins point at). Each use is
+    # printed with the repository and the commit.
+    HISTORICAL_PIN_BUMP = (
+        "Move the patuh gate pin to patuh fec4443 and sync the push guard",
+    )
     log = log or repo_commit_messages
-    judged, bad, exempted = 0, [], []
+    judged, bad, exempted, historical = 0, [], [], []
     for r in sorted(repositories, key=lambda x: x["name"]):
         if r.get("fork"):
             continue
@@ -3506,6 +3521,9 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
             if PIN_BUMP.match(subject):
                 exempted.append("%s %s %r" % (name, c["sha"][:7], subject[:50]))
                 continue
+            if subject in HISTORICAL_PIN_BUMP:
+                historical.append("%s %s %r" % (name, c["sha"][:7], subject))
+                continue
             judged += 1
             if not prefix.match(subject):
                 missing.append("%s %r" % (c["sha"][:7], subject[:50]))
@@ -3519,6 +3537,12 @@ def check_commit_type(rep, repositories, rule, workdir, log=None, vocabulary=Non
         rep.add("(registry)", PASS, "commit-type",
                 "%d commit(s) matched the pin-bump exemption %r and were not judged for a kind: %s"
                 % (len(exempted), PIN_BUMP.pattern, "; ".join(exempted[:8])))
+    if historical:
+        # Printed for the same reason as the exemption above: an allowlist nobody can see is the
+        # one nobody accepts, and this one is exact so the printout says which commit used it.
+        rep.add("(registry)", PASS, "commit-type",
+                "%d commit(s) matched the historical pin-bump subjects exactly and were not judged "
+                "for a kind: %s" % (len(historical), "; ".join(historical[:8])))
     if bad:
         rep.add("(registry)", FAIL, "commit-type",
                 "%d of %d repositories have a commit with no kind in its subject" % (len(set(bad)), len(set(bad)) + 1))
