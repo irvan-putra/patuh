@@ -10750,6 +10750,68 @@ class CallerPinOutcomeTests(unittest.TestCase):
         self.assertIn("FAIL caller-pin alpha w.yml", out)
         self.assertNotIn("NOT MEASURED", out)
 
+class CoveragePointTests(unittest.TestCase):
+    """The recorder refuses a point it already has (sahut's loop, 31 December 2026).
+
+    The record step used to dedupe on the run id alone, so each record commit started the next
+    run, whose new run id made a new point, whose commit started another run. Keying on what was
+    measured makes that impossible whatever triggered the run.
+    """
+
+    def load(self):
+        import importlib.util
+        import pathlib
+        path = pathlib.Path(patuh.REPO_DIR) / "tools" / "coverage_point.py"
+        spec = importlib.util.spec_from_file_location("patuh_coverage_point", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def setUp(self):
+        self.mod = self.load()
+
+    def point(self, run_id="1", commit="a" * 40, tree="b" * 40, statements=100.0):
+        return {"run_id": run_id, "run_at": "2026-12-31T16:00:00Z",
+                "commit": commit, "tree": tree, "statements": statements,
+                "branches": 100.0, "functions": 100.0, "lines": 100.0}
+
+    def test_a_second_run_that_measured_the_same_tree_writes_nothing(self):
+        doc = {"started": "2026-12-31", "points": []}
+        added, why = self.mod.append(doc, self.point(run_id="1"))
+        self.assertTrue(added)
+        added, why = self.mod.append(doc, self.point(run_id="2"))
+        self.assertFalse(added, "a new run id is not a new measurement")
+        self.assertIn("already recorded", why)
+        self.assertEqual(1, len(doc["points"]))
+
+    def test_the_same_run_is_still_recorded_once(self):
+        doc = {"started": "2026-12-31", "points": []}
+        self.mod.append(doc, self.point(run_id="1"))
+        added, why = self.mod.append(doc, self.point(run_id="1", commit="c" * 40, tree="d" * 40))
+        self.assertFalse(added)
+        self.assertIn("run", why)
+
+    def test_a_different_figure_on_the_same_tree_is_recorded(self):
+        doc = {"started": "2026-12-31", "points": []}
+        self.mod.append(doc, self.point(run_id="1", statements=90.0))
+        added, why = self.mod.append(doc, self.point(run_id="2", statements=95.0))
+        self.assertTrue(added, "a different figure is a different measurement")
+        self.assertEqual(2, len(doc["points"]))
+
+    def test_a_point_with_no_commit_falls_back_to_the_run(self):
+        doc = {"started": "2026-12-31", "points": []}
+        old = {"run_id": "1", "run_at": "2026-12-31T16:00:00Z", "statements": 100.0,
+               "branches": 100.0, "functions": 100.0, "lines": 100.0}
+        self.mod.append(doc, old)
+        added, _ = self.mod.append(doc, dict(old, run_id="2"))
+        self.assertTrue(added, "without a commit there is nothing to compare, so it records")
+
+    def test_measured_ignores_the_run_and_the_time(self):
+        a = self.mod.measured(self.point(run_id="1"))
+        b = self.mod.measured(self.point(run_id="99"))
+        self.assertEqual(a, b)
+
+
 class QueuePageTests(unittest.TestCase):
     """The queue page: what is running, what is waiting and what is behind what (issue #43).
 
