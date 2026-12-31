@@ -185,6 +185,15 @@ jobs:
         # moment its data was collected and the moment the gate answers were read, and the step
         # below says how old the aggregate is, so staleness shows as staleness.
         run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json --scheduled site/last-scheduled.json
+      - name: refresh the queue snapshot when it is stale
+        # The collector's cron has never fired here: measured on 31 December 2026, the queue
+        # snapshot workflow had ten runs, all workflow_dispatch and zero schedule events. The page
+        # build therefore asks for a collection when the snapshot is older than three hours, so a
+        # page cannot sit at whatever age it reached. The page reads queue.json when it is opened,
+        # so a dispatched collection reaches a reader without waiting for another site build.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/queue.py --refresh-if-stale --stale-hours 3
       - name: render the queue page
         # The page draws the snapshot the queue workflow commits (queue.json). It embeds the one
         # this build can see and reads the newest one when it is opened, because a site build here

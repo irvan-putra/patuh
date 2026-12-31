@@ -71,6 +71,34 @@ WIB = datetime.timezone(datetime.timedelta(hours=7))
 RAW = "https://raw.githubusercontent.com/%s/patuh/main/queue.json" % OWNER
 
 
+def stale_hours(snapshot, now=None):
+    """How old a snapshot's collection is, in hours, or None when it records no moment."""
+    collected = parse_iso((snapshot or {}).get("collected_at"))
+    if collected is None:
+        return None
+    return ((now or now_utc()) - collected).total_seconds() / 3600.0
+
+
+def dispatch_collector(token, repo="irvan-putra/patuh", workflow="queue.yml", api=API,
+                       timeout=30):
+    """Ask for one collection now, with the run's own token.
+
+    The collector's cron has never fired here - ten runs of it, all workflow_dispatch, zero
+    schedule events, measured 31 December 2026 - so freshness cannot rest on that scheduler. The
+    page build dispatches a collection when the snapshot is stale, the same way it dispatches the
+    coverage aggregate, so the page cannot sit at whatever age it reached (main, 1 January 2027).
+    """
+    url = "%s/repos/%s/actions/workflows/%s/dispatches" % (api, repo, workflow)
+    body = json.dumps({"ref": "main"}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Authorization": "Bearer %s" % token,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "patuh-queue"})
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return response.status
+
+
 def now_utc():
     return datetime.datetime.now(datetime.timezone.utc)
 
@@ -1018,7 +1046,26 @@ def main(argv=None):
     parser.add_argument("--snapshot", default="queue.json", help="the snapshot to draw")
     parser.add_argument("--registry", default="projects.json", help="the repository registry")
     parser.add_argument("--owner", default=OWNER)
+    parser.add_argument("--refresh-if-stale", action="store_true",
+                        help="dispatch one collection when the snapshot is older than --stale-hours")
+    parser.add_argument("--stale-hours", type=float, default=3.0)
     args = parser.parse_args(argv)
+    if args.refresh_if_stale:
+        with open(args.snapshot, encoding="utf-8") as f:
+            snapshot = json.load(f)
+        age = stale_hours(snapshot)
+        if age is None:
+            print("queue: the snapshot records no collection moment, so there is no age to judge")
+            return 0
+        if age <= args.stale_hours:
+            print("queue: the snapshot is %.1f hours old, inside the %.1f hour limit"
+                  % (age, args.stale_hours))
+            return 0
+        token = os.environ.get("GITHUB_TOKEN") or ""
+        status = dispatch_collector(token)
+        print("queue: the snapshot is %.1f hours old, so one collection was dispatched (%s)"
+              % (age, status))
+        return 0
     if args.render:
         with open(args.snapshot, encoding="utf-8") as f:
             snapshot = json.load(f)

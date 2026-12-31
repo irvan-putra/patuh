@@ -11499,6 +11499,83 @@ class QueuePageTests(unittest.TestCase):
         self.assertIn("<title>Queue</title>", written)
         self.assertIn("drew", out)
 
+    def test_how_old_a_snapshot_is(self):
+        now = datetime.datetime(2026, 12, 31, 13, 0, tzinfo=datetime.timezone.utc)
+        self.assertIsNone(self.mod.stale_hours({"collected_at": None}, now=now))
+        self.assertEqual(2.0, self.mod.stale_hours({"collected_at": "2026-12-31T11:00:00Z"}, now=now))
+        self.assertEqual(0.5, self.mod.stale_hours({"collected_at": "2026-12-31T12:30:00Z"}, now=now))
+
+    def test_a_stale_snapshot_asks_for_one_collection(self):
+        """The collector's cron never fired, so the page build asks when the snapshot is old."""
+        import tempfile
+        dispatched = []
+        self.mod.dispatch_collector = lambda token: dispatched.append(token) or 204
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"collected_at": "2020-01-01T00:00:00Z"}, f)
+            code, out = self.run_main(["--refresh-if-stale", "--snapshot", path])
+        self.assertEqual(0, code)
+        self.assertEqual(1, len(dispatched), "one dispatch, not a loop")
+        self.assertIn("dispatched", out)
+
+    def test_a_fresh_snapshot_asks_for_nothing(self):
+        import tempfile
+        dispatched = []
+        self.mod.dispatch_collector = lambda token: dispatched.append(token) or 204
+        fresh = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"collected_at": fresh}, f)
+            code, out = self.run_main(["--refresh-if-stale", "--snapshot", path])
+        self.assertEqual(0, code)
+        self.assertEqual([], dispatched)
+        self.assertIn("inside the", out)
+
+    def test_a_snapshot_with_no_moment_is_not_called_stale(self):
+        import tempfile
+        dispatched = []
+        self.mod.dispatch_collector = lambda token: dispatched.append(token) or 204
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"collected_at": None}, f)
+            code, out = self.run_main(["--refresh-if-stale", "--snapshot", path])
+        self.assertEqual(0, code)
+        self.assertEqual([], dispatched)
+        self.assertIn("no age to judge", out)
+
+    def test_the_dispatch_is_one_post_to_the_workflow(self):
+        seen = {}
+
+        class Response:
+            status = 204
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        def urlopen(req, timeout=None):
+            seen["url"] = req.full_url
+            seen["method"] = req.get_method()
+            seen["body"] = req.data
+            seen["auth"] = req.get_header("Authorization")
+            return Response()
+        original = self.mod.urllib.request.urlopen
+        self.mod.urllib.request.urlopen = urlopen
+        try:
+            status = self.mod.dispatch_collector("tok")
+        finally:
+            self.mod.urllib.request.urlopen = original
+        self.assertEqual(204, status)
+        self.assertEqual("https://api.github.com/repos/irvan-putra/patuh/actions/workflows/"
+                         "queue.yml/dispatches", seen["url"])
+        self.assertEqual("POST", seen["method"])
+        self.assertEqual({"ref": "main"}, json.loads(seen["body"].decode()))
+        self.assertEqual("Bearer tok", seen["auth"])
+
     def test_neither_out_nor_render_is_an_error(self):
         with self.assertRaises(SystemExit):
             self.mod.main([])
