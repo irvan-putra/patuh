@@ -11139,13 +11139,42 @@ class QueuePageTests(unittest.TestCase):
             return {"jobs": [{"name": "Lint", "conclusion": "failure", "status": "completed",
                               "steps": [{"name": "Lint", "conclusion": "failure"}]}]}
 
-        classified = self.mod.classify_pairs(failures, "irvan-putra", get)
-        self.assertEqual(self.mod.PAIR_READS_PER_RUN, len(asked),
+        with mock.patch.object(self.mod, "PAIR_READS_PER_RUN", 25):
+            classified = self.mod.classify_pairs(failures, "irvan-putra", get)
+        self.assertEqual(25, len(asked),
                          "one collection asks for at most the cap's worth of job lists")
         self.assertEqual(30, len(classified), "every pair is still on the page")
         unread = [key for key, entry in classified.items() if entry.get("steps") is None]
-        self.assertEqual(30 - self.mod.PAIR_READS_PER_RUN, len(unread),
+        self.assertEqual(5, len(unread),
                          "the pairs past the cap say unread rather than being dropped")
+
+    def test_a_collection_reads_every_pair_and_spaces_the_reads_out(self):
+        # 1 January 2027, 02:43: 144 pairs against a cap of 25 left 44% of the page unread, and the
+        # pairs at the tail were never reached because the busiest came first. The cap was the
+        # wrong lever - the limit that was hit answers how fast the requests arrive, not how many
+        # a collection makes - so a collection reads every pair and waits between the reads. The
+        # pause was handed to classify_pairs and never used until this test existed.
+        failures = [{"repo": f"r{i}", "workflow": "CI", "run": i, "id": i, "url": "u",
+                     "finished_at": "2026-12-31T12:30:00Z"} for i in range(144)]
+        asked = []
+        slept = []
+
+        def get(url):
+            asked.append(url)
+            return {"jobs": [{"name": "Lint", "conclusion": "failure", "status": "completed",
+                              "steps": [{"name": "Lint", "conclusion": "failure"}]}]}
+
+        classified = self.mod.classify_pairs(failures, "irvan-putra", get,
+                                             pause=self.mod.PAIR_PAUSE, sleep=slept.append)
+        self.assertEqual(144, len(asked), "every pair is read in one collection")
+        self.assertEqual([self.mod.PAIR_PAUSE] * 143, slept,
+                         "each read waits for the one before it, and nothing waits after the last")
+        self.assertEqual(144, len(classified))
+        self.assertFalse([key for key, entry in classified.items() if entry.get("steps") is None],
+                         "nothing is left unread when the reads are allowed to be slow")
+        self.assertGreaterEqual(self.mod.PAIR_READS_PER_RUN, 144,
+                                "the cap is a bound on a population past what the page was built "
+                                "for, not the thing that decides what a collection may explain")
 
     def test_a_pair_whose_jobs_cannot_be_read_keeps_the_steps_it_had(self):
         failures = [{"repo": "alpha", "workflow": "CI", "run": 7, "id": 700, "url": "u",

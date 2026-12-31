@@ -51,8 +51,14 @@ READ_WAIT_LIMIT = 60.0
 # How many pairs one collection may re-read the jobs of. The first collection after page 7 asked
 # for every pair's jobs at once - 74 requests on top of the run listings - and GitHub answered 403
 # to all 97 repositories on the next one, which is the secondary limit rather than a spent pool.
-# A cap spreads the reads over a few collections instead of spending them in one burst.
-PAIR_READS_PER_RUN = 25
+# The cap that answered that spent the reads over several collections instead, and a night's batch
+# turned it into a page that could not explain itself: at 02:43 on 1 January 2027 there were 144
+# pairs against a cap of 25, so the page counted runs it could not name, and the tail was never
+# reached at all because the busiest pairs were read first. The limit that was hit is about how
+# fast the requests arrive, not how many a collection makes, so a collection now reads every pair
+# and spreads them out with a pause between reads (collect's pause and pace). The cap stays as a
+# bound on a population that has grown past anything this page was built for.
+PAIR_READS_PER_RUN = 250
 
 FAILURE_WINDOW_HOURS = 24
 # How many runs one request asks for. The collector reads a window, not a fixed count: it asks the
@@ -67,6 +73,12 @@ FAILED = ("failure", "timed_out", "startup_failure")
 # The collector spends about one request per repository plus one per running run. It asks for this
 # much room before it starts rather than discovering the wall a hundred requests in.
 COST_FLOOR = 150
+# How far apart the reads are. GitHub's secondary limit answers a burst, not a count, and the
+# guidance is a second between requests when there are many: one pair's jobs a second, and two
+# repositories a second, reads 113 pairs and 97 repositories in about three minutes - longer than
+# the burst that came back 44% unread, and far cheaper than being refused.
+PAIR_PAUSE = 1.0
+REPO_PACE = 0.5
 WIB = datetime.timezone(datetime.timedelta(hours=7))
 RAW = "https://raw.githubusercontent.com/%s/patuh/main/queue.json" % OWNER
 
@@ -462,7 +474,9 @@ def failing_steps(owner, repo, run_id, get, sleep=time.sleep, attempts=3):
     every pair's jobs in one pass is the burst that makes GitHub answer 403: one retry after 1.5
     seconds still left 27 of 76 pairs unread on 31 December 2026, and at 02:43 the next morning,
     when a night's batch had made the population three times bigger, 384 of 590 failed runs across
-    144 pairs went unread. A refusal after the third attempt is reported as unread, never guessed at.
+    144 pairs went unread. Retrying inside the same burst is not what fixes that - the reads are
+    spaced instead (collect's pause) - and a refusal after the third attempt is reported as unread,
+    never guessed at.
     """
     doc = None
     for attempt in range(1, attempts + 1):
@@ -537,7 +551,8 @@ def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sl
     A cause is what the failing step is called, grouped into the handful of things that actually
     go wrong. The classification is per pair rather than per run because the same step fails every
     time in the same place, and reading every run's jobs would cost a request per run; a pair whose
-    newest failed run has not changed keeps the cause the previous snapshot recorded.
+    newest failed run has not changed keeps the cause the previous snapshot recorded. Reads are
+    spaced by pause: the API's secondary limit answers the rate the requests arrive at.
     """
     newest = {}
     for failure in failures:
@@ -568,6 +583,12 @@ def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sl
             classified[key] = {"run": failure.get("id"), "steps": None}
             continue
         reads += 1
+        # The pause the collector passes was accepted and never used: it was handed to this
+        # function and no read ever waited, so the only thing spacing the requests was the pace
+        # between repositories. That is why the first pacing change moved 384 unread to 267
+        # instead of clearing them.
+        if pause and reads > 1:
+            sleep(pause)
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
         if steps is None and old and old.get("run") == failure.get("id"):
             # The read failed, which says nothing about the run: keep the steps the last snapshot
@@ -1100,7 +1121,7 @@ def main(argv=None):
         except (OSError, ValueError):
             previous = None
     snapshot = collect(owner=args.owner, repos=repos, token=token, private=private,
-                       previous=previous, pause=0.4, pace=0.25)
+                       previous=previous, pause=PAIR_PAUSE, pace=REPO_PACE)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, indent=1, sort_keys=True)
         f.write("\n")
