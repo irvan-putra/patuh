@@ -940,6 +940,27 @@ class RegistryCoverageTests(unittest.TestCase):
         patuh.check_registry_coverage(report, projects, [{"name": "future-unregistered-repo"}])
         self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-missing") for row in report.rows))
 
+    def test_a_repository_created_inside_the_window_is_named_not_failed(self):
+        # patuh #39: discovery registers a new repository on its next fire, so a
+        # repository younger than the audit's cadence is a timing artefact, not
+        # an omission. It is named with its age and does not red the run.
+        now = datetime.datetime(2026, 12, 31, 2, 7, tzinfo=datetime.timezone.utc)
+        young = [{"name": "tumbuh", "created_at": "2026-12-30T22:00:00Z"}]
+        r = patuh.Report()
+        patuh.check_registry_coverage(r, [], young, now=now)
+        self.assertFalse(any(row[1] == patuh.FAIL for row in r.rows))
+        self.assertTrue(any(row[1:3] == (patuh.INFO, "registry-young") for row in r.rows))
+        self.assertIn("4h 7m before this run", r.rows[0][3])
+
+    def test_the_same_repository_fails_once_it_is_older_than_the_window(self):
+        # The window is the cadence, not an amnesty: a repository discovery has
+        # had a fire to register and did not, is missing and fails as before.
+        now = datetime.datetime(2026, 12, 31, 2, 7, tzinfo=datetime.timezone.utc)
+        old = [{"name": "tumbuh", "created_at": "2026-12-29T20:00:00Z"}]
+        r = patuh.Report()
+        patuh.check_registry_coverage(r, [], old, now=now)
+        self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-missing") for row in r.rows))
+
     def test_missing_repo_fails_even_if_other_entries_exist(self):
         r = patuh.Report()
         patuh.check_registry_coverage(r, [{"repo": "tumbuh"}], [{"name": "tumbuh"}, {"name": "new-app"}])

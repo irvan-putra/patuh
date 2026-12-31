@@ -1259,18 +1259,57 @@ def live_repo_state(owner, name):
         return "unknown", str(e)
 
 
-def check_registry_coverage(rep, projects, repositories, repo_state=None):
+REGISTRY_WINDOW_HOURS = 24
+
+
+def _span(hours):
+    """How long, in the words a person reads: '4h 12m', '2d 3h'."""
+    minutes = int(round(hours * 60))
+    if minutes < 60:
+        return "%dm" % minutes
+    if minutes < 48 * 60:
+        return "%dh %dm" % (minutes // 60, minutes % 60)
+    return "%dd %dh" % (minutes // (24 * 60), (minutes % (24 * 60)) // 60)
+
+
+def check_registry_coverage(rep, projects, repositories, repo_state=None, now=None):
     """The registry and the live owner listing must agree in both directions.
     A repository on GitHub that the registry does not know fails. So does a
     registry entry whose repository is gone: a deleted repo is pruned, never
     parked as an open REVIEW question (Irvan asked on WhatsApp 2026-12-09
     19:08 why a deleted repo was still listed as REVIEW). Only a 404
     from GitHub counts as deleted; an unanswered lookup stays REVIEW, because
-    patuh never passes or fails a repository on a guess."""
+    patuh never passes or fails a repository on a guess.
+
+    A repository created inside the audit's own cadence is named, not failed
+    (patuh #39, 31 December 2026). Discovery is the only thing that registers a
+    new repository and the fires are not ordered, so a repository created
+    between discovery and the audit is absent from the registry the audit read -
+    a timing artefact that used to read as an omission and red the run for about
+    a day. The registry read at the start of a run cannot contain a repository
+    that did not exist when discovery last wrote it, so the judgement is the
+    repository's own age: younger than the cadence is INFO with both ages
+    named, older and still unregistered fails exactly as before. Re-reading the
+    registry was rejected: the file is the one discovery last wrote, so a second
+    read returns the same answer."""
     registered = {p["repo"] for p in projects}
     by_repo = {p["repo"]: p for p in projects}
     current = {r["name"] for r in repositories}
+    created = {r["name"]: r.get("created_at") for r in repositories}
+    young = set()
+    now = now or datetime.datetime.now(datetime.timezone.utc)
     for name in sorted(current - registered):
+        made = _parse_iso(created.get(name) or "")
+        if made is not None:
+            age_hours = (now - made).total_seconds() / 3600.0
+            if age_hours < REGISTRY_WINDOW_HOURS:
+                young.add(name)
+                rep.add(name, INFO, "registry-young",
+                        "created %s before this run, younger than the audit's %dh cadence, so the "
+                        "registry this run read cannot hold it yet; discovery registers it on its "
+                        "next fire, and it fails registry-missing only once it is older than that "
+                        "window" % (_span(age_hours), REGISTRY_WINDOW_HOURS))
+                continue
         rep.add(name, FAIL, "registry-missing", "owner repository absent from registry")
     absent_unexplained = []
     gone = []
@@ -1305,15 +1344,21 @@ def check_registry_coverage(rep, projects, repositories, repo_state=None):
     # difference said nothing under this id at all - and the registry read that
     # silence as a rule whose check never ran (rule-not-run). A check that goes
     # quiet when it finds something is the same failure as one that skips.
-    missing = current - registered
-    if missing or absent_unexplained:
-        sev = FAIL if missing or gone else WARN
+    # A repository younger than the cadence is named above as registry-young and
+    # is not counted here: this row is the one that decides the run, and a
+    # timing artefact must not red it (patuh #39).
+    missing = (current - registered) - young
+    if missing or absent_unexplained or young:
+        sev = FAIL if missing or gone else (INFO if young and not absent_unexplained else WARN)
         rep.add("(registry)", sev, "registry-coverage",
-                "%d owner repositories, %d registered: %d unregistered on GitHub (%s) and %d "
-                "registered but absent from the listing (%s); each is named above"
+                "%d owner repositories, %d registered: %d unregistered on GitHub (%s), %d "
+                "registered but absent from the listing (%s), and %d younger than the audit's "
+                "%dh cadence, so not registered yet (%s); each is named above"
                 % (len(current), len(registered), len(missing),
                    ", ".join(sorted(missing)[:6]) or "none",
-                   len(absent_unexplained), ", ".join(absent_unexplained[:6]) or "none"))
+                   len(absent_unexplained), ", ".join(absent_unexplained[:6]) or "none",
+                   len(young), REGISTRY_WINDOW_HOURS,
+                   ", ".join(sorted(young)[:6]) or "none"))
     else:
         rep.add("(registry)", PASS, "registry-coverage",
                 "%d owner repositories represented; presence is not qualification" % len(current))
