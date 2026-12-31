@@ -48,6 +48,11 @@ POOL_LIMIT = 20
 # that still cannot be read keeps what the last snapshot knew about it.
 READ_ATTEMPTS = 3
 READ_WAIT_LIMIT = 60.0
+# How many pairs one collection may re-read the jobs of. The first collection after page 7 asked
+# for every pair's jobs at once - 74 requests on top of the run listings - and GitHub answered 403
+# to all 97 repositories on the next one, which is the secondary limit rather than a spent pool.
+# A cap spreads the reads over a few collections instead of spending them in one burst.
+PAIR_READS_PER_RUN = 25
 
 FAILURE_WINDOW_HOURS = 24
 # How many runs one request asks for. The collector reads a window, not a fixed count: it asks the
@@ -178,6 +183,13 @@ def count_jobs(owner, repo, run_id, get):
     return running, len(jobs)
 
 
+def _refused_without_a_wait(problem):
+    """True when the API refused the call and did not say how long to wait."""
+    if not isinstance(problem, urllib.error.HTTPError) or problem.code not in (403, 429):
+        return False
+    return api_budget.reset_wait(getattr(problem, "headers", None)) is None
+
+
 def carry_repo(snapshot, previous, repo, window_start):
     """Keep what the last snapshot knew about a repository this run could not read.
 
@@ -262,6 +274,20 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, 
             snapshot["notes"].append("%s could not be read: %s" % (repo, problem))
             if carry_repo(snapshot, previous, repo, window_start):
                 snapshot["repos"]["carried"].append(repo)
+            if _refused_without_a_wait(problem):
+                # A refusal that names no wait is the API refusing this token, not this repository.
+                # Asking the other ninety repositories the same question turns one refusal into
+                # ninety-seven and makes the limit last longer; stop here and keep what the last
+                # snapshot knew about everything not read.
+                snapshot["notes"].append(
+                    "stopped reading after %s: the API refused the call and named no wait, so the "
+                    "rest of the registry keeps the last snapshot's runs" % repo)
+                unread = [r for r in (repos or []) if r not in snapshot["repos"]["failed"]]
+                for rest in unread:
+                    snapshot["repos"]["failed"].append(rest)
+                    if carry_repo(snapshot, previous, rest, window_start):
+                        snapshot["repos"]["carried"].append(rest)
+                break
             continue
         snapshot["repos"]["read"] += 1
         for run in runs:
@@ -447,6 +473,7 @@ def classify_pairs(failures, owner, get, previous=None):
             newest[key] = failure
     known = (previous or {}).get("classified") or {}
     classified = {}
+    reads = 0
     for key, failure in newest.items():
         old = known.get(key)
         # The steps are what is kept, not the cause: a cause is derived from them when the page is
@@ -455,6 +482,12 @@ def classify_pairs(failures, owner, get, previous=None):
         if old and old.get("run") == failure.get("id") and old.get("steps") is not None:
             classified[key] = old
             continue
+        if reads >= PAIR_READS_PER_RUN:
+            # The rest are read on the next collection: the page says "unread" for them rather
+            # than spending the whole budget in one burst.
+            classified[key] = {"run": failure.get("id"), "steps": None}
+            continue
+        reads += 1
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
         if steps is None and old and old.get("run") == failure.get("id"):
             # The read failed, which says nothing about the run: keep the steps the last snapshot

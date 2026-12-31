@@ -10930,6 +10930,47 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual(1, snapshot["summary"]["running"])
         self.assertEqual("alpha", snapshot["failures"][0]["repo"])
 
+    def test_a_refusal_with_no_named_wait_stops_the_collection(self):
+        # 31 December 2026: 97 of 97 repositories answered 403 in one collection, because the run
+        # before it had asked for every pair's jobs at once. Asking the other ninety the same
+        # question turns one refusal into ninety-seven, so the collector stops at the first one.
+        previous = {
+            "failures": [{"repo": "beta", "workflow": "CI", "run": 3, "url": "u",
+                          "finished_at": "2026-12-31T12:30:00Z", "conclusion": "failure"}],
+            "running": [],
+            "queued": [],
+        }
+
+        def get(url):
+            raise urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+
+        snapshot = self.mod.collect(repos=["alpha", "beta"], get=get, now=self.NOW,
+                                    previous=previous, sleep=lambda _: None)
+        self.assertEqual(0, snapshot["repos"]["read"])
+        self.assertEqual(["alpha", "beta"], snapshot["repos"]["failed"])
+        self.assertEqual(["beta"], snapshot["repos"]["carried"])
+        self.assertEqual(1, snapshot["summary"]["failures"],
+                         "the repository that could not be read keeps its last known failure")
+        self.assertTrue(any("stopped reading after alpha" in note for note in snapshot["notes"]))
+
+    def test_only_a_capped_number_of_pairs_is_read_per_collection(self):
+        failures = [{"repo": "r%d" % i, "workflow": "CI", "run": i, "id": i, "url": "u",
+                     "finished_at": "2026-12-31T12:30:00Z"} for i in range(30)]
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return {"jobs": [{"name": "Lint", "conclusion": "failure", "status": "completed",
+                              "steps": [{"name": "Lint", "conclusion": "failure"}]}]}
+
+        classified = self.mod.classify_pairs(failures, "irvan-putra", get)
+        self.assertEqual(self.mod.PAIR_READS_PER_RUN, len(asked),
+                         "one collection asks for at most the cap's worth of job lists")
+        self.assertEqual(30, len(classified), "every pair is still on the page")
+        unread = [key for key, entry in classified.items() if entry.get("steps") is None]
+        self.assertEqual(30 - self.mod.PAIR_READS_PER_RUN, len(unread),
+                         "the pairs past the cap say unread rather than being dropped")
+
     def test_a_pair_whose_jobs_cannot_be_read_keeps_the_steps_it_had(self):
         failures = [{"repo": "alpha", "workflow": "CI", "run": 7, "id": 700, "url": "u",
                      "finished_at": "2026-12-31T12:30:00Z"}]
