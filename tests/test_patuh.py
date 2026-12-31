@@ -10810,6 +10810,36 @@ class QueuePageTests(unittest.TestCase):
 
     # ---- what it reads ---------------------------------------------------------------
 
+    def test_a_repository_the_registry_marks_private_is_never_read(self):
+        """The registry says visibility: private, not public: false, and the first snapshot asked
+        for cadang and satpam and got a 404 every collection (main, 31 December 2026)."""
+        import tempfile
+        doc = {"projects": [
+            {"repo": "alpha", "public": True},
+            {"repo": "cadang", "visibility": "private"},
+            {"repo": "satpam", "visibility": "private", "fork": True},
+        ]}
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "projects.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            public, private = self.mod.registry_repos(path)
+        self.assertEqual(["alpha"], public)
+        self.assertEqual(2, private)
+
+    def test_a_jobs_read_is_tried_once_more_before_it_says_unread(self):
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError("u", 403, "secondary rate limit", {}, None)
+            return {"jobs": [{"conclusion": "failure", "status": "completed",
+                              "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]}
+        steps = self.mod.failing_steps("irvan-putra", "alpha", 1, get, sleep=lambda s: None)
+        self.assertEqual(["Coverage gate"], steps)
+        self.assertEqual(2, len(calls))
+
     def test_the_registry_names_public_repositories_only(self):
         import tempfile
         doc = {"projects": [

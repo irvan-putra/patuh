@@ -25,6 +25,9 @@ permissions:
   # aggregate writes its file: a push made with the run's own token starts no workflow, which is
   # what keeps a snapshot from triggering a full site build every fifteen minutes.
   contents: write
+  # Reading a run's jobs, which is how a failure's cause is read. Without it the jobs endpoint
+  # answers 403 and every cause would read as unread.
+  actions: read
 
 concurrency:
   # One collector at a time. A second snapshot taken while the first is still reading would

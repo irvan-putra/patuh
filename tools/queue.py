@@ -165,7 +165,10 @@ def registry_repos(path="projects.json"):
         repo = entry.get("repo")
         if not repo:
             continue
-        if entry.get("public") is False or entry.get("archived"):
+        # The registry marks a private repository with visibility, not with public: false, and a
+        # private repository read with the workflow's token answers 404 - which the first snapshot
+        # reported as "cadang could not be read" twice an hour (main, 31 December 2026).
+        if entry.get("public") is False or entry.get("visibility") == "private" or entry.get("archived"):
             private += 1
             continue
         public.append(repo)
@@ -234,7 +237,7 @@ def carry_repo(snapshot, previous, repo, window_start):
 
 
 def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, previous=None,
-            sleep=time.sleep):
+            pause=0.0, sleep=time.sleep):
     """Read every public repository's recent runs and write one snapshot.
 
     One request per repository, plus one per running run for its job count. A repository that
@@ -354,7 +357,8 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, 
                     })
                     snapshot["failures"].append(entry)
     attribute(snapshot)
-    snapshot["classified"] = classify_pairs(snapshot["failures"], owner, get, previous)
+    snapshot["classified"] = classify_pairs(snapshot["failures"], owner, get, previous,
+                                            pause=pause, sleep=sleep)
     snapshot["causes"] = summarise_causes(snapshot["failures"], snapshot["classified"])
     snapshot["summary"] = summary(snapshot)
     return snapshot
@@ -421,12 +425,22 @@ CAUSES = (
 )
 
 
-def failing_steps(owner, repo, run_id, get):
-    """The names of the steps that failed in a run, or None when its jobs cannot be read."""
-    try:
-        doc = get(jobs_url(owner, repo, run_id))
-    except (urllib.error.URLError, OSError, ValueError):
-        return None
+def failing_steps(owner, repo, run_id, get, sleep=time.sleep):
+    """The names of the steps that failed in a run, or None when its jobs cannot be read.
+
+    One retry after a pause: reading every pair's jobs in one pass is exactly the burst that makes
+    GitHub answer 403, and on 31 December 2026 that left 27 of 76 pairs unread for a whole
+    collection (main, 31 December 2026). A second refusal is reported as unread, never guessed at.
+    """
+    doc = None
+    for attempt in (1, 2):
+        try:
+            doc = get(jobs_url(owner, repo, run_id))
+            break
+        except (urllib.error.URLError, OSError, ValueError):
+            if attempt == 2:
+                return None
+            sleep(1.5)
     steps = []
     for job in doc.get("jobs") or []:
         if job.get("conclusion") not in ("failure", "timed_out"):
@@ -485,7 +499,7 @@ def classify(steps):
     return "other: " + steps[0][:70], "", steps[0]
 
 
-def classify_pairs(failures, owner, get, previous=None):
+def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sleep):
     """One cause per repository and workflow, read from that pair's newest failed run.
 
     A cause is what the failing step is called, grouped into the handful of things that actually
@@ -1020,10 +1034,14 @@ def main(argv=None):
         except (OSError, ValueError):
             previous = None
     snapshot = collect(owner=args.owner, repos=repos, token=token, private=private,
-                       previous=previous)
+                       previous=previous, pause=0.2)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, indent=1, sort_keys=True)
         f.write("\n")
+    unread = sum(1 for entry in (snapshot.get("classified") or {}).values()
+                 if entry.get("steps") is None)
+    print("queue: %d of %d failure pairs could not be read, so their cause is unknown"
+          % (unread, len(snapshot.get("classified") or {})))
     s = snapshot["summary"]
     print("queue: %d running, %d waiting, %d of %d job slots in use, %d failed in %dh; "
           "%d repositories read, %d unread, %d carried"
