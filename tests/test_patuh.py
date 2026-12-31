@@ -10835,8 +10835,44 @@ class QueuePageTests(unittest.TestCase):
             return {"workflow_runs": []}
         self.mod.collect(repos=["alpha", "beta"], get=get, now=self.NOW)
         self.assertEqual(
-            ["https://api.github.com/repos/irvan-putra/alpha/actions/runs?per_page=30",
-             "https://api.github.com/repos/irvan-putra/beta/actions/runs?per_page=30"], asked)
+            ["https://api.github.com/repos/irvan-putra/alpha/actions/runs?per_page=100&page=1",
+             "https://api.github.com/repos/irvan-putra/beta/actions/runs?per_page=100&page=1"], asked)
+
+    def test_a_failure_past_the_first_hundred_runs_is_still_counted(self):
+        # The collector used to read 30 runs and call the failures among them the whole picture.
+        # A busy repository pushed its own earlier failures out of that window and the page
+        # undercounted - 113 against a direct count of 220 on 31 December 2026.
+        def run(number, finished):
+            return self.run_doc(
+                id=number,
+                run_number=number,
+                conclusion="failure",
+                updated_at=finished,
+                created_at=finished,
+            )
+
+        def get(url):
+            if "&page=1" in url:
+                return {"workflow_runs": [run(n, "2026-12-31T12:30:00Z") for n in range(100)]}
+            if "&page=2" in url:
+                return {"workflow_runs": [run(200, "2026-12-31T09:00:00Z")]}
+            return {"workflow_runs": []}
+
+        snapshot = self.mod.collect(repos=["alpha"], get=get, now=self.NOW)
+        self.assertEqual(101, len(snapshot["failures"]), "the run on the second page counts")
+        self.assertEqual(101, snapshot["summary"]["failures"])
+
+    def test_the_paging_stops_at_a_run_that_finished_before_the_window(self):
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return {"workflow_runs": [
+                self.run_doc(id=1, conclusion="success", updated_at="2026-12-30T09:00:00Z"),
+            ] + [self.run_doc(id=n) for n in range(2, 101)]}
+
+        self.mod.collect(repos=["alpha"], get=get, now=self.NOW)
+        self.assertEqual(1, len(asked), "one page is enough when it reaches past the window")
 
     def test_a_repository_that_cannot_be_read_is_named_rather_than_counted_quiet(self):
         snapshot = self.collect({"alpha": urllib.error.HTTPError("u", 404, "gone", {}, None)})

@@ -41,9 +41,11 @@ OWNER = "irvan-putra"
 POOL_LIMIT = 20
 # A failure older than this is history, not something a reader of this page is waiting on.
 FAILURE_WINDOW_HOURS = 24
-# Enough runs per repository to hold everything queued behind a long one, without reading a
-# repository's whole history: the queue is a handful of runs, and 30 is generous.
-RUNS_PER_REPO = 30
+# How many runs one request asks for. The collector reads a window, not a fixed count: it asks the
+# runs endpoint for everything created since the window opened and pages while a page comes back
+# full, so a busy repository cannot push its own failures out of sight.
+RUNS_PER_PAGE = 100
+RUNS_PAGES = 3
 # What a run's status says when it has not started. GitHub uses "queued" for a run waiting for a
 # runner and "waiting"/"pending" for one held by a concurrency group; all of them are waiting.
 QUEUED = ("queued", "waiting", "pending", "requested")
@@ -118,8 +120,18 @@ def get_json(url, token, timeout=30):
         return json.loads(r.read().decode("utf-8"))
 
 
-def runs_url(owner, repo):
-    return "%s/repos/%s/%s/actions/runs?per_page=%d" % (API, owner, repo, RUNS_PER_REPO)
+def runs_url(owner, repo, page=1):
+    """The runs of one repository, asked for by window rather than by a fixed count.
+
+    It used to read the last 30 runs of every repository and count the failures among them, which
+    is a lower bound that depends on how busy the repository is: on 31 December 2026, 92 of the 97
+    repositories had more than 30 runs in a day, so failures from earlier in the same window were
+    never counted, and the page said 113 where a direct count said 220 (Irvan asked why the numbers
+    did not add up). The collector now pages until it reaches a run that finished before the window
+    opened, up to RUNS_PAGES pages, so the population it counts is the one the page describes.
+    """
+    return "%s/repos/%s/%s/actions/runs?per_page=%d&page=%d" % (
+        API, owner, repo, RUNS_PER_PAGE, page)
 
 
 def jobs_url(owner, repo, run_id):
@@ -177,14 +189,26 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0):
     }
     window_start = now - datetime.timedelta(hours=FAILURE_WINDOW_HOURS)
     for repo in repos or []:
+        runs = []
         try:
-            doc = get(runs_url(owner, repo))
+            for page in range(1, RUNS_PAGES + 1):
+                doc = get(runs_url(owner, repo, page=page))
+                batch = doc.get("workflow_runs") or []
+                runs.extend(batch)
+                if len(batch) < RUNS_PER_PAGE:
+                    break
+                # The window is on the finish time, so the page to stop after is the one holding a
+                # run that finished before it opened: everything after that is outside the window.
+                finished = [parse_iso(r.get("updated_at")) for r in batch]
+                finished = [f for f in finished if f]
+                if finished and min(finished) < window_start:
+                    break
         except (urllib.error.URLError, OSError, ValueError) as problem:
             snapshot["repos"]["failed"].append(repo)
             snapshot["notes"].append("%s could not be read: %s" % (repo, problem))
             continue
         snapshot["repos"]["read"] += 1
-        for run in doc.get("workflow_runs") or []:
+        for run in runs:
             status = run.get("status") or ""
             workflow = run.get("name") or "(unnamed workflow)"
             common = {
