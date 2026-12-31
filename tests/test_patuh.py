@@ -11161,6 +11161,16 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual("no failing step recorded", self.mod.classify([])[0])
         self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
 
+    def test_the_step_shown_under_a_cause_is_the_step_that_produced_it(self):
+        # kokok run 52995300149 failed at a test and then at "Keep the unit test report", and the
+        # page showed the test under the report's cause. The two have to be the same step.
+        cause, note, step = self.mod.classify(
+            ["cold-start public-key regression in a fresh worker", "Keep the unit test report"])
+        self.assertEqual("the unit-test report was not kept", cause)
+        self.assertEqual("Keep the unit test report", step)
+        cause, note, step = self.mod.classify(["Coverage gate"])
+        self.assertEqual("Coverage gate", step)
+
     def test_a_step_nobody_has_named_is_read_by_the_kind_of_work_it_is(self):
         """Eleven one-run causes in the first snapshot were a linter, a build or a test suite
         under names the table had never seen (main, 31 December 2026)."""

@@ -464,18 +464,23 @@ def classify(steps):
     The named causes come first, then the kind of work the step is, and only then the step's own
     name: a one-off cause is honest, but a page with thirty of them explains nothing.
     """
-    joined = " | ".join(steps).lower()
-    for needles, cause, note in CAUSES:
-        if any(needle.lower() in joined for needle in needles):
-            return cause, note
     if not steps:
         return ("no failing step recorded",
                 "the run has no job with a failing step, which is what a workflow file that "
-                "cannot run looks like")
+                "cannot run looks like", "")
+    # The step that produced the cause, not the first step in the list: kokok run 52995300149
+    # failed at "cold-start public-key regression in a fresh worker" and then at "Keep the unit
+    # test report", and the page showed the first while filing it under the second. A cause and
+    # the step under it have to be the same step.
+    for needles, cause, note in CAUSES:
+        for step in steps:
+            if any(needle.lower() in step.lower() for needle in needles):
+                return cause, note, step
     for needles, cause, note in FAMILIES:
-        if any(needle in joined for needle in needles):
-            return cause, note
-    return "other: " + steps[0][:70], ""
+        for step in steps:
+            if any(needle in step.lower() for needle in needles):
+                return cause, note, step
+    return "other: " + steps[0][:70], "", steps[0]
 
 
 def classify_pairs(failures, owner, get, previous=None):
@@ -530,10 +535,11 @@ def summarise_causes(failures, classified):
         entry = classified.get("%s|%s" % (failure["repo"], failure["workflow"])) or {}
         steps = entry.get("steps")
         if steps is None:
-            cause, note = ("unread",
-                           "this run's jobs could not be read, so its cause is unknown")
+            cause, note, matched = ("unread",
+                                    "this run's jobs could not be read, so its cause is unknown",
+                                    "")
         else:
-            cause, note = classify(steps)
+            cause, note, matched = classify(steps)
         row = rows.setdefault(cause, {"cause": cause, "note": note,
                                       "runs": 0, "repos": set(), "newest": None})
         row["runs"] += 1
@@ -541,7 +547,7 @@ def summarise_causes(failures, classified):
         if row["newest"] is None or (failure.get("finished_at") or "") > row["newest"]["finished_at"]:
             row["newest"] = {"repo": failure["repo"], "workflow": failure["workflow"],
                              "run": failure["run"], "url": failure["url"],
-                             "step": (steps or [""])[0],
+                             "step": matched,
                              "finished_at": failure.get("finished_at")}
     out = sorted(rows.values(), key=lambda row: (-row["runs"], row["cause"]))
     for row in out:
