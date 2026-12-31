@@ -545,9 +545,16 @@ def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sl
         if key not in newest or (failure.get("finished_at") or "") > (newest[key].get("finished_at") or ""):
             newest[key] = failure
     known = (previous or {}).get("classified") or {}
+    # Read the pairs that fail most first. A busy night puts more pairs in front of the budget than
+    # one collection can read, and the page is more useful explaining the pairs that account for
+    # most of the failures than a random half of them: the unread ones are then the tail.
+    counts = {}
+    for failure in failures:
+        key = "%s|%s" % (failure["repo"], failure["workflow"])
+        counts[key] = counts.get(key, 0) + 1
     classified = {}
     reads = 0
-    for key, failure in newest.items():
+    for key, failure in sorted(newest.items(), key=lambda item: (-counts.get(item[0], 0), item[0])):
         old = known.get(key)
         # The steps are what is kept, not the cause: a cause is derived from them when the page is
         # summarised, so renaming or regrouping a cause relabels every pair without reading a
