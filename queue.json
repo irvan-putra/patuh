@@ -1,58 +1,6 @@
 {
  "causes": [
   {
-   "cause": "unread",
-   "newest": {
-    "finished_at": "2026-12-31T13:54:17Z",
-    "repo": "singkap",
-    "run": 33,
-    "step": "",
-    "url": "https://github.com/irvan-putra/singkap/actions/runs/52971821284",
-    "workflow": "Deploy site to GitHub Pages"
-   },
-   "note": "this run's jobs could not be read, so its cause is unknown",
-   "repos": [
-    "ambang",
-    "bendang",
-    "cabang",
-    "cacah",
-    "cetakan",
-    "denting",
-    "denyut",
-    "dinding",
-    "fantasi",
-    "jin",
-    "kaji",
-    "kenong",
-    "kokok",
-    "menit",
-    "monoton",
-    "nada",
-    "naung",
-    "onda",
-    "pangkas",
-    "pantau",
-    "patuh",
-    "sahut",
-    "saku",
-    "sambung",
-    "sanggup",
-    "sapa",
-    "semat",
-    "semestanya",
-    "senyap",
-    "singkap",
-    "suguh",
-    "tagih",
-    "tampung",
-    "tangkai",
-    "tembung",
-    "tuju",
-    "tumbuh"
-   ],
-   "runs": 114
-  },
-  {
    "cause": "the coverage gate",
    "newest": {
     "finished_at": "2026-12-31T16:05:19Z",
@@ -65,13 +13,52 @@
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "repos": [
     "bendang",
+    "cacah",
     "kemas",
+    "onda",
+    "pangkas",
     "pantau",
+    "saku",
     "sanggup",
     "senyap",
+    "tangkai",
     "tengok"
    ],
-   "runs": 34
+   "runs": 48
+  },
+  {
+   "cause": "unread",
+   "newest": {
+    "finished_at": "2026-12-31T12:52:56Z",
+    "repo": "menit",
+    "run": 32,
+    "step": "",
+    "url": "https://github.com/irvan-putra/menit/actions/runs/52962776552",
+    "workflow": "Menit Diagnostic build"
+   },
+   "note": "this run's jobs could not be read, so its cause is unknown",
+   "repos": [
+    "ambang",
+    "bendang",
+    "cabang",
+    "cetakan",
+    "denting",
+    "denyut",
+    "dinding",
+    "kaji",
+    "menit",
+    "nada",
+    "naung",
+    "patuh",
+    "sahut",
+    "sanggup",
+    "semat",
+    "semestanya",
+    "suguh",
+    "tagih",
+    "tembung"
+   ],
+   "runs": 47
   },
   {
    "cause": "a combined check step",
@@ -85,11 +72,14 @@
    },
    "note": "one step runs several checks together, so the run says the step failed rather than which check did",
    "repos": [
+    "fantasi",
+    "kenong",
     "sahut",
     "semat",
-    "singkap"
+    "singkap",
+    "tuju"
    ],
-   "runs": 21
+   "runs": 38
   },
   {
    "cause": "the unit-test report was not kept",
@@ -97,16 +87,20 @@
     "finished_at": "2026-12-31T16:02:15Z",
     "repo": "kokok",
     "run": 392,
-    "step": "cold-start public-key regression in a fresh worker",
+    "step": "Keep the unit test report",
     "url": "https://github.com/irvan-putra/kokok/actions/runs/52995300149",
     "workflow": "build"
    },
    "note": "the tests, the gate and the record all passed; only the step that keeps the XML failed",
    "repos": [
     "kokok",
-    "sanggup"
+    "sambung",
+    "sanggup",
+    "sapa",
+    "tampung",
+    "tumbuh"
    ],
-   "runs": 15
+   "runs": 32
   },
   {
    "cause": "the identity guard",
@@ -143,6 +137,22 @@
    "runs": 6
   },
   {
+   "cause": "a browser pass that disagreed with itself",
+   "newest": {
+    "finished_at": "2026-12-31T13:42:48Z",
+    "repo": "sahut",
+    "run": 81,
+    "step": "Two runs of every pass have to agree",
+    "url": "https://github.com/irvan-putra/sahut/actions/runs/52971585590",
+    "workflow": "browser coverage"
+   },
+   "note": "the same pass run twice gave two answers, which is the rule failing rather than the page",
+   "repos": [
+    "sahut"
+   ],
+   "runs": 5
+  },
+  {
    "cause": "the local checks",
    "newest": {
     "finished_at": "2026-12-31T14:42:22Z",
@@ -175,6 +185,39 @@
    "runs": 5
   },
   {
+   "cause": "an emulator or device test",
+   "newest": {
+    "finished_at": "2026-12-31T16:09:42Z",
+    "repo": "jumpa",
+    "run": 130,
+    "step": "Run the app on an emulator and capture screenshots",
+    "url": "https://github.com/irvan-putra/jumpa/actions/runs/52996070120",
+    "workflow": "jumpa emulator smoke test (synthetic data)"
+   },
+   "note": "the test needs a device or emulator and failed there",
+   "repos": [
+    "jumpa"
+   ],
+   "runs": 4
+  },
+  {
+   "cause": "the contributor recorder",
+   "newest": {
+    "finished_at": "2026-12-31T15:55:27Z",
+    "repo": "patuh",
+    "run": 345,
+    "step": "Record the authors this repository does not know",
+    "url": "https://github.com/irvan-putra/patuh/actions/runs/52993236542",
+    "workflow": "record contributors"
+   },
+   "note": "the recorder could not write the author it was told to record",
+   "repos": [
+    "pantau",
+    "patuh"
+   ],
+   "runs": 4
+  },
+  {
    "cause": "the coverage recorder",
    "newest": {
     "finished_at": "2026-12-31T14:26:02Z",
@@ -189,38 +232,6 @@
     "cetakan"
    ],
    "runs": 4
-  },
-  {
-   "cause": "an emulator or device test",
-   "newest": {
-    "finished_at": "2026-12-31T15:36:33Z",
-    "repo": "jumpa",
-    "run": 129,
-    "step": "Run the app on an emulator and capture screenshots",
-    "url": "https://github.com/irvan-putra/jumpa/actions/runs/52990815442",
-    "workflow": "jumpa emulator smoke test (synthetic data)"
-   },
-   "note": "the test needs a device or emulator and failed there",
-   "repos": [
-    "jumpa"
-   ],
-   "runs": 3
-  },
-  {
-   "cause": "the contributor recorder",
-   "newest": {
-    "finished_at": "2026-12-31T15:55:27Z",
-    "repo": "patuh",
-    "run": 345,
-    "step": "Record the authors this repository does not know",
-    "url": "https://github.com/irvan-putra/patuh/actions/runs/52993236542",
-    "workflow": "record contributors"
-   },
-   "note": "the recorder could not write the author it was told to record",
-   "repos": [
-    "patuh"
-   ],
-   "runs": 3
   },
   {
    "cause": "the entry pipeline",
@@ -239,6 +250,55 @@
    "runs": 3
   },
   {
+   "cause": "an upstream fork's own suites",
+   "newest": {
+    "finished_at": "2026-12-31T14:09:46Z",
+    "repo": "senyap",
+    "run": 232,
+    "step": "Run Delta Chat's own suites against the fake relay",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/52971625101",
+    "workflow": "Fork coverage"
+   },
+   "note": "the upstream suite failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 2
+  },
+  {
+   "cause": "cargo-deny",
+   "newest": {
+    "finished_at": "2026-12-31T13:43:46Z",
+    "repo": "senyap",
+    "run": 211,
+    "step": "Run EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/52971625325",
+    "workflow": "cargo-deny"
+   },
+   "note": "the dependency policy check failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 2
+  },
+  {
+   "cause": "the Pages deploy",
+   "newest": {
+    "finished_at": "2026-12-31T13:48:35Z",
+    "repo": "jin",
+    "run": 216,
+    "step": "Run actions/deploy-pages@v4",
+    "url": "https://github.com/irvan-putra/jin/actions/runs/52974695494",
+    "workflow": "pages"
+   },
+   "note": "the site was built and the artifact uploaded; the deploy itself failed",
+   "repos": [
+    "jin",
+    "suguh"
+   ],
+   "runs": 2
+  },
+  {
    "cause": "the build",
    "newest": {
     "finished_at": "2026-12-31T14:20:37Z",
@@ -255,6 +315,38 @@
    "runs": 2
   },
   {
+   "cause": "the divergence check",
+   "newest": {
+    "finished_at": "2026-12-31T13:54:00Z",
+    "repo": "senyap",
+    "run": 211,
+    "step": "Check the divergence table",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/52971625092",
+    "workflow": "Divergences"
+   },
+   "note": "the fork's table of upstream differences failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 2
+  },
+  {
+   "cause": "the kaji gallery publish",
+   "newest": {
+    "finished_at": "2026-12-31T13:31:33Z",
+    "repo": "kaji",
+    "run": 1371,
+    "step": "Build and stage the kaji home, apk and web galleries",
+    "url": "https://github.com/irvan-putra/kaji/actions/runs/52963406468",
+    "workflow": "Deploy synthetic Kaji pages to GitHub Pages"
+   },
+   "note": "the gallery pages were not published",
+   "repos": [
+    "kaji"
+   ],
+   "runs": 2
+  },
+  {
    "cause": "other: Play the same games twice",
    "newest": {
     "finished_at": "2026-12-31T15:16:27Z",
@@ -267,6 +359,22 @@
    "note": "",
    "repos": [
     "bendang"
+   ],
+   "runs": 1
+  },
+  {
+   "cause": "the tests",
+   "newest": {
+    "finished_at": "2026-12-31T13:15:55Z",
+    "repo": "monoton",
+    "run": 17,
+    "step": "Tests under coverage",
+    "url": "https://github.com/irvan-putra/monoton/actions/runs/52963015140",
+    "workflow": "Coverage"
+   },
+   "note": "the test suite failed",
+   "repos": [
+    "monoton"
    ],
    "runs": 1
   }
@@ -323,7 +431,9 @@
   },
   "cacah|Coverage": {
    "run": 52971723263,
-   "steps": null
+   "steps": [
+    "Gate every class at 100"
+   ]
   },
   "cetakan|Android builds": {
    "run": 52923059341,
@@ -354,14 +464,20 @@
   },
   "fantasi|Code checks": {
    "run": 52966839983,
-   "steps": null
+   "steps": [
+    "Lint, format, duplication, mutation, types, coverage",
+    "Record this run's coverage in the repository",
+    "Fail unless every group passed"
+   ]
   },
   "jin|pages": {
    "run": 52974695494,
-   "steps": null
+   "steps": [
+    "Run actions/deploy-pages@v4"
+   ]
   },
   "jumpa|jumpa emulator smoke test (synthetic data)": {
-   "run": 52990815442,
+   "run": 52996070120,
    "steps": [
     "Run the app on an emulator and capture screenshots"
    ]
@@ -376,7 +492,9 @@
   },
   "kaji|Deploy synthetic Kaji pages to GitHub Pages": {
    "run": 52963406468,
-   "steps": null
+   "steps": [
+    "Build and stage the kaji home, apk and web galleries"
+   ]
   },
   "kemas|coverage gate": {
    "run": 52995935848,
@@ -386,7 +504,11 @@
   },
   "kenong|Code checks": {
    "run": 52966850248,
-   "steps": null
+   "steps": [
+    "Lint, format, types, duplication, mutation, coverage",
+    "Record this run's coverage in the repository",
+    "Fail unless every group passed"
+   ]
   },
   "kokok|build": {
    "run": 52995300149,
@@ -397,7 +519,9 @@
   },
   "kokok|coverage gate": {
    "run": 52970537053,
-   "steps": null
+   "steps": [
+    "Keep the unit test report"
+   ]
   },
   "menit|Menit Diagnostic build": {
    "run": 52962776552,
@@ -405,7 +529,10 @@
   },
   "monoton|Coverage": {
    "run": 52963015140,
-   "steps": null
+   "steps": [
+    "Tests under coverage",
+    "Gate coverage at 100"
+   ]
   },
   "nada|coverage": {
    "run": 52962735422,
@@ -417,11 +544,15 @@
   },
   "onda|coverage gate": {
    "run": 52970973969,
-   "steps": null
+   "steps": [
+    "Coverage gate"
+   ]
   },
   "pangkas|coverage gate": {
    "run": 52966912659,
-   "steps": null
+   "steps": [
+    "Coverage gate"
+   ]
   },
   "pantau|Coverage": {
    "run": 52983561943,
@@ -439,7 +570,9 @@
   },
   "pantau|record contributors": {
    "run": 52963525050,
-   "steps": null
+   "steps": [
+    "Record the authors this repository does not know"
+   ]
   },
   "patuh|commit-day": {
    "run": 52851579707,
@@ -473,7 +606,9 @@
   },
   "sahut|Deploy site to GitHub Pages": {
    "run": 52971585568,
-   "steps": null
+   "steps": [
+    "Every check, ending with the build"
+   ]
   },
   "sahut|Local checks": {
    "run": 52983841732,
@@ -483,7 +618,9 @@
   },
   "sahut|browser coverage": {
    "run": 52971585590,
-   "steps": null
+   "steps": [
+    "Two runs of every pass have to agree"
+   ]
   },
   "sahut|patuh consistency gate": {
    "run": 52983842048,
@@ -497,11 +634,15 @@
   },
   "saku|coverage gate": {
    "run": 52971309738,
-   "steps": null
+   "steps": [
+    "Coverage gate"
+   ]
   },
   "sambung|coverage": {
    "run": 52966765451,
-   "steps": null
+   "steps": [
+    "Keep the unit test report"
+   ]
   },
   "sanggup|Android build": {
    "run": 52978428442,
@@ -527,7 +668,9 @@
   },
   "sapa|coverage": {
    "run": 52963497835,
-   "steps": null
+   "steps": [
+    "Keep the unit test report"
+   ]
   },
   "semat|Code checks": {
    "run": 52982334795,
@@ -557,7 +700,9 @@
   },
   "senyap|Divergences": {
    "run": 52971625092,
-   "steps": null
+   "steps": [
+    "Check the divergence table"
+   ]
   },
   "senyap|Fork coverage": {
    "run": 52971625101,
@@ -572,11 +717,15 @@
   },
   "senyap|Rust coverage": {
    "run": 52971625142,
-   "steps": null
+   "steps": [
+    "Gate coverage at 100"
+   ]
   },
   "senyap|cargo-deny": {
    "run": 52971625325,
-   "steps": null
+   "steps": [
+    "Run EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa"
+   ]
   },
   "singkap|Code checks": {
    "run": 52971821121,
@@ -588,7 +737,9 @@
   },
   "singkap|Deploy site to GitHub Pages": {
    "run": 52971821284,
-   "steps": null
+   "steps": [
+    "Every check, ending with the build"
+   ]
   },
   "suguh|Coverage": {
    "run": 52962980711,
@@ -596,7 +747,9 @@
   },
   "suguh|Pelican and GitHub Pages": {
    "run": 52962980749,
-   "steps": null
+   "steps": [
+    "Deploy to GitHub Pages"
+   ]
   },
   "tagih|coverage": {
    "run": 52962766165,
@@ -604,11 +757,15 @@
   },
   "tampung|coverage": {
    "run": 52971708791,
-   "steps": null
+   "steps": [
+    "Keep the unit test report"
+   ]
   },
   "tangkai|coverage gate": {
    "run": 52966819826,
-   "steps": null
+   "steps": [
+    "Instrumented tests with coverage, then the gate"
+   ]
   },
   "tembung|Coverage": {
    "run": 52962987167,
@@ -626,15 +783,30 @@
   },
   "tuju|Code checks": {
    "run": 52963411026,
-   "steps": null
+   "steps": [
+    "Lint, format, tests under coverage"
+   ]
   },
   "tumbuh|tumbuh qualification": {
    "run": 52963483524,
-   "steps": null
+   "steps": [
+    "Keep the unit test report"
+   ]
   }
  },
- "collected_at": "2026-12-31T16:04:43Z",
+ "collected_at": "2026-12-31T16:14:14Z",
  "failures": [
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2026-12-31T16:09:42Z",
+   "id": 52996070120,
+   "repo": "jumpa",
+   "run": 130,
+   "url": "https://github.com/irvan-putra/jumpa/actions/runs/52996070120",
+   "workflow": "jumpa emulator smoke test (synthetic data)"
+  },
   {
    "branch": "main",
    "conclusion": "failure",
@@ -3065,28 +3237,6 @@
    "run": 53,
    "url": "https://github.com/irvan-putra/patuh/actions/runs/52851579707",
    "workflow": "commit-day"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-30T16:05:27Z",
-   "id": 52787489383,
-   "repo": "semat",
-   "run": 13,
-   "url": "https://github.com/irvan-putra/semat/actions/runs/52787489383",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-30T16:05:17Z",
-   "id": 52787489230,
-   "repo": "semat",
-   "run": 14,
-   "url": "https://github.com/irvan-putra/semat/actions/runs/52787489230",
-   "workflow": "Deploy the board to GitHub Pages"
   }
  ],
  "notes": [
@@ -3095,74 +3245,44 @@
  ],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 6,
+  "in_use": 3,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 5.7,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "kemas",
-    "run": 414,
-    "workflow": "Kemas Android Debug Qualification"
-   },
-   {
-    "elapsed_minutes": 5.1,
-    "jobs_running": 1,
-    "jobs_total": 2,
-    "repo": "kokok",
-    "run": 159,
-    "workflow": "coverage"
-   },
-   {
-    "elapsed_minutes": 0.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "jumpa",
-    "run": 63,
-    "workflow": "Local checks"
-   },
-   {
-    "elapsed_minutes": 0.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "jumpa",
-    "run": 132,
-    "workflow": "jumpa build"
-   },
-   {
-    "elapsed_minutes": 0.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "jumpa",
-    "run": 130,
-    "workflow": "jumpa emulator smoke test (synthetic data)"
-   },
-   {
-    "elapsed_minutes": 0.1,
+    "elapsed_minutes": 0.3,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 8,
+    "run": 393,
+    "workflow": "patuh report page"
+   },
+   {
+    "elapsed_minutes": 0.3,
+    "jobs_running": 1,
+    "jobs_total": 1,
+    "repo": "patuh",
+    "run": 314,
+    "workflow": "gate pin"
+   },
+   {
+    "elapsed_minutes": 0.2,
+    "jobs_running": 1,
+    "jobs_total": 1,
+    "repo": "patuh",
+    "run": 9,
     "workflow": "queue snapshot"
+   },
+   {
+    "elapsed_minutes": 0.3,
+    "jobs_running": 0,
+    "jobs_total": 4,
+    "repo": "patuh",
+    "run": 86,
+    "workflow": "patuh consistency check"
    }
   ]
  },
- "queued": [
-  {
-   "behind": "GitHub's queue: 6 of 20 in use",
-   "branch": "main",
-   "created_at": "2026-12-31T16:05:20Z",
-   "event": "workflow_run",
-   "reason": "GitHub's queue",
-   "repo": "kemas",
-   "run": 38,
-   "status": "queued",
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/52996185962",
-   "waiting_minutes": -0.6,
-   "workflow": "record-coverage"
-  }
- ],
+ "queued": [],
  "repos": {
   "carried": [],
   "failed": [
@@ -3175,83 +3295,59 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 5.7,
+   "elapsed_minutes": 0.3,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
-   "repo": "kemas",
-   "run": 414,
-   "started_at": "2026-12-31T15:59:03Z",
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/52995216827",
-   "workflow": "Kemas Android Debug Qualification"
+   "repo": "patuh",
+   "run": 393,
+   "started_at": "2026-12-31T16:13:56Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52997484342",
+   "workflow": "patuh report page"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 5.1,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 2,
-   "repo": "kokok",
-   "run": 159,
-   "started_at": "2026-12-31T15:59:39Z",
-   "url": "https://github.com/irvan-putra/kokok/actions/runs/52995299596",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.1,
+   "elapsed_minutes": 0.3,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
-   "repo": "jumpa",
-   "run": 63,
-   "started_at": "2026-12-31T16:04:35Z",
-   "url": "https://github.com/irvan-putra/jumpa/actions/runs/52996070205",
-   "workflow": "Local checks"
+   "repo": "patuh",
+   "run": 314,
+   "started_at": "2026-12-31T16:13:56Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52997484312",
+   "workflow": "gate pin"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 0.1,
+   "elapsed_minutes": 0.3,
    "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "jumpa",
-   "run": 132,
-   "started_at": "2026-12-31T16:04:35Z",
-   "url": "https://github.com/irvan-putra/jumpa/actions/runs/52996070121",
-   "workflow": "jumpa build"
+   "jobs_running": 0,
+   "jobs_total": 4,
+   "repo": "patuh",
+   "run": 86,
+   "started_at": "2026-12-31T16:13:56Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52997484287",
+   "workflow": "patuh consistency check"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 0.1,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "jumpa",
-   "run": 130,
-   "started_at": "2026-12-31T16:04:35Z",
-   "url": "https://github.com/irvan-putra/jumpa/actions/runs/52996070120",
-   "workflow": "jumpa emulator smoke test (synthetic data)"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.1,
+   "elapsed_minutes": 0.2,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 8,
-   "started_at": "2026-12-31T16:04:36Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52996072155",
+   "run": 9,
+   "started_at": "2026-12-31T16:14:04Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52997503671",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 40,
-  "failures": 223,
-  "in_use": 6,
+  "failures": 222,
+  "in_use": 3,
   "limit": 20,
-  "queued": 1,
-  "running": 6
+  "queued": 0,
+  "running": 4
  }
 }
