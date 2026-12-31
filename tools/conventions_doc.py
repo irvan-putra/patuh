@@ -88,6 +88,11 @@ def render(conv):
         "Nothing else: an address nobody here owns is refused by the push guard and by patuh's "
         "identity check, and a commit that carries one is rewritten.",
         "",
+        # The sentence a fresh clone needs, carried in conventions.json so every copy says it
+        # (31 December 2026: a machine-wide /etc/gitconfig supplied a committer nobody owns, and
+        # the repositories that had not set their own identity took it).
+        (conv.get("commit_identity") or {}).get("clone_note"),
+        "",
         END,
     ]
     return "\n".join(line for line in lines if line is not None)
