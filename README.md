@@ -266,7 +266,7 @@ jobs:
     uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
     with:
       app: myapp
-      published: false # pre-publish gate on the exact tree being released
+      published: false   # pre-publish gate on the exact tree being released
   build:
     needs: consistency
     # ... build and sign the APK, upload it as an artifact named candidate-apk ...
@@ -276,7 +276,7 @@ jobs:
     with:
       app: myapp
       published: false
-      candidate_apk_artifact: candidate-apk # byte-check BEFORE publishing
+      candidate_apk_artifact: candidate-apk   # byte-check BEFORE publishing
   publish:
     needs: candidate-bytes
     # ... gh release create ...
@@ -285,7 +285,7 @@ jobs:
     uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
     with:
       app: myapp
-      published: true # post-publish: verifies the live release + gallery
+      published: true    # post-publish: verifies the live release + gallery
 ```
 
 The gate checks the caller's own code, never patuh's. Before publishing it
