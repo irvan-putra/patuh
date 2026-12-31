@@ -749,6 +749,7 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
       var row = el('tr');
       row.setAttribute('role', 'row');
       cells.forEach(function (cell, i) {
+        var label = headers[i];
         var node;
         if (i === 0) {
           node = el('th', cell.cls || null);
@@ -758,10 +759,14 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
           node = el('td', cell.cls || null);
           node.setAttribute('role', 'cell');
         }
+        if (label) node.setAttribute('data-label', label);
         if (cell.href) node.appendChild(link(cell.href, cell.text));
         else node.textContent = cell.text === undefined || cell.text === null ? '' : String(cell.text);
         (cell.subs || []).forEach(function (line) {
-          if (line) node.appendChild(el('span', 'sub', line));
+          if (!line) return;
+          var text = typeof line === 'string' ? line : line.text;
+          var cls = typeof line === 'string' ? 'sub' : 'sub ' + (line.cls || '');
+          if (text) node.appendChild(el('span', cls.trim(), text));
         });
         row.appendChild(node);
       });
@@ -951,14 +956,17 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
           var repos = c.repos || [];
           return [
             {text: c.cause, subs: [c.note || '',
-              repos.length ? 'In ' + repos.length + (repos.length === 1 ? ' repository: ' : ' repositories: ') +
-                repos.join(', ') + '.' : '']},
+              repos.length ? 'In ' + repos.length + (repos.length === 1 ? ' repository' : ' repositories') : '',
+              // The names are the first thing to go on a phone: the failures table above already
+              // lists every repository and workflow, and fifteen names in a narrow column make a
+              // row thirty lines tall (main, 31 December 2026).
+              repos.length ? {text: ': ' + repos.join(', ') + '.', cls: 'repos'} : '']},
             {text: c.runs, cls: 'num'},
             {text: c.newest ? (c.newest.repo + ' \u00b7 ' + c.newest.workflow + ' \u00b7 run ' +
               c.newest.run) : '', href: c.newest ? c.newest.url : null,
              subs: [c.newest && c.newest.step ? 'failed at: ' + c.newest.step : '']}
           ];
-        }), 'wrap'));
+        }), 'wrap causes'));
       causeBlock.appendChild(el('p', 'note', causes.length + ' cause' +
         (causes.length === 1 ? '' : 's') + ' in the ' + (snap.failures || []).length +
         ' failed runs above.'));

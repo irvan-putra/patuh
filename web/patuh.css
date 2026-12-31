@@ -99,3 +99,18 @@ td.when { color: #666; }
    one line: it wraps to the right rather than running off the edge. */
 .top .updated { white-space: normal; text-align: right; }
 .empty { color: #777; margin: 4px 0 0; }
+
+/* The cause table on a phone. The coverage table stays a table at 411px because its cells are
+   numbers; this one holds a sentence and a repository list, and three columns of that at 390px
+   clipped the newest-run link and made each row thirty lines tall. So here - and only here - a
+   row becomes a block: the cause first, then its numbers, each labelled with its column. */
+@media (max-width: 520px) {
+  .repos { display: none; }
+  table.causes, table.causes tbody, table.causes tr, table.causes th, table.causes td {
+    display: block; width: auto; }
+  table.causes { max-width: none; }
+  table.causes thead { display: none; }
+  table.causes tr { border-bottom: 1px solid #e5e5e5; padding: 8px 0; }
+  table.causes th, table.causes td { border: 0; padding: 1px 0; white-space: normal; }
+  table.causes td[data-label]::before { content: attr(data-label) ": "; color: #777; }
+}
