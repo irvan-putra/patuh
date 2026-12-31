@@ -11148,6 +11148,33 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual(5, len(unread),
                          "the pairs past the cap say unread rather than being dropped")
 
+    def test_the_pairs_that_fail_most_are_read_first(self):
+        """A night puts more pairs in front of the budget than one collection can read. The pairs
+        that fail most are read first, so the unread ones are the tail rather than an arbitrary
+        half of them (main, 1 January 2027)."""
+        failures = []
+        for repo, count in (("quiet", 1), ("busy", 5), ("middle", 3)):
+            for i in range(count):
+                failures.append({"repo": repo, "workflow": "CI", "run": i, "id": i, "url": "u",
+                                 "finished_at": "2026-12-31T12:3%d:00Z" % i})
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return {"jobs": [{"name": "Lint", "conclusion": "failure", "status": "completed",
+                              "steps": [{"name": "Lint", "conclusion": "failure"}]}]}
+
+        with mock.patch.object(self.mod, "PAIR_READS_PER_RUN", 2):
+            classified = self.mod.classify_pairs(failures, "irvan-putra", get)
+        self.assertEqual(2, len(asked), "the budget decides how many pairs are read")
+        read = [url.split("/repos/irvan-putra/")[1].split("/")[0] for url in asked]
+        self.assertEqual(["busy", "middle"], read,
+                         "the pairs with the most failures are the ones that were read")
+        unread = [key for key, entry in classified.items() if entry.get("steps") is None]
+        self.assertEqual(["quiet"], [key.split("|")[0] for key in unread],
+                         "the pair that failed once is the tail, not the busiest")
+        self.assertEqual(3, len(classified), "every pair is still on the page")
+
     def test_a_collection_reads_every_pair_and_spaces_the_reads_out(self):
         # 1 January 2027, 02:43: 144 pairs against a cap of 25 left 44% of the page unread, and the
         # pairs at the tail were never reached because the busiest came first. The cap was the
