@@ -265,7 +265,7 @@ def carry_repo(snapshot, previous, repo, window_start):
 
 
 def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, previous=None,
-            pause=0.0, sleep=time.sleep):
+            pause=0.0, pace=0.0, sleep=time.sleep):
     """Read every public repository's recent runs and write one snapshot.
 
     One request per repository, plus one per running run for its job count. A repository that
@@ -341,6 +341,8 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, 
                 break
             continue
         snapshot["repos"]["read"] += 1
+        if pace:
+            sleep(pace)
         for run in runs:
             status = run.get("status") or ""
             workflow = run.get("name") or "(unnamed workflow)"
@@ -453,22 +455,24 @@ CAUSES = (
 )
 
 
-def failing_steps(owner, repo, run_id, get, sleep=time.sleep):
+def failing_steps(owner, repo, run_id, get, sleep=time.sleep, attempts=3):
     """The names of the steps that failed in a run, or None when its jobs cannot be read.
 
-    One retry after a pause: reading every pair's jobs in one pass is exactly the burst that makes
-    GitHub answer 403, and on 31 December 2026 that left 27 of 76 pairs unread for a whole
-    collection (main, 31 December 2026). A second refusal is reported as unread, never guessed at.
+    Three attempts with a widening pause. Reading every pair's jobs in one pass is the burst that
+    makes GitHub answer 403: one retry after 1.5 seconds still left 27 of 76 pairs unread on
+    31 December 2026, and 384 of 144 pairs' runs unread at 02:43 the next morning, when a night's
+    batch had made the population three times bigger. A refusal after the third attempt is
+    reported as unread, never guessed at.
     """
     doc = None
-    for attempt in (1, 2):
+    for attempt in range(1, attempts + 1):
         try:
             doc = get(jobs_url(owner, repo, run_id))
             break
         except (urllib.error.URLError, OSError, ValueError):
-            if attempt == 2:
+            if attempt == attempts:
                 return None
-            sleep(1.5)
+            sleep(2.0 * attempt)
     steps = []
     for job in doc.get("jobs") or []:
         if job.get("conclusion") not in ("failure", "timed_out"):
@@ -1089,7 +1093,7 @@ def main(argv=None):
         except (OSError, ValueError):
             previous = None
     snapshot = collect(owner=args.owner, repos=repos, token=token, private=private,
-                       previous=previous, pause=0.2)
+                       previous=previous, pause=0.4, pace=0.25)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, indent=1, sort_keys=True)
         f.write("\n")

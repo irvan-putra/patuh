@@ -10926,6 +10926,18 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual(["Coverage gate"], steps)
         self.assertEqual(2, len(calls))
 
+    def test_a_jobs_read_is_tried_three_times_before_it_says_unread(self):
+        """One retry was not enough: at 02:43 on 1 January 2027, 384 runs were unread because a
+        night's batch had tripled the number of pairs and the burst was refused."""
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            raise urllib.error.HTTPError("u", 403, "secondary rate limit", {}, None)
+        steps = self.mod.failing_steps("irvan-putra", "alpha", 1, get, sleep=lambda s: None)
+        self.assertIsNone(steps)
+        self.assertEqual(3, len(calls))
+
     def test_the_registry_names_public_repositories_only(self):
         import tempfile
         doc = {"projects": [
