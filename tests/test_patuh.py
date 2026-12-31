@@ -7095,6 +7095,14 @@ class CoverageHistoryTests(unittest.TestCase):
                      "patuh", "sumo", "tangkai", "wanda"):
             self.assertIn(name, self.mod.GATES, "read as gated on 2026-12-28")
 
+    def test_the_inventory_names_every_repository_that_ratchets(self):
+        """Seven ratchet, not one: pantau, kemas, onda, saku, bayang, sahut and bidik. The list
+        said "bidik" alone until 1 January 2027, so the page understated the rollout by six."""
+        ratcheting = sorted(name for name, mechanism in self.mod.GATES.items()
+                            if mechanism == "ratchet")
+        self.assertEqual(["bayang", "bidik", "kemas", "onda", "pantau", "sahut", "saku"],
+                         ratcheting)
+
     def test_a_repository_the_probe_gated_is_not_gateless_when_the_list_misses_it(self):
         # The hand list is the count, and it has been incomplete for a day at a time: ambang
         # gained its gate on 2026-12-28 and the list did not name it. The probe's own answer

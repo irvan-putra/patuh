@@ -851,6 +851,17 @@ GATE_FILES = (".c8rc.json", ".c8rc", ".c8rc.yml", "package.json", "tools/check.s
 # count: the list is the count, the probe is the check that the list stays true.
 GATES = {
     # A ratchet: a file that falls below its recorded count fails the run.
+    #
+    # Seven repositories ratchet, not one. The rollout landed between 31 December 2026 and
+    # 1 January 2027 in pantau, kemas, onda, saku, bayang, sahut and bidik, and this list said
+    # "bidik" alone until 1 January 2027, so the page understated the rollout by six. In the six
+    # that joined, the gate still measures the figures (tools/coverage-gate.py in kemas, onda and
+    # saku, ci/check-coverage.py in pantau and bayang, tools/coverage-gate.py in sahut, which this
+    # list had recorded as .c8rc.json) but runs in its report-only mode, and ci/coverage_ratchet.py
+    # is what fails the run against the history. The mechanism named here is the one that fails the
+    # build, so it is the ratchet (main, 1 January 2027). This list is hand-maintained: it is the
+    # count the page publishes, nothing generates it, and so it drifts whenever a repository
+    # changes how it gates.
     "bidik": "ratchet",
     # tools/coverage-gate.py: instructions, branches, functions and lines, all four at 100, with
     # no exclusions, no ignore lists and no baseline to sit on. Nineteen of these were recorded
@@ -858,8 +869,8 @@ GATES = {
     # each repository's gate: every one of them runs this script, and only bidik ratchets.
     "cabang": "tools/coverage-gate.py", "jin": "tools/coverage-gate.py",
     "jumpa": "tools/coverage-gate.py", "kokok": "tools/coverage-gate.py",
-    "menit": "tools/coverage-gate.py", "onda": "tools/coverage-gate.py",
-    "saku": "tools/coverage-gate.py", "sapa": "tools/coverage-gate.py",
+    "menit": "tools/coverage-gate.py", "onda": "ratchet",
+    "saku": "ratchet", "sapa": "tools/coverage-gate.py",
     "simak": "tools/coverage-gate.py", "tengok": "tools/coverage-gate.py",
     "kapan": "tools/coverage-gate.py",
     "unggah": "tools/coverage-gate.py", "nada": "tools/coverage-gate.py",
@@ -871,9 +882,9 @@ GATES = {
     # (found 2026-12-28, reading every repository's gate).
     "ajuk": "tools/coverage-gate.py",
     # A threshold script that fails below 100.
-    "bayang": "ci/check-coverage.py", "cacah": "ci/check-coverage.py",
+    "bayang": "ratchet", "cacah": "ci/check-coverage.py",
     "suguh": "ci/check-coverage.py", "monoton": "ci/check-coverage.py",
-    "pantau": "ci/check-coverage.py", "senyap": "scripts/check-coverage.py",
+    "pantau": "ratchet", "senyap": "scripts/check-coverage.py",
     "tembung": "ci/check-coverage.py", "unggun": "ci/check-coverage.py",
     # tools/check.sh with the threshold inside it.
     "daya": "tools/check.sh", "denyut": "tools/check.sh", "masak": "tools/check.sh",
@@ -894,12 +905,12 @@ GATES = {
     "naung": "node --test --test-coverage-* in .github/workflows/tests.yml",
     # c8, every counter at 100 in .c8rc.json.
     "dinding": ".c8rc.json", "fantasi": ".c8rc.json", "kenong": ".c8rc.json",
-    "singkap": ".c8rc.json", "sahut": ".c8rc.json",
+    "singkap": ".c8rc.json", "sahut": "ratchet",
     # coverage.py --fail-under=100 in package.json.
     "himpun": "package.json", "kaji": "package.json",
     # Gradle JaCoCo verification, minimum 1.0 on line and branch.
     "tindak": "gradle jacoco verification", "tumbuh": "gradle jacoco verification",
-    "cetakan": "gradle jacoco verification", "kemas": "tools/coverage-gate.py",
+    "cetakan": "gradle jacoco verification", "kemas": "ratchet",
     # pangkas registers coverageGate/coverageVerify and tangkai registers coverageGate; both were
     # missing from this list (found 2026-12-28). tangkai also runs the browser-range gate.
     "pangkas": "gradle jacoco verification", "tangkai": "gradle jacoco verification",
