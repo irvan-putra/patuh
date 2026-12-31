@@ -169,7 +169,7 @@ def count_jobs(owner, repo, run_id, get):
     return running, len(jobs)
 
 
-def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0):
+def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, previous=None):
     """Read every public repository's recent runs and write one snapshot.
 
     One request per repository, plus one per running run for its job count. A repository that
@@ -246,13 +246,147 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0):
                 if finished and finished >= window_start:
                     entry = dict(common)
                     entry.update({
+                        "id": run.get("id"),
                         "conclusion": run.get("conclusion"),
                         "finished_at": iso(finished),
                     })
                     snapshot["failures"].append(entry)
     attribute(snapshot)
+    snapshot["classified"] = classify_pairs(snapshot["failures"], owner, get, previous)
+    snapshot["causes"] = summarise_causes(snapshot["failures"], snapshot["classified"])
     snapshot["summary"] = summary(snapshot)
     return snapshot
+
+
+CAUSES = (
+    # The steps that mean the same thing, and what that thing is. The note is what the page says
+    # under the cause, because a count without the reason is another number to go and look up.
+    (("Coverage gate", "Gate coverage at 100", "Gate every class at 100", "Gate the merged figure",
+      "Gate the fork's own code at 100", "Coverage by class", "Instrumented tests with coverage",
+      "Gate the figure at every range covered"),
+     "coverage below 100%",
+     "the gate itself: every gate here sits at 100 from the day it was added and stays red until "
+     "the code is covered"),
+    (("Keep the unit test report",),
+     "the unit-test report was not kept",
+     "the tests, the gate and the record all passed; only the step that keeps the XML failed"),
+    (("Lint, format", "Every check", "One report, one gate"),
+     "a code-check bundle",
+     "one step runs lint, format, types, duplication, mutation and coverage together, so the run "
+     "does not say which of them failed"),
+    (("deploy-pages", "Deploy to GitHub Pages", "Configure GitHub Pages"),
+     "the Pages deploy",
+     "the site was built and the artifact uploaded; the deploy itself failed"),
+    (("recorded identity",),
+     "the identity guard",
+     "a pushed commit carries an identity this repository does not record"),
+    (("Record this run's coverage", "Write them into the history", "Record this run's point"),
+     "the coverage recorder",
+     "the step that writes the run's coverage point failed, so the page loses that point"),
+    (("emulator", "instrumentation tests on an emulator"),
+     "an emulator or device test",
+     "the test needs a device or emulator and failed there"),
+    (("Run the app on an emulator",), "an emulator or device test",
+     "the test needs a device or emulator and failed there"),
+    (("cargo-deny",), "cargo-deny", "the dependency policy check failed"),
+    (("divergence table",), "the divergence check",
+     "the fork's table of upstream differences failed"),
+    (("Snapshot public data",), "a closed repository's schedule",
+     "the repository this workflow belongs to is closed, and its schedule still fires"),
+    (("Open the pull request",), "the pull-request step",
+     "the entry could not open its pull request"),
+    (("refresh the coverage data",), "the page's own stale-data dispatch",
+     "the page build tried to refresh the aggregate and the dispatch failed"),
+    (("Two runs of every pass",), "a browser pass that disagreed with itself",
+     "the same pass run twice gave two answers, which is the rule failing rather than the page"),
+    (("Delta Chat's own suites",), "an upstream fork's own suites", "the upstream suite failed"),
+    (("build debug APK",), "the APK build", "the app did not build"),
+    (("Build and stage the kaji",), "the kaji gallery publish",
+     "the gallery pages were not published"),
+    (("Check generated pages are up to date",), "the kaji permalink check",
+     "a generated page is out of date with its source"),
+    (("Record the authors this repository does not know",), "the contributor recorder",
+     "the recorder could not write the author it was told to record"),
+)
+
+
+def failing_steps(owner, repo, run_id, get):
+    """The names of the steps that failed in a run, or None when its jobs cannot be read."""
+    try:
+        doc = get(jobs_url(owner, repo, run_id))
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    steps = []
+    for job in doc.get("jobs") or []:
+        if job.get("conclusion") not in ("failure", "timed_out"):
+            continue
+        for step in job.get("steps") or []:
+            if step.get("conclusion") == "failure":
+                steps.append(step.get("name") or "")
+    return steps
+
+
+def classify(steps):
+    """(cause, what it is) from the failing step names of one run."""
+    joined = " | ".join(steps)
+    for needles, cause, note in CAUSES:
+        if any(needle in joined for needle in needles):
+            return cause, note
+    if not steps:
+        return ("no failing step recorded",
+                "the run has no job with a failing step, which is what a workflow file that "
+                "cannot run looks like")
+    return "other: " + steps[0][:70], ""
+
+
+def classify_pairs(failures, owner, get, previous=None):
+    """One cause per repository and workflow, read from that pair's newest failed run.
+
+    A cause is what the failing step is called, grouped into the handful of things that actually
+    go wrong. The classification is per pair rather than per run because the same step fails every
+    time in the same place, and reading every run's jobs would cost a request per run; a pair whose
+    newest failed run has not changed keeps the cause the previous snapshot recorded.
+    """
+    newest = {}
+    for failure in failures:
+        key = "%s|%s" % (failure["repo"], failure["workflow"])
+        if key not in newest or (failure.get("finished_at") or "") > (newest[key].get("finished_at") or ""):
+            newest[key] = failure
+    known = (previous or {}).get("classified") or {}
+    classified = {}
+    for key, failure in newest.items():
+        old = known.get(key)
+        if old and old.get("run") == failure.get("id") and old.get("cause"):
+            classified[key] = old
+            continue
+        steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
+        if steps is None:
+            classified[key] = {"run": failure.get("id"), "cause": "unread",
+                               "note": "this run's jobs could not be read, so its cause is unknown"}
+            continue
+        cause, note = classify(steps)
+        classified[key] = {"run": failure.get("id"), "cause": cause, "note": note}
+    return classified
+
+
+def summarise_causes(failures, classified):
+    """The failures counted by cause, with the repositories each one hits."""
+    rows = {}
+    for failure in failures:
+        entry = classified.get("%s|%s" % (failure["repo"], failure["workflow"])) or {}
+        cause = entry.get("cause") or "unclassified"
+        row = rows.setdefault(cause, {"cause": cause, "note": entry.get("note") or "",
+                                      "runs": 0, "repos": set(), "newest": None})
+        row["runs"] += 1
+        row["repos"].add(failure["repo"])
+        if row["newest"] is None or (failure.get("finished_at") or "") > row["newest"]["finished_at"]:
+            row["newest"] = {"repo": failure["repo"], "workflow": failure["workflow"],
+                             "run": failure["run"], "url": failure["url"],
+                             "finished_at": failure.get("finished_at")}
+    out = sorted(rows.values(), key=lambda row: (-row["runs"], row["cause"]))
+    for row in out:
+        row["repos"] = sorted(row["repos"])
+    return out
 
 
 def attribute(snapshot):
@@ -444,12 +578,23 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
         }
         if (cell.href) node.appendChild(link(cell.href, cell.text));
         else node.textContent = cell.text === undefined || cell.text === null ? '' : String(cell.text);
+        (cell.subs || []).forEach(function (line) {
+          if (line) node.appendChild(el('span', 'sub', line));
+        });
         row.appendChild(node);
       });
       body.appendChild(row);
     });
     t.appendChild(body);
     return t;
+  }
+  /* How many repositories the failures touch. The collector writes it into the summary, and it is
+     counted here too so a snapshot taken before that field existed still says it. */
+  function failureRepos(snap) {
+    if ((snap.summary || {}).failure_repos) return snap.summary.failure_repos;
+    var seen = {};
+    (snap.failures || []).forEach(function (r) { seen[r.repo] = true; });
+    return Object.keys(seen).length;
   }
   /* How many repositories the failures touch. The collector writes it into the summary, and it is
      counted here too so a snapshot taken before that field existed still says it. */
@@ -494,7 +639,8 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
       (s.queued || 0) + '</strong> waiting, <strong>' + (pool.in_use || 0) + ' of ' +
       (pool.limit || 20) + '</strong> job slots in use, <strong>' + (s.failures || 0) +
       '</strong> failed runs in the last 24 hours' +
-      (failureRepos(snap) ? ' across ' + failureRepos(snap) + ' repositories' : '') + '.';
+      (failureRepos(snap) ? ' across ' + failureRepos(snap) + ' repositories' : '') +
+      ((snap.causes || []).length ? ', in ' + snap.causes.length + ' causes' : '') + '.';
     body.appendChild(lead);
     var oldest = (snap.queued || [])[0];
     var wait = el('p', 'waiting');
@@ -598,13 +744,41 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     }
     body.appendChild(section('Failed in the last 24 hours', failureBlock));
 
+    /* The same failures counted by cause: the failures table says which repository is red, this
+       one says how many distinct problems there are. Both are drawn from the one snapshot, so a
+       count here and a count there cannot disagree (main, 31 December 2026). */
+    var causes = snap.causes || [];
+    var causeBlock = document.createDocumentFragment();
+    if (causes.length) {
+      causeBlock.appendChild(table(
+        ['Cause', 'Failed runs', 'Newest run'],
+        causes.map(function (c) {
+          var repos = c.repos || [];
+          return [
+            {text: c.cause, subs: [c.note || '',
+              repos.length ? 'In ' + repos.length + (repos.length === 1 ? ' repository: ' : ' repositories: ') +
+                repos.join(', ') + '.' : '']},
+            {text: c.runs, cls: 'num'},
+            {text: c.newest ? (c.newest.repo + ' \u00b7 ' + c.newest.workflow + ' \u00b7 run ' +
+              c.newest.run) : '', href: c.newest ? c.newest.url : null}
+          ];
+        }), 'wrap'));
+      causeBlock.appendChild(el('p', 'note', causes.length + ' cause' +
+        (causes.length === 1 ? '' : 's') + ' in the ' + (snap.failures || []).length +
+        ' failed runs above.'));
+    } else {
+      causeBlock.appendChild(nothing('No failure to explain.'));
+    }
+    body.appendChild(section('What the failures are', causeBlock));
+
     var repos = snap.repos || {};
     var notes = el('p', 'note');
     notes.textContent = 'Read ' + (repos.read || 0) + ' public repositories with the workflow\\'s own token. ' +
       (repos.not_public ? repos.not_public + ' private repositories are not read. ' : '') +
       ((repos.failed || []).length ? 'Could not be read this time: ' + repos.failed.join(', ') + '. ' : '') +
       'A snapshot is collected on a schedule and on request (the queue snapshot workflow), so this ' +
-      'page is not a live view: the line above says when it was collected.';
+      'page is not a live view: the line above says when it was collected. A failed run is a ' +
+      'completed run that failed, finished in the last 24 hours.';
     body.appendChild(notes);
     var limit = el('p', 'note');
     limit.textContent = 'There is no live view without a token in the browser, and this page holds ' +
@@ -654,7 +828,15 @@ def main(argv=None):
     repos, private = registry_repos(args.registry)
     token = os.environ.get("GITHUB_TOKEN") or ""
     api_budget.await_budget(token, floor=COST_FLOOR)
-    snapshot = collect(owner=args.owner, repos=repos, token=token, private=private)
+    previous = None
+    if os.path.exists(args.out):
+        try:
+            with open(args.out, encoding="utf-8") as f:
+                previous = json.load(f)
+        except (OSError, ValueError):
+            previous = None
+    snapshot = collect(owner=args.owner, repos=repos, token=token, private=private,
+                       previous=previous)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(snapshot, f, indent=1, sort_keys=True)
         f.write("\n")

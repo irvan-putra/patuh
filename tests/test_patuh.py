@@ -11028,6 +11028,99 @@ class QueuePageTests(unittest.TestCase):
         self.assertIsNone(self.mod.parse_iso(""))
         self.assertIsNone(self.mod.parse_iso("not a time"))
 
+    # ---- the causes -------------------------------------------------------------------
+
+    def collect_with(self, pages, jobs=None, previous=None, repos=("alpha",)):
+        """A fake API that answers per page, so a repository can be given several pages."""
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            if "/jobs?per_page=100" in url:
+                run_id = url.split("/runs/")[1].split("/")[0]
+                value = (jobs or {}).get(run_id, {"jobs": []})
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            repo = url.split("/repos/irvan-putra/")[1].split("/")[0]
+            page = int(url.rsplit("page=", 1)[1])
+            value = pages.get(repo, [])
+            return {"workflow_runs": value[page - 1] if page <= len(value) else []}
+        snapshot = self.mod.collect(repos=list(repos), get=get, now=self.NOW, previous=previous)
+        snapshot["_asked"] = asked
+        return snapshot
+
+    def test_a_cause_is_read_from_the_failing_step(self):
+        self.assertEqual("coverage below 100%", self.mod.classify(["Coverage gate"])[0])
+        self.assertEqual("the unit-test report was not kept",
+                         self.mod.classify(["Unit tests under coverage", "Keep the unit test report"])[0])
+        self.assertEqual("a code-check bundle",
+                         self.mod.classify(["Lint, format, types, duplication, mutation, coverage"])[0])
+        self.assertEqual("no failing step recorded", self.mod.classify([])[0])
+        self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
+
+    def test_every_cause_says_what_it_is(self):
+        for needles, cause, note in self.mod.CAUSES:
+            self.assertTrue(needles, cause)
+            self.assertTrue(note, "%s has no line saying what it is" % cause)
+
+    def test_failures_are_counted_by_cause_with_their_repositories(self):
+        snapshot = self.collect_with(
+            {"alpha": [[
+                self.run_doc(id=1, run_number=1, conclusion="failure", name="Coverage",
+                             updated_at="2026-12-31T12:10:00Z"),
+                self.run_doc(id=2, run_number=2, conclusion="failure", name="Coverage",
+                             updated_at="2026-12-31T12:20:00Z"),
+            ]],
+             "beta": [[
+                self.run_doc(id=3, run_number=3, conclusion="failure", name="Pages",
+                             updated_at="2026-12-31T12:30:00Z"),
+            ]]},
+            jobs={"1": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                  "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]},
+                  "2": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                  "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]},
+                  "3": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                  "steps": [{"conclusion": "failure",
+                                             "name": "Run actions/deploy-pages@v4"}]}]}},
+            repos=("alpha", "beta"))
+        causes = {c["cause"]: c for c in snapshot["causes"]}
+        self.assertEqual(2, causes["coverage below 100%"]["runs"])
+        self.assertEqual(["alpha"], causes["coverage below 100%"]["repos"])
+        self.assertEqual("https://github.com/irvan-putra/alpha/actions/runs/1",
+                         causes["coverage below 100%"]["newest"]["url"],
+                         "the newest run of the pair is the example")
+        self.assertEqual(1, causes["the Pages deploy"]["runs"])
+        self.assertEqual(3, sum(c["runs"] for c in snapshot["causes"]),
+                         "every failed run is in exactly one cause")
+
+    def test_a_pair_whose_newest_failure_has_not_changed_is_not_read_again(self):
+        run = self.run_doc(id=1, run_number=1, conclusion="failure",
+                           updated_at="2026-12-31T12:10:00Z")
+        jobs = {"1": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]}}
+        first = self.collect_with({"alpha": [[run]]}, jobs=jobs)
+        second = self.collect_with({"alpha": [[run]]}, jobs={}, previous=first)
+        self.assertEqual("coverage below 100%", second["causes"][0]["cause"])
+        self.assertEqual([], [u for u in second["_asked"] if "/jobs" in u],
+                         "no jobs request: the pair kept the cause the last snapshot recorded")
+
+    def test_a_jobs_read_that_fails_says_unread_rather_than_guessing(self):
+        snapshot = self.collect_with(
+            {"alpha": [[self.run_doc(id=1, conclusion="failure")]]},
+            jobs={"1": urllib.error.URLError("no")})
+        self.assertEqual("unread", snapshot["causes"][0]["cause"])
+
+    def test_the_page_draws_the_cause_table_from_the_same_snapshot(self):
+        page = self.mod.render(self.snapshot(causes=[
+            {"cause": "coverage below 100%", "note": "the gate itself", "runs": 34,
+             "repos": ["cacah", "onda"],
+             "newest": {"repo": "cacah", "workflow": "Coverage", "run": 18,
+                        "url": "https://github.com/irvan-putra/cacah/actions/runs/1",
+                        "finished_at": "2026-12-31T12:00:00Z"}}]))
+        self.assertIn("What the failures are", page)
+        self.assertIn("Failed runs", page)
+
     # ---- the page --------------------------------------------------------------------
 
     def snapshot(self, **fields):
