@@ -4538,6 +4538,25 @@ class RefreshIfStaleTests(unittest.TestCase):
         import datetime
         self.now = datetime.datetime(2026, 12, 28, 13, 9, tzinfo=datetime.timezone.utc)
 
+    def test_the_wait_covers_a_real_estate_read(self):
+        """Eight minutes was shorter than the job it waits for (30 December 2026 - 31 December).
+
+        A dispatched aggregate finishes in under a minute when there is nothing to collect, which
+        is why eight looked generous. Measured on 2026-12-31: run 52932689188 at 08:37:07Z took 19
+        minutes, and the page build at 08:33:45Z failed at 08:45 with "waited 480 seconds; it did
+        not finish" while that run was still reading the estate. The wait now covers the measured
+        runtime with headroom.
+        """
+        import argparse
+        parser_waits = []
+        source = open(os.path.join(patuh.REPO_DIR, "tools", "refresh_if_stale.py"),
+                      encoding="utf-8").read()
+        for line in source.splitlines():
+            if '"--wait-seconds"' in line and "default=" in line:
+                parser_waits.append(int(line.split("default=")[1].strip().rstrip(")")))
+        self.assertEqual([1800], parser_waits,
+                         "the wait must exceed the 19-minute estate read measured on 2026-12-31")
+
     def test_a_fresh_collection_is_left_alone(self):
         history = {"aggregated_at": "2026-12-28T13:00:00Z",
                    "points": [{"run_at": "2026-12-27T09:00:00Z"}]}

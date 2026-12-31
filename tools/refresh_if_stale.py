@@ -111,7 +111,12 @@ def main(argv=None):
     ap.add_argument("--history", default="coverage-history.json")
     ap.add_argument("--workflow", default="aggregate-coverage.yml")
     ap.add_argument("--limit-minutes", type=int, default=90)
-    ap.add_argument("--wait-seconds", type=int, default=480)
+    # Thirty minutes, not eight. Eight was chosen when a dispatched aggregate finished in under a
+    # minute, which it does when there is nothing to collect; a real estate read takes far longer.
+    # Measured 2026-12-31: run 52932689188 at 08:37:07Z took 19 minutes and this step gave up at
+    # eight, failing the page build with "it did not finish ... failing rather than drawing a stale
+    # picture" while the aggregate was still doing exactly what it was dispatched to do.
+    ap.add_argument("--wait-seconds", type=int, default=1800)
     args = ap.parse_args(argv)
 
     def history():
