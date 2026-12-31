@@ -22,7 +22,7 @@
    "runs": 42
   },
   {
-   "cause": "coverage below 100%",
+   "cause": "the coverage gate",
    "newest": {
     "finished_at": "2026-12-31T14:43:23Z",
     "repo": "pantau",
@@ -30,12 +30,13 @@
     "url": "https://github.com/irvan-putra/pantau/actions/runs/52983561943",
     "workflow": "Coverage"
    },
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "repos": [
     "cabang",
     "cacah",
     "denting",
     "denyut",
+    "monoton",
     "onda",
     "pangkas",
     "pantau",
@@ -48,7 +49,7 @@
     "tembung",
     "tengok"
    ],
-   "runs": 41
+   "runs": 42
   },
   {
    "cause": "the unit-test report was not kept",
@@ -544,8 +545,8 @@
    "run": 52940319505
   },
   "cabang|test": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52962763138
   },
   "cacah|CI": {
@@ -554,8 +555,8 @@
    "run": 52971723226
   },
   "cacah|Coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52971723263
   },
   "cetakan|Android builds": {
@@ -574,13 +575,13 @@
    "run": 52949659600
   },
   "denting|browser coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52962826932
   },
   "denyut|android-apk": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52962854858
   },
   "dinding|Code checks": {
@@ -643,6 +644,11 @@
    "note": "the tests, the gate and the record all passed; only the step that keeps the XML failed",
    "run": 52962776552
   },
+  "monoton|Coverage": {
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
+   "run": 52963015140
+  },
   "nada|coverage": {
    "cause": "the unit-test report was not kept",
    "note": "the tests, the gate and the record all passed; only the step that keeps the XML failed",
@@ -654,18 +660,18 @@
    "run": 52942945779
   },
   "onda|coverage gate": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52970973969
   },
   "pangkas|coverage gate": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52966912659
   },
   "pantau|Coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52983561943
   },
   "pantau|patuh consistency gate": {
@@ -729,8 +735,8 @@
    "run": 52922757125
   },
   "saku|coverage gate": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52971309738
   },
   "sambung|coverage": {
@@ -749,8 +755,8 @@
    "run": 52905660233
   },
   "sanggup|browser coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52983750805
   },
   "sanggup|coverage": {
@@ -784,8 +790,8 @@
    "run": 52982334828
   },
   "semestanya|coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52943326215
   },
   "senyap|Divergences": {
@@ -794,8 +800,8 @@
    "run": 52971625092
   },
   "senyap|Fork coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52971625101
   },
   "senyap|Rust CI": {
@@ -804,8 +810,8 @@
    "run": 52971625235
   },
   "senyap|Rust coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52971625142
   },
   "senyap|cargo-deny": {
@@ -824,8 +830,8 @@
    "run": 52971821284
   },
   "suguh|Coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52962980711
   },
   "suguh|Pelican and GitHub Pages": {
@@ -844,13 +850,13 @@
    "run": 52971708791
   },
   "tangkai|coverage gate": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52966819826
   },
   "tembung|Coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52962987167
   },
   "tengok|.github/workflows/browser-coverage.yml": {
@@ -859,8 +865,8 @@
    "run": 52985107033
   },
   "tengok|browser coverage": {
-   "cause": "coverage below 100%",
-   "note": "the gate itself: every gate here sits at 100 from the day it was added and stays red until the code is covered",
+   "cause": "the coverage gate",
+   "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets",
    "run": 52983576595
   },
   "tuju|Code checks": {
@@ -874,7 +880,7 @@
    "run": 52963483524
   }
  },
- "collected_at": "2026-12-31T14:59:28Z",
+ "collected_at": "2026-12-31T15:02:46Z",
  "failures": [
   {
    "branch": "main",
@@ -1579,6 +1585,17 @@
    "run": 86,
    "url": "https://github.com/irvan-putra/sapa/actions/runs/52963497835",
    "workflow": "coverage"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2026-12-31T13:15:55Z",
+   "id": 52963015140,
+   "repo": "monoton",
+   "run": 17,
+   "url": "https://github.com/irvan-putra/monoton/actions/runs/52963015140",
+   "workflow": "Coverage"
   },
   {
    "branch": "main",
@@ -3199,17 +3216,16 @@
   }
  ],
  "notes": [
-  "monoton could not be read: Remote end closed connection without response",
   "cadang could not be read: HTTP Error 404: Not Found",
   "satpam could not be read: HTTP Error 404: Not Found"
  ],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 4,
+  "in_use": 3,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 8.7,
+    "elapsed_minutes": 12.0,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "tengok",
@@ -3217,23 +3233,15 @@
     "workflow": "tengok emulator smoke test (synthetic data)"
    },
    {
-    "elapsed_minutes": 1.3,
+    "elapsed_minutes": 3.4,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 305,
-    "workflow": "gate pin"
-   },
-   {
-    "elapsed_minutes": 0.4,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "patuh",
-    "run": 2,
+    "run": 3,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": -0.6,
+    "elapsed_minutes": 2.7,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
@@ -3242,34 +3250,19 @@
    }
   ]
  },
- "queued": [
-  {
-   "behind": "run 2 of the same workflow, under a minute in",
-   "branch": "main",
-   "created_at": "2026-12-31T14:59:20Z",
-   "event": "workflow_dispatch",
-   "reason": "same workflow",
-   "repo": "patuh",
-   "run": 3,
-   "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986319921",
-   "waiting_minutes": 0.1,
-   "workflow": "queue snapshot"
-  }
- ],
+ "queued": [],
  "repos": {
   "failed": [
-   "monoton",
    "cadang",
    "satpam"
   ],
   "not_public": 0,
-  "read": 94
+  "read": 95
  },
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 8.7,
+   "elapsed_minutes": 12.0,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
@@ -3281,31 +3274,19 @@
   },
   {
    "branch": "main",
-   "elapsed_minutes": 1.3,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "patuh",
-   "run": 305,
-   "started_at": "2026-12-31T14:58:11Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986160511",
-   "workflow": "gate pin"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.4,
+   "elapsed_minutes": 3.4,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 2,
-   "started_at": "2026-12-31T14:59:03Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986279820",
+   "run": 3,
+   "started_at": "2026-12-31T14:59:20Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/52986319921",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": -0.6,
+   "elapsed_minutes": 2.7,
    "event": "workflow_run",
    "jobs_running": 1,
    "jobs_total": 1,
@@ -3317,11 +3298,11 @@
   }
  ],
  "summary": {
-  "failure_repos": 39,
-  "failures": 211,
-  "in_use": 4,
+  "failure_repos": 40,
+  "failures": 212,
+  "in_use": 3,
   "limit": 20,
-  "queued": 1,
-  "running": 4
+  "queued": 0,
+  "running": 3
  }
 }
