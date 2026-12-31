@@ -802,6 +802,19 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
       (failureRepos(snap) ? ' across ' + failureRepos(snap) + ' repositories' : '') +
       ((snap.causes || []).length ? ', in ' + snap.causes.length + ' causes' : '') + '.';
     body.appendChild(lead);
+    /* A collection that could not read a repository keeps the last snapshot's runs for it, so the
+       count above is a lower bound rather than a fresh read. Saying that next to the number is the
+       difference between an estate that got better and a collector that could not look (31
+       December 2026: 97 of 97 refused, and the page still read "104 failed"). */
+    var unread = ((snap.repos || {}).failed || []).length;
+    if (unread) {
+      var total = unread + ((snap.repos || {}).read || 0);
+      var gap = el('p', 'note');
+      gap.innerHTML = '<strong>' + unread + ' of ' + total + ' repositories could not be read this ' +
+        'collection</strong>, so their runs are the ones the last snapshot held: treat the count ' +
+        'above as a lower bound until a collection reads them all.';
+      body.appendChild(gap);
+    }
     var oldest = (snap.queued || [])[0];
     var wait = el('p', 'waiting');
     if (oldest) {
