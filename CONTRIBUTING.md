@@ -73,6 +73,6 @@ An assumption is never the only support: an issue carried by `ASSUMED` alone is 
 
 Every commit here is authored and committed by `irvan-putra <irvan.putra@gmail.com>`. Nothing else: an address nobody here owns is refused by the push guard and by patuh's identity check, and a commit that carries one is rewritten.
 
-A fresh clone sets the repository's own identity before the first commit: `git config user.name irvan-putra` and `git config user.email irvan.putra@gmail.com`, in that clone, once. A machine-wide default is not an answer and is how a wrong committer gets in: on 31 December 2026 the working box carried one that named an address nobody here owns, and every commit made without a repository-local identity took it. Read the author and the committer back before every push, not only after a rebase.
+A fresh clone sets the repository's own identity before the first commit: `git config user.name irvan-putra` and `git config user.email irvan.putra@gmail.com`, in that clone, once. A machine-wide default is not an answer and is how a wrong committer gets in: on 31 December 2026 the working box carried a system-wide git config that supplied the agent's own identity, and every commit made without a repository-local identity took it. Read the author and the committer back before every push, not only after a rebase.
 
 <!-- patuh:conventions end -->
