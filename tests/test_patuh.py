@@ -11154,8 +11154,13 @@ class QueuePageTests(unittest.TestCase):
 
     def test_a_cause_is_read_from_the_failing_step(self):
         self.assertEqual("the coverage gate", self.mod.classify(["Coverage gate"])[0])
-        self.assertEqual("the unit-test report was not kept",
+        # The earliest failing step decides (main, 31 December 2026: "the first failing step
+        # wins"). A run that failed at the tests and then at the step that keeps their report is a
+        # test failure; the report step only failed because there was nothing to keep.
+        self.assertEqual("the tests",
                          self.mod.classify(["Unit tests under coverage", "Keep the unit test report"])[0])
+        self.assertEqual("the unit-test report was not kept",
+                         self.mod.classify(["Keep the unit test report"])[0])
         self.assertEqual("a combined check step",
                          self.mod.classify(["Lint, format, types, duplication, mutation, coverage"])[0])
         self.assertEqual("no failing step recorded", self.mod.classify([])[0])

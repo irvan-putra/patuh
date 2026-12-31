@@ -445,15 +445,17 @@ FAMILIES = (
     (("mutant", "mutation"), "mutation testing",
      "the step that changes the code on purpose and expects a test to fail"),
     (("dependabot",), "dependency updates", "the dependency update run failed"),
-    (("coverage", "gate"), "the coverage gate",
-     "the step that checks coverage failed: the figure the run measured is under the floor this "
-     "repository sets"),
     (("format",), "the formatter", "the formatting check failed"),
     (("lint",), "the linter", "the lint check failed"),
     (("analysis",), "static analysis", "the analysis step failed"),
     (("pin",), "the pin check", "a pinned reference does not match what it points at"),
     (("hk run", "hook"), "the local checks", "the repository's own pre-push checks failed"),
+    # Before the coverage family: a step called "Unit tests under coverage" is a test suite that
+    # failed, not the gate that reads a figure.
     (("test",), "the tests", "the test suite failed"),
+    (("coverage", "gate"), "the coverage gate",
+     "the step that checks coverage failed: the figure the run measured is under the floor this "
+     "repository sets"),
     (("build",), "the build", "the build failed"),
 )
 
@@ -468,16 +470,16 @@ def classify(steps):
         return ("no failing step recorded",
                 "the run has no job with a failing step, which is what a workflow file that "
                 "cannot run looks like", "")
-    # The step that produced the cause, not the first step in the list: kokok run 52995300149
-    # failed at "cold-start public-key regression in a fresh worker" and then at "Keep the unit
-    # test report", and the page showed the first while filing it under the second. A cause and
-    # the step under it have to be the same step.
-    for needles, cause, note in CAUSES:
-        for step in steps:
+    # The earliest failing step decides, and the cause names that step. A later failure is usually
+    # a consequence: kokok run 52995300149 failed at "cold-start public-key regression in a fresh
+    # worker" and then at "Keep the unit test report" only because there was no report to keep, and
+    # filing that run under the report told a reader the wrong thing (main, 31 December 2026: "the
+    # first failing step wins").
+    for step in steps:
+        for needles, cause, note in CAUSES:
             if any(needle.lower() in step.lower() for needle in needles):
                 return cause, note, step
-    for needles, cause, note in FAMILIES:
-        for step in steps:
+        for needles, cause, note in FAMILIES:
             if any(needle in step.lower() for needle in needles):
                 return cause, note, step
     return "other: " + steps[0][:70], "", steps[0]
