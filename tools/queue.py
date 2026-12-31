@@ -415,9 +415,12 @@ CAUSES = (
      "the coverage gate",
      # Written as what the step does, not as the rule it enforces tonight: the 100 gate is being
      # replaced by a floor, and a description that names 100 would then explain a rule nobody runs
-     # (main, 31 December 2026).
+     # (main, 31 December 2026). The last sentence says where the fix is, because a repository
+     # still on a flat floor fails here every time by design and the reader would otherwise take
+     # it for work on that repository (main, 1 January 2027).
      "the step that checks coverage failed: the figure the run measured is under the floor this "
-     "repository sets"),
+     "repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, "
+     "not more tests"),
     (("Keep the unit test report",),
      "the unit-test report was not kept",
      "the tests, the gate and the record all passed; only the step that keeps the XML failed"),
@@ -515,7 +518,8 @@ FAMILIES = (
     (("test",), "the tests", "the test suite failed"),
     (("coverage", "gate"), "the coverage gate",
      "the step that checks coverage failed: the figure the run measured is under the floor this "
-     "repository sets"),
+     "repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, "
+     "not more tests"),
     (("build",), "the build", "the build failed"),
 )
 
