@@ -940,6 +940,14 @@ class RegistryCoverageTests(unittest.TestCase):
         patuh.check_registry_coverage(report, projects, [{"name": "future-unregistered-repo"}])
         self.assertTrue(any(row[1:3] == (patuh.FAIL, "registry-missing") for row in report.rows))
 
+    def test_the_age_a_person_reads_covers_minutes_hours_and_days(self):
+        # The line a young repository is named with carries its age, so every
+        # shape of that age is exercised here rather than only the one a test
+        # happened to produce (patuh #39).
+        self.assertEqual(patuh._span(0.5), "30m")
+        self.assertEqual(patuh._span(4.1166), "4h 7m")
+        self.assertEqual(patuh._span(50.5), "2d 2h")
+
     def test_a_repository_created_inside_the_window_is_named_not_failed(self):
         # patuh #39: discovery registers a new repository on its next fire, so a
         # repository younger than the audit's cadence is a timing artefact, not
