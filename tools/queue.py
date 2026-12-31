@@ -274,9 +274,12 @@ CAUSES = (
      "the unit-test report was not kept",
      "the tests, the gate and the record all passed; only the step that keeps the XML failed"),
     (("Lint, format", "Every check", "One report, one gate"),
-     "a code-check bundle",
-     "one step runs lint, format, types, duplication, mutation and coverage together, so the run "
-     "does not say which of them failed"),
+     "a combined check step",
+     # Named for what the step is, not for the list of checks it runs tonight: the list changes
+     # (mutation testing is leaving the repositories) and a description that names it would go
+     # stale the way the coverage one did (main, 31 December 2026).
+     "one step runs several checks together, so the run says the step failed rather than which "
+     "check did"),
     (("deploy-pages", "Deploy to GitHub Pages", "Configure GitHub Pages"),
      "the Pages deploy",
      "the site was built and the artifact uploaded; the deploy itself failed"),
@@ -390,32 +393,41 @@ def classify_pairs(failures, owner, get, previous=None):
     classified = {}
     for key, failure in newest.items():
         old = known.get(key)
-        if old and old.get("run") == failure.get("id") and old.get("cause"):
+        # The steps are what is kept, not the cause: a cause is derived from them when the page is
+        # summarised, so renaming or regrouping a cause relabels every pair without reading a
+        # single run again, and a pair's label can never drift from the step it failed at.
+        if old and old.get("run") == failure.get("id") and old.get("steps") is not None:
             classified[key] = old
             continue
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
-        if steps is None:
-            classified[key] = {"run": failure.get("id"), "cause": "unread",
-                               "note": "this run's jobs could not be read, so its cause is unknown"}
-            continue
-        cause, note = classify(steps)
-        classified[key] = {"run": failure.get("id"), "cause": cause, "note": note}
+        classified[key] = {"run": failure.get("id"), "steps": steps}
     return classified
 
 
 def summarise_causes(failures, classified):
-    """The failures counted by cause, with the repositories each one hits."""
+    """The failures counted by cause, with the repositories each one hits.
+
+    The cause is derived here, from the failing steps the collector kept for the pair, so the
+    newest run shown under a cause is always a run whose step is that cause: a label carried over
+    from an older snapshot cannot outlive the step it described.
+    """
     rows = {}
     for failure in failures:
         entry = classified.get("%s|%s" % (failure["repo"], failure["workflow"])) or {}
-        cause = entry.get("cause") or "unclassified"
-        row = rows.setdefault(cause, {"cause": cause, "note": entry.get("note") or "",
+        steps = entry.get("steps")
+        if steps is None:
+            cause, note = ("unread",
+                           "this run's jobs could not be read, so its cause is unknown")
+        else:
+            cause, note = classify(steps)
+        row = rows.setdefault(cause, {"cause": cause, "note": note,
                                       "runs": 0, "repos": set(), "newest": None})
         row["runs"] += 1
         row["repos"].add(failure["repo"])
         if row["newest"] is None or (failure.get("finished_at") or "") > row["newest"]["finished_at"]:
             row["newest"] = {"repo": failure["repo"], "workflow": failure["workflow"],
                              "run": failure["run"], "url": failure["url"],
+                             "step": (steps or [""])[0],
                              "finished_at": failure.get("finished_at")}
     out = sorted(rows.values(), key=lambda row: (-row["runs"], row["cause"]))
     for row in out:
@@ -794,7 +806,8 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
                 repos.join(', ') + '.' : '']},
             {text: c.runs, cls: 'num'},
             {text: c.newest ? (c.newest.repo + ' \u00b7 ' + c.newest.workflow + ' \u00b7 run ' +
-              c.newest.run) : '', href: c.newest ? c.newest.url : null}
+              c.newest.run) : '', href: c.newest ? c.newest.url : null,
+             subs: [c.newest && c.newest.step ? 'failed at: ' + c.newest.step : '']}
           ];
         }), 'wrap'));
       causeBlock.appendChild(el('p', 'note', causes.length + ' cause' +

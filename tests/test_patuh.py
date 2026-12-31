@@ -11054,7 +11054,7 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual("the coverage gate", self.mod.classify(["Coverage gate"])[0])
         self.assertEqual("the unit-test report was not kept",
                          self.mod.classify(["Unit tests under coverage", "Keep the unit test report"])[0])
-        self.assertEqual("a code-check bundle",
+        self.assertEqual("a combined check step",
                          self.mod.classify(["Lint, format, types, duplication, mutation, coverage"])[0])
         self.assertEqual("no failing step recorded", self.mod.classify([])[0])
         self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
@@ -11120,7 +11120,30 @@ class QueuePageTests(unittest.TestCase):
         second = self.collect_with({"alpha": [[run]]}, jobs={}, previous=first)
         self.assertEqual("the coverage gate", second["causes"][0]["cause"])
         self.assertEqual([], [u for u in second["_asked"] if "/jobs" in u],
-                         "no jobs request: the pair kept the cause the last snapshot recorded")
+                         "no jobs request: the pair kept the steps the last snapshot recorded")
+
+    def test_a_pair_keeps_the_steps_so_a_renamed_cause_relabels_it(self):
+        run = self.run_doc(id=1, run_number=1, conclusion="failure",
+                           updated_at="2026-12-31T12:10:00Z")
+        jobs = {"1": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]}}
+        first = self.collect_with({"alpha": [[run]]}, jobs=jobs)
+        first["classified"]["alpha|CI"]["cause"] = "a name from an older snapshot"
+        again = self.mod.summarise_causes(first["failures"], first["classified"])
+        self.assertEqual("the coverage gate", again[0]["cause"],
+                         "the cause is derived from the step, not carried as a label")
+
+    def test_the_newest_run_under_a_cause_says_which_step_failed(self):
+        snapshot = self.collect_with(
+            {"alpha": [[self.run_doc(id=1, run_number=1, conclusion="failure",
+                                     name="Android build")]]},
+            jobs={"1": {"jobs": [{"conclusion": "failure", "status": "completed",
+                                  "steps": [{"conclusion": "failure",
+                                             "name": "Keep the unit test report"}]}]}})
+        self.assertEqual("Keep the unit test report",
+                         snapshot["causes"][0]["newest"]["step"],
+                         "a workflow named Android build can fail at the report step, and the "
+                         "page has to show the step rather than leave the reader to guess")
 
     def test_a_jobs_read_that_fails_says_unread_rather_than_guessing(self):
         snapshot = self.collect_with(
