@@ -394,6 +394,14 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
       month: 'short', hour: '2-digit', minute: '2-digit', hour12: false}).split(',');
     return parts.join(',').replace(',', '') + ' WIB';
   }
+  /* Only the clock time: the page is read as "how long ago", and the date is one line of the
+     snapshot away. */
+  function clock(iso) {
+    var d = new Date(iso || '');
+    if (isNaN(d)) return '';
+    return d.toLocaleTimeString('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit',
+      minute: '2-digit', hour12: false}) + ' WIB';
+  }
   function el(tag, cls, text) {
     var node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -443,6 +451,14 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     t.appendChild(body);
     return t;
   }
+  /* How many repositories the failures touch. The collector writes it into the summary, and it is
+     counted here too so a snapshot taken before that field existed still says it. */
+  function failureRepos(snap) {
+    if ((snap.summary || {}).failure_repos) return snap.summary.failure_repos;
+    var seen = {};
+    (snap.failures || []).forEach(function (r) { seen[r.repo] = true; });
+    return Object.keys(seen).length;
+  }
   function section(title, node) {
     var wrap = document.createDocumentFragment();
     wrap.appendChild(el('h2', null, title));
@@ -460,9 +476,11 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     var age = minutesSince(snap.collected_at);
     var line = document.querySelector('.age');
     if (line) {
-      var absolute = line.getAttribute('data-stamp') || '';
+      /* The age, with the clock time in brackets: the date is on the line only when the reader
+         has no JavaScript, because at 390px a full stamp wraps the line and the sticky table head
+         then sits over the first row. */
       line.textContent = snap.collected_at
-        ? 'collected ' + human(age) + ' ago' + (absolute ? ' (' + absolute + ')' : '')
+        ? 'collected ' + human(age) + ' ago (' + clock(snap.collected_at) + ')'
         : 'no snapshot collected yet';
       if (age !== null && age > STALE_MINUTES) line.className = 'age stale';
     }
@@ -476,7 +494,7 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
       (s.queued || 0) + '</strong> waiting, <strong>' + (pool.in_use || 0) + ' of ' +
       (pool.limit || 20) + '</strong> job slots in use, <strong>' + (s.failures || 0) +
       '</strong> failed runs in the last 24 hours' +
-      (s.failure_repos ? ' across ' + s.failure_repos + ' repositories' : '') + '.';
+      (failureRepos(snap) ? ' across ' + failureRepos(snap) + ' repositories' : '') + '.';
     body.appendChild(lead);
     var oldest = (snap.queued || [])[0];
     var wait = el('p', 'waiting');
@@ -561,13 +579,13 @@ needs JavaScript. The snapshot itself is <code>queue.json</code> in the reposito
     var failureBlock = document.createDocumentFragment();
     if (groups.length) {
       failureBlock.appendChild(table(
-        ['Repository', 'Workflow', 'Newest run', 'When', 'Failures in 24h'],
+        ['Repository', 'Workflow', 'Newest run', 'When (WIB)', 'Failures in 24h'],
         shown.map(function (g) {
           return [
             {text: g.repo, href: g.url},
             {text: g.workflow},
             {text: g.run},
-            {text: wib(g.when), cls: 'num when'},
+            {text: wib(g.when).replace(' WIB', ''), cls: 'num when'},
             {text: g.count, cls: 'num'}
           ];
         }), 'wrap'));
