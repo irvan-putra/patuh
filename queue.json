@@ -1,0 +1,27 @@
+{
+ "collected_at": null,
+ "failures": [],
+ "notes": [
+  "No snapshot has been collected yet: the queue snapshot workflow writes this file on a schedule and on request."
+ ],
+ "owner": "irvan-putra",
+ "pool": {
+  "in_use": 0,
+  "limit": 20,
+  "runs": []
+ },
+ "queued": [],
+ "repos": {
+  "failed": [],
+  "not_public": 0,
+  "read": 0
+ },
+ "running": [],
+ "summary": {
+  "failures": 0,
+  "in_use": 0,
+  "limit": 20,
+  "queued": 0,
+  "running": 0
+ }
+}

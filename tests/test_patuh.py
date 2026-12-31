@@ -6474,7 +6474,9 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("out of date", page,
                       "past twenty-six hours it says the numbers are old: the schedules here "
                       "deliver about daily, not hourly (30 December 2026)")
-        self.assertIn(".age.stale", page, "and the out-of-date form is styled, not only described")
+        with open(os.path.join(patuh.REPO_DIR, "web", "patuh.css"), encoding="utf-8") as f:
+            self.assertIn(".age.stale", f.read(),
+                          "and the out-of-date form is styled, not only described")
 
     def test_the_age_of_the_data_is_stated_where_a_reader_sees_it(self):
         """Main, 30 December 2026: not only in a status field.
@@ -7792,9 +7794,19 @@ class CoverageHistoryTests(unittest.TestCase):
         # so the commits column was invisible. He said no to stacked rows for this page
         # (Irvan, 2026-12-27 19:31), so the table stays a table and loses width instead: smaller
         # type, tighter cells, a short header and a sparkline that takes what is left.
+        #
+        # The rules moved into the site's one stylesheet on 31 December 2026, when the queue page
+        # needed them too (Irvan, 2026-12-20: "let's centralize"): the page links the file, and
+        # the test reads the file, because a rule that is not in the file a page links is a rule
+        # the page does not have.
         page = self.mod.render(self.history)
-        self.assertIn("@media (max-width: 520px)", page)
-        narrow = page[page.index("@media (max-width: 520px)"):]
+        self.assertIn('<link rel="stylesheet" href="patuh.css">', page)
+        self.assertNotIn("<style>", page, "the rules live in the shared stylesheet now")
+        with open(os.path.join(patuh.REPO_DIR, "web", "patuh.css"), encoding="utf-8") as f:
+            sheet = f.read()
+        self.assertIn("@media (max-width: 520px)", sheet)
+        narrow = sheet[sheet.index("@media (max-width: 520px)"):]
+        narrow = narrow[:narrow.index("\n }\n")]
         self.assertIn("overflow-x: visible", narrow)
         self.assertNotIn("display: block", narrow, "no stacking")
         self.assertNotIn("display: none", narrow, "nothing is hidden at 411px")
@@ -10737,6 +10749,358 @@ class CallerPinOutcomeTests(unittest.TestCase):
         self.assertEqual(1, code, "a pin that cannot be judged is still a finding")
         self.assertIn("FAIL caller-pin alpha w.yml", out)
         self.assertNotIn("NOT MEASURED", out)
+
+class QueuePageTests(unittest.TestCase):
+    """The queue page: what is running, what is waiting and what is behind what (issue #43).
+
+    Irvan, app chat, 31 December 2026 20:39: everything he was waiting on that night sat behind one
+    long mutation run, and answering "what is blocking" meant reading four repositories' runs by
+    hand. The collector reads every public repository's runs, the page draws the snapshot, and
+    every number on it is one of the four questions he asked: what is running, what is waiting and
+    behind what, how much of the 20-job pool is in use and by whom, and what failed recently.
+    """
+
+    NOW = datetime.datetime(2026, 12, 31, 13, 0, tzinfo=datetime.timezone.utc)
+
+    def load(self):
+        import importlib.util
+        import pathlib
+        path = pathlib.Path(patuh.REPO_DIR) / "tools" / "queue.py"
+        spec = importlib.util.spec_from_file_location("patuh_queue", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def setUp(self):
+        self.mod = self.load()
+
+    def run_doc(self, **fields):
+        base = {
+            "id": 1,
+            "name": "CI",
+            "run_number": 7,
+            "html_url": "https://github.com/irvan-putra/alpha/actions/runs/1",
+            "head_branch": "main",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "created_at": "2026-12-31T12:00:00Z",
+            "run_started_at": "2026-12-31T12:01:00Z",
+            "updated_at": "2026-12-31T12:10:00Z",
+        }
+        base.update(fields)
+        return base
+
+    def collect(self, runs, jobs=None, repos=("alpha",), private=0):
+        def get(url):
+            if "/jobs?per_page=100" in url:
+                run_id = url.split("/runs/")[1].split("/")[0]
+                value = (jobs or {}).get(run_id, {"jobs": []})
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            if "actions/runs?per_page=" in url:
+                repo = url.split("/repos/irvan-putra/")[1].split("/")[0]
+                value = runs.get(repo, {"workflow_runs": []})
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            raise AssertionError("the collector asked for %s, which it should not" % url)
+        return self.mod.collect(repos=list(repos), get=get, now=self.NOW, private=private)
+
+    # ---- what it reads ---------------------------------------------------------------
+
+    def test_the_registry_names_public_repositories_only(self):
+        import tempfile
+        doc = {"projects": [
+            {"repo": "alpha", "public": True},
+            {"repo": "secret", "public": False},
+            {"repo": "old", "public": True, "archived": True},
+            {"app": "no-repo", "public": True},
+            {"repo": "beta"},
+        ]}
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "projects.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            public, private = self.mod.registry_repos(path)
+        self.assertEqual(["alpha", "beta"], public)
+        self.assertEqual(2, private, "a private or archived entry is counted, never read")
+
+    def test_the_collector_asks_for_one_repository_at_a_time(self):
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return {"workflow_runs": []}
+        self.mod.collect(repos=["alpha", "beta"], get=get, now=self.NOW)
+        self.assertEqual(
+            ["https://api.github.com/repos/irvan-putra/alpha/actions/runs?per_page=30",
+             "https://api.github.com/repos/irvan-putra/beta/actions/runs?per_page=30"], asked)
+
+    def test_a_repository_that_cannot_be_read_is_named_rather_than_counted_quiet(self):
+        snapshot = self.collect({"alpha": urllib.error.HTTPError("u", 404, "gone", {}, None)})
+        self.assertEqual(["alpha"], snapshot["repos"]["failed"])
+        self.assertEqual(0, snapshot["repos"]["read"])
+        self.assertIn("alpha could not be read", snapshot["notes"][0])
+        self.assertEqual([], snapshot["running"])
+
+    # ---- what is running -------------------------------------------------------------
+
+    def test_a_running_run_carries_how_long_it_has_run_and_its_jobs(self):
+        snapshot = self.collect(
+            {"alpha": {"workflow_runs": [self.run_doc(status="in_progress",
+                                                      run_started_at="2026-12-31T12:00:00Z")]}},
+            jobs={"1": {"jobs": [{"status": "in_progress"}] * 12 + [{"status": "queued"}] * 17}})
+        run = snapshot["running"][0]
+        self.assertEqual(60.0, run["elapsed_minutes"])
+        self.assertEqual(12, run["jobs_running"])
+        self.assertEqual(29, run["jobs_total"],
+                         "29 shards of one matrix is what takes most of the pool")
+        self.assertEqual("alpha", run["repo"])
+        self.assertEqual("CI", run["workflow"])
+        self.assertEqual(7, run["run"])
+
+    def test_jobs_that_cannot_be_read_say_unread_rather_than_zero(self):
+        snapshot = self.collect(
+            {"alpha": {"workflow_runs": [self.run_doc(status="in_progress")]}},
+            jobs={"1": urllib.error.URLError("no")})
+        self.assertIsNone(snapshot["running"][0]["jobs_running"])
+        self.assertIsNone(snapshot["running"][0]["jobs_total"])
+
+    def test_a_run_with_no_start_time_has_no_elapsed(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(status="in_progress", run_started_at=None, created_at=None)]}})
+        self.assertIsNone(snapshot["running"][0]["elapsed_minutes"])
+
+    # ---- what is waiting -------------------------------------------------------------
+
+    def test_every_waiting_status_is_waiting(self):
+        for status in ("queued", "waiting", "pending", "requested"):
+            snapshot = self.collect({"alpha": {"workflow_runs": [
+                self.run_doc(status=status, created_at="2026-12-31T12:00:00Z")]}})
+            self.assertEqual(1, len(snapshot["queued"]), status)
+            self.assertEqual(60.0, snapshot["queued"][0]["waiting_minutes"], status)
+
+    def test_a_waiting_run_is_behind_the_run_of_its_own_workflow(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(status="in_progress", run_number=9, run_started_at="2026-12-31T12:30:00Z"),
+            self.run_doc(status="queued", run_number=10, id=2, created_at="2026-12-31T12:40:00Z"),
+        ]}})
+        waiting = snapshot["queued"][0]
+        self.assertEqual("same workflow", waiting["reason"])
+        self.assertIn("run 9 of the same workflow", waiting["behind"])
+        self.assertIn("30 minutes in", waiting["behind"])
+
+    def test_a_waiting_run_is_behind_a_full_pool_when_the_pool_is_full(self):
+        runs = [self.run_doc(status="in_progress", name="run %d" % n, id=n,
+                             run_started_at="2026-12-31T12:30:00Z") for n in range(20)]
+        runs.append(self.run_doc(status="queued", name="another", id=99,
+                                 created_at="2026-12-31T12:50:00Z"))
+        jobs = {str(n): {"jobs": [{"status": "in_progress"}]} for n in range(20)}
+        snapshot = self.collect({"alpha": {"workflow_runs": runs}}, jobs=jobs)
+        self.assertEqual(20, snapshot["pool"]["in_use"])
+        waiting = snapshot["queued"][0]
+        self.assertEqual("the pool", waiting["reason"])
+        self.assertIn("20 of 20 jobs in use", waiting["behind"])
+
+    def test_a_waiting_run_behind_neither_says_so_instead_of_guessing(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(status="queued", created_at="2026-12-31T12:50:00Z")]}})
+        waiting = snapshot["queued"][0]
+        self.assertEqual("GitHub's queue", waiting["reason"])
+        self.assertIn("GitHub's queue: 0 of 20 in use", waiting["behind"])
+
+    def test_the_oldest_waiting_run_is_first(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(status="queued", run_number=1, id=1, created_at="2026-12-31T12:50:00Z"),
+            self.run_doc(status="queued", run_number=2, id=2, created_at="2026-12-31T11:00:00Z"),
+        ]}})
+        self.assertEqual([2, 1], [r["run"] for r in snapshot["queued"]])
+        self.assertEqual(2, self.mod.oldest_waiting(snapshot)["run"])
+
+    # ---- what failed -----------------------------------------------------------------
+
+    def test_a_failure_in_the_window_is_reported_newest_first(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(conclusion="failure", run_number=1, id=1, updated_at="2026-12-31T10:00:00Z"),
+            self.run_doc(conclusion="timed_out", run_number=2, id=2, updated_at="2026-12-31T12:00:00Z"),
+            self.run_doc(conclusion="success", run_number=3, id=3),
+        ]}})
+        self.assertEqual([2, 1], [r["run"] for r in snapshot["failures"]])
+        self.assertEqual("timed_out", snapshot["failures"][0]["conclusion"])
+
+    def test_a_failure_older_than_the_window_is_history(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(conclusion="failure", updated_at="2026-12-30T10:00:00Z")]}})
+        self.assertEqual([], snapshot["failures"])
+
+    def test_a_failure_with_no_time_is_not_counted(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(conclusion="failure", updated_at=None)]}})
+        self.assertEqual([], snapshot["failures"])
+
+    # ---- the pool --------------------------------------------------------------------
+
+    def test_the_pool_counts_the_jobs_of_every_running_run_and_names_the_biggest(self):
+        runs = [
+            self.run_doc(status="in_progress", name="big", id=1, run_number=1,
+                         run_started_at="2026-12-31T12:00:00Z"),
+            self.run_doc(status="in_progress", name="small", id=2, run_number=2,
+                         run_started_at="2026-12-31T12:30:00Z"),
+        ]
+        jobs = {"1": {"jobs": [{"status": "in_progress"}] * 12},
+                "2": {"jobs": [{"status": "in_progress"}] * 2}}
+        snapshot = self.collect({"alpha": {"workflow_runs": runs}}, jobs=jobs)
+        self.assertEqual(14, snapshot["pool"]["in_use"])
+        self.assertEqual(["big", "small"], [r["workflow"] for r in snapshot["pool"]["runs"]])
+        self.assertEqual(14, snapshot["summary"]["in_use"])
+        self.assertEqual(2, snapshot["summary"]["running"])
+
+    def test_the_summary_counts_what_the_page_leads_with(self):
+        snapshot = self.collect({"alpha": {"workflow_runs": [
+            self.run_doc(status="in_progress", id=1),
+            self.run_doc(status="queued", id=2),
+            self.run_doc(conclusion="failure", id=3),
+        ]}})
+        self.assertEqual({"running": 1, "queued": 1, "failures": 1, "in_use": 0, "limit": 20},
+                         snapshot["summary"])
+
+    # ---- the words -------------------------------------------------------------------
+
+    def test_how_long_reads_in_the_unit_a_person_would_say(self):
+        self.assertEqual("under a minute", self.mod.span(0.4))
+        self.assertEqual("1 minute", self.mod.span(1))
+        self.assertEqual("43 minutes", self.mod.span(43.4))
+        self.assertEqual("85 minutes", self.mod.span(85), "under ninety minutes stays minutes")
+        self.assertEqual("1.5 hours", self.mod.span(90))
+        self.assertEqual("3.4 days", self.mod.span(60 * 24 * 3.4))
+        self.assertEqual("unknown", self.mod.span(None))
+
+    def test_a_length_in_a_cell_is_short_enough_not_to_wrap(self):
+        self.assertEqual("now", self.mod.short(0.2))
+        self.assertEqual("43 min", self.mod.short(43.4))
+        self.assertEqual("2.1 h", self.mod.short(126))
+        self.assertEqual("3.4 d", self.mod.short(60 * 24 * 3.4))
+        self.assertEqual("unknown", self.mod.short(None))
+
+    def test_a_moment_is_written_the_way_the_coverage_page_writes_it(self):
+        when = datetime.datetime(2026, 12, 31, 13, 52, tzinfo=datetime.timezone.utc)
+        self.assertEqual("31 Dec 2026 20:52 WIB", self.mod.stamp(when))
+        self.assertEqual("2026-12-31T13:52:00Z", self.mod.iso(when))
+        self.assertEqual(when, self.mod.parse_iso("2026-12-31T13:52:00Z"))
+        self.assertIsNone(self.mod.parse_iso(""))
+        self.assertIsNone(self.mod.parse_iso("not a time"))
+
+    # ---- the page --------------------------------------------------------------------
+
+    def snapshot(self, **fields):
+        doc = {
+            "collected_at": "2026-12-31T12:17:00Z",
+            "owner": "irvan-putra",
+            "pool": {"limit": 20, "in_use": 14, "runs": [
+                {"repo": "kemas", "workflow": "Android CI", "run": 410, "jobs_running": 12,
+                 "jobs_total": 29, "elapsed_minutes": 41.0}]},
+            "running": [{"repo": "kemas", "workflow": "Android CI", "run": 410,
+                         "url": "https://github.com/irvan-putra/kemas/actions/runs/410",
+                         "branch": "main", "event": "push",
+                         "started_at": "2026-12-31T11:36:00Z", "elapsed_minutes": 41.0,
+                         "jobs_running": 12, "jobs_total": 29}],
+            "queued": [{"repo": "bidik", "workflow": "Android CI", "run": 411,
+                        "url": "https://github.com/irvan-putra/bidik/actions/runs/411",
+                        "branch": "main", "event": "push", "status": "queued",
+                        "created_at": "2026-12-31T11:26:00Z", "waiting_minutes": 51.0,
+                        "reason": "same workflow",
+                        "behind": "run 410 of the same workflow, running 41 minutes"}],
+            "failures": [{"repo": "nada", "workflow": "CI", "run": 9,
+                          "url": "https://github.com/irvan-putra/nada/actions/runs/9",
+                          "branch": "main", "event": "push", "conclusion": "failure",
+                          "finished_at": "2026-12-31T09:00:00Z"}],
+            "repos": {"read": 95, "failed": [], "not_public": 1},
+            "summary": {"running": 1, "queued": 1, "failures": 1, "in_use": 14, "limit": 20},
+            "notes": [],
+        }
+        doc.update(fields)
+        return doc
+
+    def test_the_page_links_the_site_one_stylesheet(self):
+        page = self.mod.render(self.snapshot())
+        self.assertIn('<link rel="stylesheet" href="patuh.css">', page)
+        self.assertNotIn("<style>", page, "one stylesheet for the site, not a copy per page")
+
+    def test_the_page_states_when_the_snapshot_was_collected(self):
+        page = self.mod.render(self.snapshot())
+        self.assertIn("31 Dec 2026 19:17 WIB", page)
+        self.assertIn('data-point="2026-12-31T12:17:00Z"', page,
+                      "the age is read against the reader's clock, not baked in")
+
+    def test_the_page_says_it_is_not_a_live_view(self):
+        page = self.mod.render(self.snapshot())
+        self.assertIn("not a live view", page)
+        self.assertIn("on a schedule and on request", page)
+
+    def test_the_page_contacts_github_and_nothing_else(self):
+        page = self.mod.render(self.snapshot())
+        hosts = set(re.findall(r"https?://([^/\"'\s]+)", page))
+        self.assertEqual({"raw.githubusercontent.com", "github.com"}, hosts,
+                         "a snapshot read from the repository, and no other site")
+
+    def test_the_snapshot_is_embedded_so_the_page_is_never_blank(self):
+        page = self.mod.render(self.snapshot())
+        self.assertIn('id="snapshot"', page)
+        self.assertIn('"collected_at"', page)
+
+    def test_a_snapshot_cannot_break_out_of_the_script_tag(self):
+        page = self.mod.render(self.snapshot(owner="</script><script>alert(1)</script>"))
+        self.assertNotIn("</script><script>alert(1)", page)
+        self.assertIn("<\\/script>", page)
+
+    def test_a_page_with_no_snapshot_says_so_rather_than_showing_zeros(self):
+        page = self.mod.render(self.snapshot(collected_at=None))
+        self.assertIn("no snapshot collected yet", page)
+
+    # ---- the entry point -------------------------------------------------------------
+
+    def run_main(self, argv):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.mod.main(argv)
+        return code, out.getvalue()
+
+    def test_collecting_writes_the_snapshot_and_says_what_it_saw(self):
+        import tempfile
+        self.mod.registry_repos = lambda path: (["alpha"], 3)
+        self.mod.api_budget.await_budget = lambda *a, **k: "read"
+        self.mod.collect = lambda **kwargs: self.snapshot()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            code, out = self.run_main(["--out", path])
+            with open(path, encoding="utf-8") as f:
+                written = json.load(f)
+        self.assertEqual(0, code)
+        self.assertEqual("2026-12-31T12:17:00Z", written["collected_at"])
+        self.assertIn("1 running, 1 waiting, 14 of 20 job slots in use", out)
+
+    def test_drawing_writes_the_page_from_the_committed_snapshot(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self.snapshot(), f)
+            page = os.path.join(folder, "site", "queue.html")
+            code, out = self.run_main(["--render", page, "--snapshot", path])
+            with open(page, encoding="utf-8") as f:
+                written = f.read()
+        self.assertEqual(0, code)
+        self.assertIn("<title>Queue</title>", written)
+        self.assertIn("drew", out)
+
+    def test_neither_out_nor_render_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            self.mod.main([])
+
 
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below

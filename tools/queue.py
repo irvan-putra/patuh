@@ -1,0 +1,592 @@
+#!/usr/bin/env python3
+"""What is running, what is waiting, and what each waiting run is behind.
+
+    python3 tools/queue.py --out queue.json          # collect a snapshot
+    python3 tools/queue.py --render site/queue.html  # draw the committed snapshot
+
+Why a snapshot rather than a live view (Irvan, app chat, 31 December 2026 20:39: everything he
+was waiting on that night sat behind one long mutation run, and answering "what is blocking"
+meant reading four repositories' runs by hand).
+
+GitHub's scheduler does not honour short intervals in this account: discovery's daily cron has a
+median gap of 24.0 hours and a maximum of 33.7 across its last 40 scheduled runs (Actions runs
+API, read 31 December 2026), and the crons this repository cut were worse - the aggregate's
+hourly cron fired once in eleven due slots (aggregate-coverage.yml, main, 29 December 2026). A
+collector on a short cron therefore produces a handful of snapshots a day, not a live view. The
+page says when its snapshot was collected and how old that is, and never implies it is current.
+
+The pool is what makes a queue visible: a GitHub Free account runs 20 concurrent standard jobs
+(GitHub Actions usage limits, read 31 December 2026), and one 29-shard matrix takes most of it.
+So the collector counts the jobs of every running run, not only the runs.
+
+Public repositories only, read with the workflow's own token: no new secret, and nothing private
+beyond the repository names projects.json already publishes (Irvan, app chat 2026-12-13).
+"""
+import argparse
+import datetime
+import html
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import api_budget  # noqa: E402
+
+API = "https://api.github.com"
+OWNER = "irvan-putra"
+# GitHub Free: 20 concurrent standard jobs, 5 of them macOS at most (docs.github.com, read
+# 31 December 2026). The page reports against the 20, which is what a matrix run competes for.
+POOL_LIMIT = 20
+# A failure older than this is history, not something a reader of this page is waiting on.
+FAILURE_WINDOW_HOURS = 24
+# Enough runs per repository to hold everything queued behind a long one, without reading a
+# repository's whole history: the queue is a handful of runs, and 30 is generous.
+RUNS_PER_REPO = 30
+# What a run's status says when it has not started. GitHub uses "queued" for a run waiting for a
+# runner and "waiting"/"pending" for one held by a concurrency group; all of them are waiting.
+QUEUED = ("queued", "waiting", "pending", "requested")
+FAILED = ("failure", "timed_out", "startup_failure")
+# The collector spends about one request per repository plus one per running run. It asks for this
+# much room before it starts rather than discovering the wall a hundred requests in.
+COST_FLOOR = 150
+WIB = datetime.timezone(datetime.timedelta(hours=7))
+RAW = "https://raw.githubusercontent.com/%s/patuh/main/queue.json" % OWNER
+
+
+def now_utc():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def iso(when):
+    return when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_iso(text):
+    if not text:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def stamp(when):
+    """The way the coverage page writes a moment: 31 Dec 2026 20:52 WIB."""
+    return when.astimezone(WIB).strftime("%d %b %Y %H:%M WIB")
+
+
+def minutes_between(earlier, later):
+    if earlier is None or later is None:
+        return None
+    return (later - earlier).total_seconds() / 60.0
+
+
+def span(minutes):
+    """How long, in words a reader does not have to convert: 43 minutes, 2.1 hours, 3.4 days."""
+    if minutes is None:
+        return "unknown"
+    if minutes < 1:
+        return "under a minute"
+    if minutes < 90:
+        return "%d minute%s" % (int(minutes), "" if int(minutes) == 1 else "s")
+    if minutes < 60 * 24:
+        return "%.1f hours" % (minutes / 60.0)
+    return "%.1f days" % (minutes / (60.0 * 24))
+
+
+def short(minutes):
+    """The same length in a table cell: 43 min, 2.1 h, 3.4 d. A cell is not a sentence."""
+    if minutes is None:
+        return "unknown"
+    if minutes < 1:
+        return "now"
+    if minutes < 60:
+        return "%d min" % int(minutes)
+    if minutes < 60 * 24:
+        return "%.1f h" % (minutes / 60.0)
+    return "%.1f d" % (minutes / (60.0 * 24))
+
+
+def get_json(url, token, timeout=30):
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "patuh-queue"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def runs_url(owner, repo):
+    return "%s/repos/%s/%s/actions/runs?per_page=%d" % (API, owner, repo, RUNS_PER_REPO)
+
+
+def jobs_url(owner, repo, run_id):
+    return "%s/repos/%s/%s/actions/runs/%s/jobs?per_page=100" % (API, owner, repo, run_id)
+
+
+def registry_repos(path="projects.json"):
+    """The public repositories patuh already names, in registry order.
+
+    Private repositories are not read: the page counts them and says so, and nothing about them
+    beyond the count is published (patuh-public-only, 2026-12-13).
+    """
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    public, private = [], 0
+    for entry in doc.get("projects") or []:
+        repo = entry.get("repo")
+        if not repo:
+            continue
+        if entry.get("public") is False or entry.get("archived"):
+            private += 1
+            continue
+        public.append(repo)
+    return public, private
+
+
+def count_jobs(owner, repo, run_id, get):
+    """(running, total) for one run, or (None, None) when its jobs could not be read."""
+    try:
+        doc = get(jobs_url(owner, repo, run_id))
+    except (urllib.error.URLError, OSError, ValueError):
+        return None, None
+    jobs = doc.get("jobs") or []
+    running = sum(1 for j in jobs if j.get("status") == "in_progress")
+    return running, len(jobs)
+
+
+def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0):
+    """Read every public repository's recent runs and write one snapshot.
+
+    One request per repository, plus one per running run for its job count. A repository that
+    cannot be read is named in the snapshot rather than silently counted as quiet.
+    """
+    get = get or (lambda url: get_json(url, token))
+    now = now or now_utc()
+    snapshot = {
+        "collected_at": iso(now),
+        "owner": owner,
+        "pool": {"limit": POOL_LIMIT, "in_use": 0, "runs": []},
+        "running": [],
+        "queued": [],
+        "failures": [],
+        "repos": {"read": 0, "failed": [], "not_public": private},
+        "notes": [],
+    }
+    window_start = now - datetime.timedelta(hours=FAILURE_WINDOW_HOURS)
+    for repo in repos or []:
+        try:
+            doc = get(runs_url(owner, repo))
+        except (urllib.error.URLError, OSError, ValueError) as problem:
+            snapshot["repos"]["failed"].append(repo)
+            snapshot["notes"].append("%s could not be read: %s" % (repo, problem))
+            continue
+        snapshot["repos"]["read"] += 1
+        for run in doc.get("workflow_runs") or []:
+            status = run.get("status") or ""
+            workflow = run.get("name") or "(unnamed workflow)"
+            common = {
+                "repo": repo,
+                "workflow": workflow,
+                "run": run.get("run_number"),
+                "url": run.get("html_url"),
+                "branch": run.get("head_branch"),
+                "event": run.get("event"),
+            }
+            if status == "in_progress":
+                started = parse_iso(run.get("run_started_at")) or parse_iso(run.get("created_at"))
+                running, total = count_jobs(owner, repo, run.get("id"), get)
+                entry = dict(common)
+                entry.update({
+                    "started_at": iso(started) if started else None,
+                    "elapsed_minutes": None if started is None
+                    else round(minutes_between(started, now), 1),
+                    "jobs_running": running,
+                    "jobs_total": total,
+                })
+                snapshot["running"].append(entry)
+            elif status in QUEUED:
+                created = parse_iso(run.get("created_at"))
+                entry = dict(common)
+                entry.update({
+                    "status": status,
+                    "created_at": iso(created) if created else None,
+                    "waiting_minutes": None if created is None
+                    else round(minutes_between(created, now), 1),
+                })
+                snapshot["queued"].append(entry)
+            elif status == "completed" and run.get("conclusion") in FAILED:
+                finished = parse_iso(run.get("updated_at"))
+                if finished and finished >= window_start:
+                    entry = dict(common)
+                    entry.update({
+                        "conclusion": run.get("conclusion"),
+                        "finished_at": iso(finished),
+                    })
+                    snapshot["failures"].append(entry)
+    attribute(snapshot)
+    snapshot["summary"] = summary(snapshot)
+    return snapshot
+
+
+def attribute(snapshot):
+    """Say what each waiting run is behind, and who is holding the pool.
+
+    Two causes a reader can act on: another run of the same workflow that has not finished (a
+    concurrency group, which most workflows in this account set), or the account's 20-job pool
+    being full. Anything else is waiting for a runner, which is GitHub's queue and not a fact
+    about this account. The three are told apart by what the run list and the job counts say, not
+    guessed at.
+    """
+    running_by_workflow = {}
+    for run in snapshot["running"]:
+        running_by_workflow.setdefault((run["repo"], run["workflow"]), run)
+    in_use = sum(r.get("jobs_running") or 0 for r in snapshot["running"])
+    snapshot["pool"]["in_use"] = in_use
+    snapshot["pool"]["runs"] = sorted(
+        ({"repo": r["repo"], "workflow": r["workflow"], "run": r["run"],
+          "jobs_running": r.get("jobs_running"), "jobs_total": r.get("jobs_total"),
+          "elapsed_minutes": r.get("elapsed_minutes")} for r in snapshot["running"]),
+        key=lambda r: (-(r["jobs_running"] or 0), -(r["elapsed_minutes"] or 0)))
+    for run in snapshot["queued"]:
+        ahead = running_by_workflow.get((run["repo"], run["workflow"]))
+        if ahead is not None:
+            run["reason"] = "same workflow"
+            run["behind"] = "run %s of the same workflow, %s in" % (
+                ahead["run"], span(ahead.get("elapsed_minutes")))
+        elif in_use >= snapshot["pool"]["limit"]:
+            run["reason"] = "the pool"
+            run["behind"] = "the pool: %d of %d jobs in use" % (
+                in_use, snapshot["pool"]["limit"])
+        else:
+            run["reason"] = "GitHub's queue"
+            run["behind"] = "GitHub's queue: %d of %d in use" % (
+                in_use, snapshot["pool"]["limit"])
+    snapshot["running"].sort(key=lambda r: -(r.get("elapsed_minutes") or 0))
+    snapshot["queued"].sort(key=lambda r: -(r.get("waiting_minutes") or 0))
+    snapshot["failures"].sort(key=lambda r: r.get("finished_at") or "", reverse=True)
+    return snapshot
+
+
+def oldest_waiting(snapshot):
+    """The run a reader is waiting on: the one that has been waiting longest."""
+    queued = snapshot.get("queued") or []
+    return queued[0] if queued else None
+
+
+def summary(snapshot):
+    pool = snapshot.get("pool") or {}
+    return {
+        "running": len(snapshot.get("running") or []),
+        "queued": len(snapshot.get("queued") or []),
+        "failures": len(snapshot.get("failures") or []),
+        "in_use": pool.get("in_use") or 0,
+        "limit": pool.get("limit") or POOL_LIMIT,
+    }
+
+
+def render(snapshot, raw_url=RAW):
+    """The page: a reader's page, so the numbers first and the explanation short.
+
+    The tables are drawn by the page's own script from the snapshot, and that snapshot is either
+    the one committed when this page was built or a newer one read from the repository when the
+    page is opened. Reading the committed file at build time only would put the page a whole site
+    build behind the collector, and a site build here runs about daily; the fetch is one request
+    to GitHub, no token, and nothing else is contacted. A reader whose fetch fails keeps the
+    snapshot that was built in, and the age line still says how old it is.
+    """
+    document = json.dumps(snapshot, sort_keys=True).replace("</", "<\\/")
+    collected = parse_iso(snapshot.get("collected_at"))
+    page = PAGE
+    for name, value in (
+            ("title", "Queue"),
+            ("collected", html.escape(stamp(collected) if collected else "no snapshot collected yet")),
+            ("point", html.escape(snapshot.get("collected_at") or "")),
+            ("raw", html.escape(raw_url)),
+            ("snapshot", document)):
+        page = page.replace("{%s}" % name, value)
+    return page
+
+
+PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<link rel="stylesheet" href="patuh.css">
+</head><body>
+<div class="top"><h1>{title}</h1><p class="updated"><b class="age" data-point="{point}" data-stamp="{collected}">collected {collected}</b></p></div>
+<div id="body"><p class="note">Drawing the snapshot...</p></div>
+<noscript><p class="note">This page draws its tables from the snapshot with a small script, so it
+needs JavaScript. The snapshot itself is <code>queue.json</code> in the repository.</p></noscript>
+<script type="application/json" id="snapshot">{snapshot}</script>
+<script>
+/* The page draws what the collector collected, and says when. Nothing here is live: a snapshot is
+   collected on a schedule and on request, and GitHub's scheduler here does not honour short
+   intervals, so the honest thing to show is the moment it was collected and how long ago that was.
+   The age is read against the reader's clock rather than baked in at build time, the way the
+   coverage page does it: a page cached or forwarded must still be able to say it is old. */
+(function () {
+  var RAW = '{raw}';
+  var STALE_MINUTES = 60;
+  var built = null;
+  try { built = JSON.parse(document.getElementById('snapshot').textContent); } catch (e) { built = null; }
+
+  function minutesSince(point) {
+    var then = Date.parse(point || '');
+    if (isNaN(then)) return null;
+    return Math.floor((Date.now() - then) / 60000);
+  }
+  function human(minutes) {
+    if (minutes === null) return 'an unrecorded time';
+    if (minutes < 1) return 'under a minute';
+    if (minutes < 60) return minutes + (minutes === 1 ? ' minute' : ' minutes');
+    if (minutes < 60 * 24) return (minutes / 60).toFixed(1) + ' hours';
+    return (minutes / (60 * 24)).toFixed(1) + ' days';
+  }
+  function span(minutes) {
+    if (minutes === null || minutes === undefined) return 'unknown';
+    if (minutes < 1) return 'under a minute';
+    if (minutes < 90) return Math.round(minutes) + (Math.round(minutes) === 1 ? ' minute' : ' minutes');
+    if (minutes < 60 * 24) return (minutes / 60).toFixed(1) + ' hours';
+    return (minutes / (60 * 24)).toFixed(1) + ' days';
+  }
+  function short(minutes) {
+    if (minutes === null || minutes === undefined) return 'unknown';
+    if (minutes < 1) return 'now';
+    if (minutes < 60) return Math.round(minutes) + ' min';
+    if (minutes < 60 * 24) return (minutes / 60).toFixed(1) + ' h';
+    return (minutes / (60 * 24)).toFixed(1) + ' d';
+  }
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function link(href, text) {
+    var a = el('a', null, text);
+    a.href = href;
+    return a;
+  }
+  function table(headers, rows, cls) {
+    var t = el('table', cls);
+    t.setAttribute('role', 'table');
+    var head = el('thead');
+    head.setAttribute('role', 'rowgroup');
+    var tr = el('tr');
+    tr.setAttribute('role', 'row');
+    headers.forEach(function (h) {
+      var th = el('th', null, h);
+      th.setAttribute('scope', 'col');
+      th.setAttribute('role', 'columnheader');
+      tr.appendChild(th);
+    });
+    head.appendChild(tr);
+    t.appendChild(head);
+    var body = el('tbody');
+    rows.forEach(function (cells) {
+      var row = el('tr');
+      row.setAttribute('role', 'row');
+      cells.forEach(function (cell, i) {
+        var node;
+        if (i === 0) {
+          node = el('th', cell.cls || null);
+          node.setAttribute('scope', 'row');
+          node.setAttribute('role', 'rowheader');
+        } else {
+          node = el('td', cell.cls || null);
+          node.setAttribute('role', 'cell');
+        }
+        if (cell.href) node.appendChild(link(cell.href, cell.text));
+        else node.textContent = cell.text === undefined || cell.text === null ? '' : String(cell.text);
+        row.appendChild(node);
+      });
+      body.appendChild(row);
+    });
+    t.appendChild(body);
+    return t;
+  }
+  function section(title, node) {
+    var wrap = document.createDocumentFragment();
+    wrap.appendChild(el('h2', null, title));
+    wrap.appendChild(node);
+    return wrap;
+  }
+  function nothing(text) {
+    return el('p', 'empty', text);
+  }
+  function draw(snap) {
+    var body = document.getElementById('body');
+    while (body.firstChild) body.removeChild(body.firstChild);
+    var s = snap.summary || {};
+    var pool = snap.pool || {};
+    var age = minutesSince(snap.collected_at);
+    var line = document.querySelector('.age');
+    if (line) {
+      var absolute = line.getAttribute('data-stamp') || '';
+      line.textContent = snap.collected_at
+        ? 'collected ' + human(age) + ' ago' + (absolute ? ' (' + absolute + ')' : '')
+        : 'no snapshot collected yet';
+      if (age !== null && age > STALE_MINUTES) line.className = 'age stale';
+    }
+    if (!snap.collected_at) {
+      body.appendChild(el('p', 'note', 'No snapshot has been collected yet. The queue snapshot ' +
+        'workflow writes one on a schedule and on request; this page draws whatever it last wrote.'));
+      return;
+    }
+    var lead = el('p', 'lead');
+    lead.innerHTML = '<strong>' + (s.running || 0) + '</strong> running, <strong>' +
+      (s.queued || 0) + '</strong> waiting, <strong>' + (pool.in_use || 0) + ' of ' +
+      (pool.limit || 20) + '</strong> job slots in use, <strong>' + (s.failures || 0) +
+      '</strong> failed in the last 24 hours.';
+    body.appendChild(lead);
+    var oldest = (snap.queued || [])[0];
+    var wait = el('p', 'waiting');
+    if (oldest) {
+      wait.innerHTML = 'Waiting longest: <b>' + escapeText(oldest.repo) + ' &middot; ' +
+        escapeText(oldest.workflow) + ' &middot; run ' + escapeText(oldest.run) + '</b>, waiting ' +
+        span(oldest.waiting_minutes) + ', behind ' + escapeText(oldest.behind) + '.';
+    } else {
+      wait.textContent = 'Nothing is waiting.';
+    }
+    body.appendChild(wait);
+
+    body.appendChild(section('Running now', (snap.running || []).length ? table(
+      ['Repository', 'Workflow', 'Run', 'Running for', 'Jobs', 'Branch'],
+      (snap.running || []).map(function (r) {
+        return [
+          {text: r.repo, href: r.url},
+          {text: r.workflow},
+          {text: r.run},
+          {text: short(r.elapsed_minutes), cls: 'num'},
+          {text: (r.jobs_running === null || r.jobs_running === undefined) ? 'unread'
+            : r.jobs_running + ' of ' + r.jobs_total, cls: 'num'},
+          {text: r.branch || ''}
+        ];
+      }), 'wrap') : nothing('Nothing is running.')));
+
+    body.appendChild(section('Waiting, oldest first', (snap.queued || []).length ? table(
+      ['Repository', 'Workflow', 'Run', 'Waiting', 'Behind'],
+      (snap.queued || []).map(function (r) {
+        return [
+          {text: r.repo, href: r.url},
+          {text: r.workflow},
+          {text: r.run},
+          {text: short(r.waiting_minutes), cls: 'num'},
+          {text: r.behind}
+        ];
+      }), 'wrap') : nothing('Nothing is waiting.')));
+
+    var bar = el('div', 'pool');
+    var filled = el('span');
+    var share = pool.limit ? Math.min(100, Math.round(100 * (pool.in_use || 0) / pool.limit)) : 0;
+    filled.style.width = share + '%';
+    bar.appendChild(filled);
+    var poolBlock = document.createDocumentFragment();
+    poolBlock.appendChild(el('p', 'pool-label',
+      (pool.in_use || 0) + ' of ' + (pool.limit || 20) + ' concurrent jobs in use (GitHub Free: ' +
+      (pool.limit || 20) + ' standard jobs)'));
+    poolBlock.appendChild(bar);
+    if ((pool.runs || []).length) {
+      poolBlock.appendChild(table(
+        ['Repository', 'Workflow', 'Jobs running', 'Of the run', 'Running for'],
+        (pool.runs || []).map(function (r) {
+          return [
+            {text: r.repo},
+            {text: r.workflow},
+            {text: r.jobs_running === null || r.jobs_running === undefined ? 'unread' : r.jobs_running, cls: 'num'},
+            {text: r.jobs_total === null || r.jobs_total === undefined ? 'unread' : r.jobs_total, cls: 'num'},
+            {text: short(r.elapsed_minutes), cls: 'num'}
+          ];
+        }), 'wrap'));
+    } else {
+      poolBlock.appendChild(nothing('No job is running, so the pool is free.'));
+    }
+    body.appendChild(section('Who is holding the pool', poolBlock));
+
+    body.appendChild(section('Failed in the last 24 hours', (snap.failures || []).length ? table(
+      ['Repository', 'Workflow', 'Run', 'When', 'Branch', 'How'],
+      (snap.failures || []).map(function (r) {
+        return [
+          {text: r.repo, href: r.url},
+          {text: r.workflow},
+          {text: r.run},
+          {text: (r.finished_at || '').replace('T', ' ').replace('Z', ' UTC'), cls: 'num when'},
+          {text: r.branch || ''},
+          {text: r.conclusion}
+        ];
+      }), 'wrap') : nothing('Nothing failed in the last 24 hours.')));
+
+    var repos = snap.repos || {};
+    var notes = el('p', 'note');
+    notes.textContent = 'Read ' + (repos.read || 0) + ' public repositories with the workflow\\'s own token. ' +
+      (repos.not_public ? repos.not_public + ' private repositories are not read. ' : '') +
+      ((repos.failed || []).length ? 'Could not be read this time: ' + repos.failed.join(', ') + '. ' : '') +
+      'A snapshot is collected on a schedule and on request (the queue snapshot workflow), so this ' +
+      'page is not a live view: the line above says when it was collected.';
+    body.appendChild(notes);
+    var limit = el('p', 'note');
+    limit.textContent = 'There is no live view without a token in the browser, and this page holds ' +
+      'none: it reads one file from this repository, and nothing else.';
+    body.appendChild(limit);
+  }
+  function escapeText(value) {
+    var d = document.createElement('div');
+    d.textContent = value === undefined || value === null ? '' : String(value);
+    return d.innerHTML;
+  }
+  if (built) draw(built);
+  if (window.fetch) {
+    fetch(RAW, {cache: 'no-store'}).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (snap) {
+      if (!snap) return;
+      if (!built || Date.parse(snap.collected_at) > Date.parse(built.collected_at)) draw(snap);
+    }).catch(function () { /* the built snapshot stands, and its age line still says how old it is */ });
+  }
+})();
+</script>
+</body></html>
+"""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", help="write the snapshot here")
+    parser.add_argument("--render", help="draw the committed snapshot into this file")
+    parser.add_argument("--snapshot", default="queue.json", help="the snapshot to draw")
+    parser.add_argument("--registry", default="projects.json", help="the repository registry")
+    parser.add_argument("--owner", default=OWNER)
+    args = parser.parse_args(argv)
+    if args.render:
+        with open(args.snapshot, encoding="utf-8") as f:
+            snapshot = json.load(f)
+        page = render(snapshot)
+        os.makedirs(os.path.dirname(os.path.abspath(args.render)), exist_ok=True)
+        with open(args.render, "w", encoding="utf-8") as f:
+            f.write(page)
+        print("queue: drew %s from a snapshot collected %s"
+              % (args.render, snapshot.get("collected_at")))
+        return 0
+    if not args.out:
+        parser.error("one of --out or --render is required")
+    repos, private = registry_repos(args.registry)
+    token = os.environ.get("GITHUB_TOKEN") or ""
+    api_budget.await_budget(token, floor=COST_FLOOR)
+    snapshot = collect(owner=args.owner, repos=repos, token=token, private=private)
+    with open(args.out, "w", encoding="utf-8") as f:
+        json.dump(snapshot, f, indent=1, sort_keys=True)
+        f.write("\n")
+    s = snapshot["summary"]
+    print("queue: %d running, %d waiting, %d of %d job slots in use, %d failed in %dh; "
+          "%d repositories read, %d unread"
+          % (s["running"], s["queued"], s["in_use"], s["limit"], s["failures"],
+             FAILURE_WINDOW_HOURS, snapshot["repos"]["read"],
+             len(snapshot["repos"]["failed"])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

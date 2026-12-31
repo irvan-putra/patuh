@@ -1,0 +1,93 @@
+name: queue snapshot
+
+# What is running, what is waiting and what each waiting run is behind, collected into queue.json
+# and drawn by queue.html (Irvan, app chat, 31 December 2026 20:39: everything he was waiting on
+# that night sat behind one long mutation run, and answering "what is blocking" meant reading four
+# repositories' runs by hand).
+#
+# Why the interval is a request and not a promise: GitHub's scheduler does not honour short crons
+# in this account. Measured on 31 December 2026, discovery's daily cron delivered 40 scheduled runs
+# at a median gap of 24.0 hours and a maximum of 33.7, and the hourly crons this repository used to
+# carry fired once in eleven due slots before they were cut (aggregate-coverage.yml, main,
+# 29 December 2026). So a snapshot every fifteen minutes is what this asks for; what it gets will
+# be fewer. That is why the page states when its snapshot was collected instead of implying it is
+# live, and why the dispatch below exists: a person who wants a snapshot now asks for one.
+on:
+  schedule:
+    # :07, :22, :37, :52 rather than on the hour or on a shared minute: the hour boundary is where
+    # GitHub's queue is busiest, and this account's crons are already spread so that none of them
+    # share a slot (main, 2026-12-30 21:24).
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  # The snapshot is written back to this repository by API write, the same way the coverage
+  # aggregate writes its file: a push made with the run's own token starts no workflow, which is
+  # what keeps a snapshot from triggering a full site build every fifteen minutes.
+  contents: write
+
+concurrency:
+  # One collector at a time. A second snapshot taken while the first is still reading would
+  # overwrite it with a later start and an earlier finish.
+  group: queue-snapshot
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: collect every public repository's runs
+        # Public repositories only, with the run's own token: no new secret, and nothing private
+        # beyond the repository names projects.json already publishes (Irvan, app chat
+        # 2026-12-13). About one request per repository plus one per running run, so the job asks
+        # the shared budget for room before it starts rather than meeting the wall halfway.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/queue.py --out queue.json
+      - name: write the snapshot, merge on write
+        # Read the file with its sha, write it back with that sha, and stop rather than fight if
+        # another run wrote in between: the next fire is fifteen minutes away and the snapshot is
+        # a moment, not a record. An unchanged file is not committed at all, so a quiet hour
+        # leaves no trail of identical snapshots in the history.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.error, urllib.request
+          api = ("https://api.github.com/repos/%s/contents/queue.json"
+                 % os.environ["GITHUB_REPOSITORY"])
+          token = os.environ["GITHUB_TOKEN"]
+
+          def call(url, method="GET", body=None):
+              data = None if body is None else json.dumps(body).encode()
+              req = urllib.request.Request(url, data=data, method=method, headers={
+                  "Authorization": "Bearer " + token,
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+                  "User-Agent": "patuh-queue"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read().decode("utf-8") or "{}")
+
+          try:
+              current = call(api)
+              sha = current.get("sha")
+              old = base64.b64decode(current.get("content") or "").decode("utf-8")
+          except urllib.error.HTTPError as problem:
+              if problem.code != 404:
+                  raise
+              sha, old = None, ""
+          new = open("queue.json", encoding="utf-8").read()
+          if new == old:
+              print("queue.json is unchanged, so nothing is committed")
+              raise SystemExit(0)
+          body = {"message": "chore: collect the queue snapshot (#43)",
+                  "content": base64.b64encode(new.encode("utf-8")).decode("ascii")}
+          if sha:
+              body["sha"] = sha
+          written = call(api, "PUT", body)
+          print("committed queue.json at %s" % (written.get("commit") or {}).get("sha"))
+          PY

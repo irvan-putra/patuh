@@ -38,7 +38,10 @@ on:
       - "tools/coverage_history.py"
       - "tools/coverage_point.py"
       - "tools/coverage_bubbles.py"
+      - "tools/queue.py"
       - "coverage-history.json"
+      - "queue.json"
+      - "web/patuh.css"
       - ".github/workflows/pages.yml"
   # A cron of its own (main, 30 December 2026 13:40; hourly then, daily from 21:25 the same
   # evening). The daily cron before it never produced a scheduled run at all, so it was a
@@ -182,6 +185,16 @@ jobs:
         # moment its data was collected and the moment the gate answers were read, and the step
         # below says how old the aggregate is, so staleness shows as staleness.
         run: python3 tools/coverage_history.py --render site/coverage.html --collected --report report.json --scheduled site/last-scheduled.json
+      - name: render the queue page
+        # The page draws the snapshot the queue workflow commits (queue.json). It embeds the one
+        # this build can see and reads the newest one when it is opened, because a site build here
+        # runs about daily and a queue that is a day old answers nothing (Irvan, app chat,
+        # 31 December 2026 20:39).
+        run: python3 tools/queue.py --render site/queue.html
+      - name: copy the shared stylesheet into the site
+        # One stylesheet for the site's pages (Irvan, 2026-12-20: "let's centralize"), so it ships
+        # as one file the pages link rather than the same rules copied into each page.
+        run: cp web/patuh.css site/patuh.css
       - name: say how old the aggregate is
         # A warning rather than a failure: this build's own job is to publish, and a red build
         # skips the deploy in this workflow's shape, which would put the page back to missing.

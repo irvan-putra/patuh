@@ -5,6 +5,9 @@ It only reads and reports. It never changes a project.
 
 **Live report:** https://vanipy.com/patuh/ (every check for every project in one table)
 
+**Queue:** https://vanipy.com/patuh/queue.html (what is running, what is waiting, and what each
+waiting run is behind; a snapshot, and the page says when it was collected)
+
 Why these rules live in one place instead of in each repository, and
 which of them the tools now do instead (mise, hk, axe-core), is on
 [Our five check tools](https://vanipy.com/kaji/check-tools/).
@@ -147,6 +150,7 @@ For every repo:
 - The per-app checks: version, package ID, launcher label, permissions, icon family geometry, release shape and the gallery catalog, each against the convention and against the project's own approved baseline.
 - The cross-repository rules: the identity and push guards, the pins that point at patuh's own copies, and the fork-name rule.
 - The estate audit: one run over every registered repository, with the coverage page and the gate list it reads.
+- The queue page: every public repository's running and waiting runs, the 20-job pool they share and who is holding it, and the failures of the last day. Collected by its own workflow, drawn by `queue.html`, and never a live view: it states when its snapshot was taken.
 - The pin and the gate that callers use, so a caller's own run judges itself by the same rules.
 
 ## What is open
