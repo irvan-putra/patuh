@@ -183,6 +183,25 @@ def count_jobs(owner, repo, run_id, get):
     return running, len(jobs)
 
 
+def refusal_body(problem):
+    """What the API said, when it refused: the status line alone does not name the limit."""
+    if not isinstance(problem, urllib.error.HTTPError):
+        return ""
+    try:
+        body = (problem.read() or b"").decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
+    if not body:
+        return ""
+    message = ""
+    try:
+        message = (json.loads(body).get("message") or "").strip()
+    except ValueError:
+        message = body
+    message = " ".join(message.split())[:200]
+    return (": " + message) if message else ""
+
+
 def _refused_without_a_wait(problem):
     """True when the API refused the call and did not say how long to wait."""
     if not isinstance(problem, urllib.error.HTTPError) or problem.code not in (403, 429):
@@ -271,7 +290,8 @@ def collect(owner=OWNER, repos=None, token=None, get=None, now=None, private=0, 
                 break
         if problem is not None:
             snapshot["repos"]["failed"].append(repo)
-            snapshot["notes"].append("%s could not be read: %s" % (repo, problem))
+            snapshot["notes"].append("%s could not be read: %s%s"
+                                     % (repo, problem, refusal_body(problem)))
             if carry_repo(snapshot, previous, repo, window_start):
                 snapshot["repos"]["carried"].append(repo)
             if _refused_without_a_wait(problem):
