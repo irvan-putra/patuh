@@ -11051,7 +11051,7 @@ class QueuePageTests(unittest.TestCase):
         return snapshot
 
     def test_a_cause_is_read_from_the_failing_step(self):
-        self.assertEqual("coverage below 100%", self.mod.classify(["Coverage gate"])[0])
+        self.assertEqual("the coverage gate", self.mod.classify(["Coverage gate"])[0])
         self.assertEqual("the unit-test report was not kept",
                          self.mod.classify(["Unit tests under coverage", "Keep the unit test report"])[0])
         self.assertEqual("a code-check bundle",
@@ -11085,10 +11085,10 @@ class QueuePageTests(unittest.TestCase):
                                              "name": "Run actions/deploy-pages@v4"}]}]}},
             repos=("alpha", "beta"))
         causes = {c["cause"]: c for c in snapshot["causes"]}
-        self.assertEqual(2, causes["coverage below 100%"]["runs"])
-        self.assertEqual(["alpha"], causes["coverage below 100%"]["repos"])
+        self.assertEqual(2, causes["the coverage gate"]["runs"])
+        self.assertEqual(["alpha"], causes["the coverage gate"]["repos"])
         self.assertEqual("https://github.com/irvan-putra/alpha/actions/runs/1",
-                         causes["coverage below 100%"]["newest"]["url"],
+                         causes["the coverage gate"]["newest"]["url"],
                          "the newest run of the pair is the example")
         self.assertEqual(1, causes["the Pages deploy"]["runs"])
         self.assertEqual(3, sum(c["runs"] for c in snapshot["causes"]),
@@ -11101,7 +11101,7 @@ class QueuePageTests(unittest.TestCase):
                                 "steps": [{"conclusion": "failure", "name": "Coverage gate"}]}]}}
         first = self.collect_with({"alpha": [[run]]}, jobs=jobs)
         second = self.collect_with({"alpha": [[run]]}, jobs={}, previous=first)
-        self.assertEqual("coverage below 100%", second["causes"][0]["cause"])
+        self.assertEqual("the coverage gate", second["causes"][0]["cause"])
         self.assertEqual([], [u for u in second["_asked"] if "/jobs" in u],
                          "no jobs request: the pair kept the cause the last snapshot recorded")
 
@@ -11113,7 +11113,7 @@ class QueuePageTests(unittest.TestCase):
 
     def test_the_page_draws_the_cause_table_from_the_same_snapshot(self):
         page = self.mod.render(self.snapshot(causes=[
-            {"cause": "coverage below 100%", "note": "the gate itself", "runs": 34,
+            {"cause": "the coverage gate", "note": "the gate itself", "runs": 34,
              "repos": ["cacah", "onda"],
              "newest": {"repo": "cacah", "workflow": "Coverage", "run": 18,
                         "url": "https://github.com/irvan-putra/cacah/actions/runs/1",

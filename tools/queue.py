@@ -264,9 +264,12 @@ CAUSES = (
     (("Coverage gate", "Gate coverage at 100", "Gate every class at 100", "Gate the merged figure",
       "Gate the fork's own code at 100", "Coverage by class", "Instrumented tests with coverage",
       "Gate the figure at every range covered"),
-     "coverage below 100%",
-     "the gate itself: every gate here sits at 100 from the day it was added and stays red until "
-     "the code is covered"),
+     "the coverage gate",
+     # Written as what the step does, not as the rule it enforces tonight: the 100 gate is being
+     # replaced by a floor, and a description that names 100 would then explain a rule nobody runs
+     # (main, 31 December 2026).
+     "the step that checks coverage failed: the figure the run measured is under the floor this "
+     "repository sets"),
     (("Keep the unit test report",),
      "the unit-test report was not kept",
      "the tests, the gate and the record all passed; only the step that keeps the XML failed"),
