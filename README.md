@@ -155,7 +155,7 @@ For every repo:
 
 ## What is open
 
-- Its own numbers: the coverage gate red at 73 percent (#13), its own gate red on five statements and one branch (#35), mutation testing and the first measurement (#14), a sparkline per gated repository (#12).
+- Its own numbers: the coverage gate red at 73 percent (#13), its own gate red on five statements and one branch (#35), a sparkline per gated repository (#12).
 - What the audit's red means: a standing backlog making red meaningless (#32), the estate audit sharing a job with the code gate (#34), GitHub not running the scheduled workflows (#22), the weekly check reading the estate twice (#25), the gate running only on schedule and dispatch (#40), the page build's own cron (#33).
 - What the gate judges: a failing step hiding the checks behind it (#23), the gate never judging a commit's kind (#24), issue-first counting a synced commit in the wrong repository (#27), the coverage step judging a 56-repository fallback while the estate reads 95 (#37), a repository created mid-audit failing as unregistered (#39), the record's gate list missing eleven repositories (#20), the coverage page showing one figure where gate and point disagree (#31).
 - The local run: no coverage subcommand in ci/local-checks.sh (#19), .coverage still a tracked binary (#38).
@@ -314,6 +314,5 @@ One line per open item, and the line points at the issue that carries it.
 - [#9 patuh discovery: 3 unregistered repositories](https://github.com/irvan-putra/patuh/issues/9)
 - [#10 Caller pins drift from the guard copies the repositories carry](https://github.com/irvan-putra/patuh/issues/10)
 - [#11 Rules registry: one entry per rule, and the check that enforces it](https://github.com/irvan-putra/patuh/issues/11)
-- [#14 Mutation testing: mutmut, the gate and the first measurement](https://github.com/irvan-putra/patuh/issues/14)
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.

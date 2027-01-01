@@ -2,7 +2,7 @@ name: queue snapshot
 
 # What is running, what is waiting and what each waiting run is behind, collected into queue.json
 # and drawn by queue.html (Irvan, app chat, 31 December 2026 20:39: everything he was waiting on
-# that night sat behind one long mutation run, and answering "what is blocking" meant reading four
+# that night sat behind one long run, and answering "what is blocking" meant reading four
 # repositories' runs by hand).
 #
 # Why the interval is a request and not a promise: GitHub's scheduler does not honour short crons
