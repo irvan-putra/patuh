@@ -90,16 +90,16 @@
     "wanda",
     "wujud"
    ],
-   "runs": 433
+   "runs": 419
   },
   {
    "cause": "the coverage gate",
    "newest": {
-    "finished_at": "2027-01-01T17:19:04Z",
+    "finished_at": "2027-01-01T17:36:52Z",
     "repo": "bidik",
-    "run": 669,
+    "run": 670,
     "step": "Gate coverage at the recorded best",
-    "url": "https://github.com/irvan-putra/bidik/actions/runs/53169383834",
+    "url": "https://github.com/irvan-putra/bidik/actions/runs/53171134455",
     "workflow": "unit-check"
    },
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, not more tests",
@@ -126,7 +126,7 @@
     "tengok",
     "unggun"
    ],
-   "runs": 164
+   "runs": 157
   },
   {
    "cause": "a combined check step",
@@ -147,7 +147,7 @@
     "singkap",
     "tuju"
    ],
-   "runs": 47
+   "runs": 43
   },
   {
    "cause": "the tests",
@@ -168,7 +168,7 @@
     "tengok",
     "tumbuh"
    ],
-   "runs": 26
+   "runs": 25
   },
   {
    "cause": "the local checks",
@@ -211,7 +211,7 @@
    "repos": [
     "cetakan"
    ],
-   "runs": 17
+   "runs": 15
   },
   {
    "cause": "the coverage recorder",
@@ -277,13 +277,12 @@
    },
    "note": "the site was built and the artifact uploaded; the deploy itself failed",
    "repos": [
-    "ambang",
     "bidik",
     "kokok",
     "saku",
     "suguh"
    ],
-   "runs": 8
+   "runs": 7
   },
   {
    "cause": "the identity guard",
@@ -303,54 +302,6 @@
    "runs": 7
   },
   {
-   "cause": "an upstream fork's own suites",
-   "newest": {
-    "finished_at": "2027-01-01T14:48:51Z",
-    "repo": "senyap",
-    "run": 239,
-    "step": "Run Delta Chat's own suites against the fake relay",
-    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101212",
-    "workflow": "Fork coverage"
-   },
-   "note": "the upstream suite failed",
-   "repos": [
-    "senyap"
-   ],
-   "runs": 6
-  },
-  {
-   "cause": "cargo-deny",
-   "newest": {
-    "finished_at": "2027-01-01T14:15:33Z",
-    "repo": "senyap",
-    "run": 218,
-    "step": "Run EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa",
-    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101143",
-    "workflow": "cargo-deny"
-   },
-   "note": "the dependency policy check failed",
-   "repos": [
-    "senyap"
-   ],
-   "runs": 6
-  },
-  {
-   "cause": "the divergence check",
-   "newest": {
-    "finished_at": "2027-01-01T14:14:50Z",
-    "repo": "senyap",
-    "run": 218,
-    "step": "Check the divergence table",
-    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101305",
-    "workflow": "Divergences"
-   },
-   "note": "the fork's table of upstream differences failed",
-   "repos": [
-    "senyap"
-   ],
-   "runs": 6
-  },
-  {
    "cause": "the unit-test report was not kept",
    "newest": {
     "finished_at": "2027-01-01T15:13:38Z",
@@ -368,6 +319,54 @@
    "runs": 6
   },
   {
+   "cause": "an upstream fork's own suites",
+   "newest": {
+    "finished_at": "2027-01-01T14:48:51Z",
+    "repo": "senyap",
+    "run": 239,
+    "step": "Run Delta Chat's own suites against the fake relay",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101212",
+    "workflow": "Fork coverage"
+   },
+   "note": "the upstream suite failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 5
+  },
+  {
+   "cause": "cargo-deny",
+   "newest": {
+    "finished_at": "2027-01-01T14:15:33Z",
+    "repo": "senyap",
+    "run": 218,
+    "step": "Run EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101143",
+    "workflow": "cargo-deny"
+   },
+   "note": "the dependency policy check failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 5
+  },
+  {
+   "cause": "the divergence check",
+   "newest": {
+    "finished_at": "2027-01-01T14:14:50Z",
+    "repo": "senyap",
+    "run": 218,
+    "step": "Check the divergence table",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101305",
+    "workflow": "Divergences"
+   },
+   "note": "the fork's table of upstream differences failed",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 5
+  },
+  {
    "cause": "the build",
    "newest": {
     "finished_at": "2027-01-01T15:48:34Z",
@@ -381,22 +380,6 @@
    "repos": [
     "cacah",
     "patuh"
-   ],
-   "runs": 5
-  },
-  {
-   "cause": "no failing step recorded",
-   "newest": {
-    "finished_at": "2027-01-01T14:53:23Z",
-    "repo": "senyap",
-    "run": 233,
-    "step": "",
-    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101246",
-    "workflow": "Rust CI"
-   },
-   "note": "no job in the run failed: most often every job was cancelled by its own concurrency group when a newer run superseded it",
-   "repos": [
-    "senyap"
    ],
    "runs": 4
   },
@@ -417,6 +400,22 @@
     "patuh"
    ],
    "runs": 4
+  },
+  {
+   "cause": "no failing step recorded",
+   "newest": {
+    "finished_at": "2027-01-01T14:53:23Z",
+    "repo": "senyap",
+    "run": 233,
+    "step": "",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/53149101246",
+    "workflow": "Rust CI"
+   },
+   "note": "no job in the run failed: most often every job was cancelled by its own concurrency group when a newer run superseded it",
+   "repos": [
+    "senyap"
+   ],
+   "runs": 3
   },
   {
    "cause": "a browser pass that disagreed with itself",
@@ -528,12 +527,6 @@
     "The guard files are the copies ci/guards.pin records"
    ]
   },
-  "ambang|Deploy to GitHub Pages": {
-   "run": 53013186306,
-   "steps": [
-    "Run actions/deploy-pages@v4"
-   ]
-  },
   "ambang|identity guard": {
    "run": 53146495359,
    "steps": [
@@ -643,7 +636,7 @@
    ]
   },
   "bidik|unit-check": {
-   "run": 53169383834,
+   "run": 53171134455,
    "steps": [
     "Gate coverage at the recorded best",
     "The ratchet actually ran"
@@ -1601,8 +1594,19 @@
    ]
   }
  },
- "collected_at": "2027-01-01T17:29:27Z",
+ "collected_at": "2027-01-01T18:14:57Z",
  "failures": [
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T17:36:52Z",
+   "id": 53171134455,
+   "repo": "bidik",
+   "run": 670,
+   "url": "https://github.com/irvan-putra/bidik/actions/runs/53171134455",
+   "workflow": "unit-check"
+  },
   {
    "branch": "main",
    "conclusion": "failure",
@@ -10039,391 +10043,6 @@
    "run": 180,
    "url": "https://github.com/irvan-putra/kapan/actions/runs/53014524761",
    "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:14:48Z",
-   "id": 53013137670,
-   "repo": "senyap",
-   "run": 234,
-   "url": "https://github.com/irvan-putra/senyap/actions/runs/53013137670",
-   "workflow": "Fork coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:14:37Z",
-   "id": 53014447131,
-   "repo": "cetakan",
-   "run": 126,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53014447131",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:14:14Z",
-   "id": 53014437132,
-   "repo": "cabang",
-   "run": 177,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/53014437132",
-   "workflow": "test"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:13:56Z",
-   "id": 53014474150,
-   "repo": "gasing",
-   "run": 17,
-   "url": "https://github.com/irvan-putra/gasing/actions/runs/53014474150",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:13:52Z",
-   "id": 53014493603,
-   "repo": "jasa",
-   "run": 19,
-   "url": "https://github.com/irvan-putra/jasa/actions/runs/53014493603",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:13:50Z",
-   "id": 53014461470,
-   "repo": "denyut",
-   "run": 314,
-   "url": "https://github.com/irvan-putra/denyut/actions/runs/53014461470",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:13:10Z",
-   "id": 53014478353,
-   "repo": "gotong",
-   "run": 18,
-   "url": "https://github.com/irvan-putra/gotong/actions/runs/53014478353",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:11:34Z",
-   "id": 53014430372,
-   "repo": "bingkai",
-   "run": 22,
-   "url": "https://github.com/irvan-putra/bingkai/actions/runs/53014430372",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:10:59Z",
-   "id": 53014401737,
-   "repo": "bakat",
-   "run": 19,
-   "url": "https://github.com/irvan-putra/bakat/actions/runs/53014401737",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:10:11Z",
-   "id": 53014398106,
-   "repo": "anyam",
-   "run": 18,
-   "url": "https://github.com/irvan-putra/anyam/actions/runs/53014398106",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:09:58Z",
-   "id": 53014394741,
-   "repo": "ajuk",
-   "run": 111,
-   "url": "https://github.com/irvan-putra/ajuk/actions/runs/53014394741",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:06:42Z",
-   "id": 53013151516,
-   "repo": "cacah",
-   "run": 20,
-   "url": "https://github.com/irvan-putra/cacah/actions/runs/53013151516",
-   "workflow": "Coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:02:43Z",
-   "id": 53013163849,
-   "repo": "fantasi",
-   "run": 77,
-   "url": "https://github.com/irvan-putra/fantasi/actions/runs/53013163849",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:02:43Z",
-   "id": 53013157680,
-   "repo": "dinding",
-   "run": 49,
-   "url": "https://github.com/irvan-putra/dinding/actions/runs/53013157680",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:02:06Z",
-   "id": 53013186306,
-   "repo": "ambang",
-   "run": 76,
-   "url": "https://github.com/irvan-putra/ambang/actions/runs/53013186306",
-   "workflow": "Deploy to GitHub Pages"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:02:00Z",
-   "id": 53013137672,
-   "repo": "senyap",
-   "run": 213,
-   "url": "https://github.com/irvan-putra/senyap/actions/runs/53013137672",
-   "workflow": "cargo-deny"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:01:25Z",
-   "id": 53013137688,
-   "repo": "senyap",
-   "run": 218,
-   "url": "https://github.com/irvan-putra/senyap/actions/runs/53013137688",
-   "workflow": "Rust coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T18:01:16Z",
-   "id": 53013137747,
-   "repo": "senyap",
-   "run": 213,
-   "url": "https://github.com/irvan-putra/senyap/actions/runs/53013137747",
-   "workflow": "Divergences"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:57:09Z",
-   "id": 53001792927,
-   "repo": "cacah",
-   "run": 31,
-   "url": "https://github.com/irvan-putra/cacah/actions/runs/53001792927",
-   "workflow": "CI"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:44:24Z",
-   "id": 53004445489,
-   "repo": "bidik",
-   "run": 647,
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53004445489",
-   "workflow": "unit-check"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:42:41Z",
-   "id": 53003283794,
-   "repo": "cetakan",
-   "run": 205,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53003283794",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:41:53Z",
-   "id": 53002032047,
-   "repo": "senyap",
-   "run": 227,
-   "url": "https://github.com/irvan-putra/senyap/actions/runs/53002032047",
-   "workflow": "Rust CI"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:41:51Z",
-   "id": 53003108041,
-   "repo": "cetakan",
-   "run": 204,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53003108041",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2026-12-31T17:39:37Z",
-   "id": 53009873455,
-   "repo": "kemas",
-   "run": 14,
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/53009873455",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2026-12-31T17:37:15Z",
-   "id": 53008344787,
-   "repo": "kemas",
-   "run": 13,
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/53008344787",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:36:50Z",
-   "id": 53004992428,
-   "repo": "kemas",
-   "run": 176,
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/53004992428",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:36:43Z",
-   "id": 53004460383,
-   "repo": "denting",
-   "run": 215,
-   "url": "https://github.com/irvan-putra/denting/actions/runs/53004460383",
-   "workflow": "pages"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:36:05Z",
-   "id": 53004169660,
-   "repo": "pantau",
-   "run": 47,
-   "url": "https://github.com/irvan-putra/pantau/actions/runs/53004169660",
-   "workflow": "Coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:35:54Z",
-   "id": 53004460822,
-   "repo": "denting",
-   "run": 93,
-   "url": "https://github.com/irvan-putra/denting/actions/runs/53004460822",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:35:48Z",
-   "id": 53004984336,
-   "repo": "kapan",
-   "run": 179,
-   "url": "https://github.com/irvan-putra/kapan/actions/runs/53004984336",
-   "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:35:40Z",
-   "id": 53003836014,
-   "repo": "tumbuh",
-   "run": 152,
-   "url": "https://github.com/irvan-putra/tumbuh/actions/runs/53003836014",
-   "workflow": "tumbuh qualification"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:35:20Z",
-   "id": 53004452812,
-   "repo": "cabang",
-   "run": 176,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/53004452812",
-   "workflow": "test"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:35:04Z",
-   "id": 53002042592,
-   "repo": "singkap",
-   "run": 65,
-   "url": "https://github.com/irvan-putra/singkap/actions/runs/53002042592",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:34:45Z",
-   "id": 53001528671,
-   "repo": "singkap",
-   "run": 64,
-   "url": "https://github.com/irvan-putra/singkap/actions/runs/53001528671",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T17:33:18Z",
-   "id": 53004997511,
-   "repo": "kenong",
-   "run": 48,
-   "url": "https://github.com/irvan-putra/kenong/actions/runs/53004997511",
-   "workflow": "Code checks"
   }
  ],
  "notes": [],
@@ -10433,35 +10052,35 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 44.1,
+    "elapsed_minutes": 41.6,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 133,
+    "run": 143,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": 18.8,
+    "elapsed_minutes": 24.8,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "bidik",
-    "run": 670,
+    "run": 671,
     "workflow": "unit-check"
    }
   ]
  },
  "queued": [
   {
-   "behind": "run 133 of the same workflow, 44 minutes in",
+   "behind": "run 143 of the same workflow, 41 minutes in",
    "branch": "main",
-   "created_at": "2027-01-01T17:15:38Z",
-   "event": "workflow_run",
+   "created_at": "2027-01-01T17:47:47Z",
+   "event": "schedule",
    "reason": "same workflow",
    "repo": "patuh",
-   "run": 142,
+   "run": 144,
    "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53171735082",
-   "waiting_minutes": 13.8,
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53175672871",
+   "waiting_minutes": 27.2,
    "workflow": "queue snapshot"
   }
  ],
@@ -10474,32 +10093,32 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 44.1,
+   "elapsed_minutes": 41.6,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 133,
-   "started_at": "2027-01-01T16:45:24Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53168068467",
+   "run": 143,
+   "started_at": "2027-01-01T17:33:24Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53173938452",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 18.8,
+   "elapsed_minutes": 24.8,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "bidik",
-   "run": 670,
-   "started_at": "2027-01-01T17:10:42Z",
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53171134455",
+   "run": 671,
+   "started_at": "2027-01-01T17:50:07Z",
+   "url": "https://github.com/irvan-putra/bidik/actions/runs/53175951380",
    "workflow": "unit-check"
   }
  ],
  "summary": {
   "failure_repos": 84,
-  "failures": 802,
+  "failures": 768,
   "in_use": 2,
   "limit": 20,
   "queued": 1,
