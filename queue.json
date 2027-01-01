@@ -3,12 +3,12 @@
   {
    "cause": "the pin check",
    "newest": {
-    "finished_at": "2027-01-01T06:01:44Z",
-    "repo": "sapa",
-    "run": 169,
-    "step": "The guard files are the copies ci/guards.pin records",
-    "url": "https://github.com/irvan-putra/sapa/actions/runs/53094419783",
-    "workflow": "patuh consistency gate"
+    "finished_at": "2027-01-01T11:00:18Z",
+    "repo": "patuh",
+    "run": 344,
+    "step": "every caller pins a canonical that carries HEAD's guard copies",
+    "url": "https://github.com/irvan-putra/patuh/actions/runs/53128585925",
+    "workflow": "gate pin"
    },
    "note": "a pinned reference does not match what it points at",
    "repos": [
@@ -66,7 +66,6 @@
     "suaka",
     "tagih",
     "tampung",
-    "tangkai",
     "tengok",
     "tindak",
     "tuju",
@@ -75,17 +74,17 @@
     "unggun",
     "utak"
    ],
-   "runs": 328
+   "runs": 325
   },
   {
    "cause": "the coverage gate",
    "newest": {
-    "finished_at": "2027-01-01T10:17:11Z",
+    "finished_at": "2027-01-01T11:06:37Z",
     "repo": "bendang",
-    "run": 826,
-    "step": "pre-publish source gate",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/53124478096",
-    "workflow": "patuh consistency gate"
+    "run": 2003,
+    "step": "Coverage slice: core d",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53128835006",
+    "workflow": "Code checks"
    },
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, not more tests",
    "repos": [
@@ -110,21 +109,20 @@
     "tengok",
     "unggun"
    ],
-   "runs": 173
+   "runs": 169
   },
   {
    "cause": "a combined check step",
    "newest": {
-    "finished_at": "2027-01-01T10:25:37Z",
-    "repo": "bendang",
-    "run": 1998,
-    "step": "Every check, in order",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/53124477572",
-    "workflow": "Code checks"
+    "finished_at": "2027-01-01T08:38:42Z",
+    "repo": "semat",
+    "run": 70,
+    "step": "Every check, ending with the build",
+    "url": "https://github.com/irvan-putra/semat/actions/runs/53114218837",
+    "workflow": "Deploy the board to GitHub Pages"
    },
    "note": "one step runs several checks together, so the run says the step failed rather than which check did",
    "repos": [
-    "bendang",
     "denyut",
     "dinding",
     "fantasi",
@@ -134,7 +132,25 @@
     "singkap",
     "tuju"
    ],
-   "runs": 71
+   "runs": 64
+  },
+  {
+   "cause": "the coverage recorder",
+   "newest": {
+    "finished_at": "2027-01-01T11:06:51Z",
+    "repo": "bendang",
+    "run": 512,
+    "step": "Write it into the history, that file alone",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53129690157",
+    "workflow": "record-coverage"
+   },
+   "note": "the step that writes the run's coverage point failed, so the page loses that point",
+   "repos": [
+    "bayang",
+    "bendang",
+    "tangkai"
+   ],
+   "runs": 26
   },
   {
    "cause": "the tests",
@@ -410,21 +426,20 @@
    "runs": 4
   },
   {
-   "cause": "the coverage recorder",
+   "cause": "other: Play the same games twice",
    "newest": {
-    "finished_at": "2027-01-01T10:25:48Z",
+    "finished_at": "2027-01-01T10:52:27Z",
     "repo": "bendang",
-    "run": 507,
-    "step": "Write it into the history, that file alone",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/53125396356",
-    "workflow": "record-coverage"
+    "run": 45,
+    "step": "Play the same games twice",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53127799315",
+    "workflow": "Parity"
    },
-   "note": "the step that writes the run's coverage point failed, so the page loses that point",
+   "note": "",
    "repos": [
-    "bayang",
     "bendang"
    ],
-   "runs": 4
+   "runs": 2
   },
   {
    "cause": "the entry pipeline",
@@ -440,7 +455,7 @@
    "repos": [
     "semat"
    ],
-   "runs": 3
+   "runs": 2
   },
   {
    "cause": "the kaji gallery publish",
@@ -503,22 +518,6 @@
    "note": "",
    "repos": [
     "kaca"
-   ],
-   "runs": 1
-  },
-  {
-   "cause": "other: Play the same games twice",
-   "newest": {
-    "finished_at": "2026-12-31T15:16:27Z",
-    "repo": "bendang",
-    "run": 39,
-    "step": "Play the same games twice",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/52988190885",
-    "workflow": "Parity"
-   },
-   "note": "",
-   "repos": [
-    "bendang"
    ],
    "runs": 1
   },
@@ -659,9 +658,8 @@
    ]
   },
   "bendang|Code checks": {
-   "run": 53124477572,
+   "run": 53128835006,
    "steps": [
-    "Every check, in order",
     "Coverage slice: core d",
     "The slice reached its last line",
     "Refuse a report with a slice missing",
@@ -681,16 +679,15 @@
    ]
   },
   "bendang|Parity": {
-   "run": 52988190885,
+   "run": 53127799315,
    "steps": [
     "Play the same games twice"
    ]
   },
   "bendang|patuh consistency gate": {
-   "run": 53124478096,
+   "run": 53128603714,
    "steps": [
-    "pre-publish source gate",
-    "The guard files are the copies ci/guards.pin records"
+    "pre-publish source gate"
    ]
   },
   "bendang|record contributors": {
@@ -700,7 +697,7 @@
    ]
   },
   "bendang|record-coverage": {
-   "run": 53125396356,
+   "run": 53129690157,
    "steps": [
     "Write it into the history, that file alone"
    ]
@@ -1266,7 +1263,7 @@
    ]
   },
   "patuh|gate pin": {
-   "run": 53096419752,
+   "run": 53128585925,
    "steps": [
     "every caller pins a canonical that carries HEAD's guard copies"
    ]
@@ -1587,17 +1584,20 @@
    ]
   },
   "tangkai|coverage gate": {
-   "run": 53118760819,
+   "run": 53128836596,
    "steps": [
+    "Record this run's point in the history",
+    "Gate coverage at the recorded best",
+    "The ratchet actually ran",
     "Instrumented tests with coverage, then the gate",
     "Gate coverage at the recorded best",
     "The ratchet actually ran"
    ]
   },
   "tangkai|patuh consistency gate": {
-   "run": 53094425190,
+   "run": 53128699780,
    "steps": [
-    "The guard files are the copies ci/guards.pin records"
+    "pre-publish source gate"
    ]
   },
   "tembung|Coverage": {
@@ -1695,8 +1695,129 @@
    ]
   }
  },
- "collected_at": "2027-01-01T10:39:57Z",
+ "collected_at": "2027-01-01T11:25:27Z",
  "failures": [
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "workflow_run",
+   "finished_at": "2027-01-01T11:06:51Z",
+   "id": 53129690157,
+   "repo": "bendang",
+   "run": 512,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53129690157",
+   "workflow": "record-coverage"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T11:06:37Z",
+   "id": 53128835006,
+   "repo": "bendang",
+   "run": 2003,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53128835006",
+   "workflow": "Code checks"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T11:02:08Z",
+   "id": 53128836596,
+   "repo": "tangkai",
+   "run": 78,
+   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53128836596",
+   "workflow": "coverage gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T11:01:03Z",
+   "id": 53128699773,
+   "repo": "tangkai",
+   "run": 77,
+   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53128699773",
+   "workflow": "coverage gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T11:00:18Z",
+   "id": 53128585925,
+   "repo": "patuh",
+   "run": 344,
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53128585925",
+   "workflow": "gate pin"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:57:50Z",
+   "id": 53128699780,
+   "repo": "tangkai",
+   "run": 155,
+   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53128699780",
+   "workflow": "patuh consistency gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:56:52Z",
+   "id": 53128603714,
+   "repo": "bendang",
+   "run": 830,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53128603714",
+   "workflow": "patuh consistency gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:52:27Z",
+   "id": 53127799315,
+   "repo": "bendang",
+   "run": 45,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53127799315",
+   "workflow": "Parity"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:49:05Z",
+   "id": 53127793823,
+   "repo": "bendang",
+   "run": 827,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53127793823",
+   "workflow": "patuh consistency gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:48:56Z",
+   "id": 53127806978,
+   "repo": "bendang",
+   "run": 829,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53127806978",
+   "workflow": "patuh consistency gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T10:48:53Z",
+   "id": 53127799578,
+   "repo": "bendang",
+   "run": 828,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53127799578",
+   "workflow": "patuh consistency gate"
+  },
   {
    "branch": "main",
    "conclusion": "failure",
@@ -9748,94 +9869,45 @@
    "run": 1975,
    "url": "https://github.com/irvan-putra/bendang/actions/runs/52954799231",
    "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T11:15:18Z",
-   "id": 52954594860,
-   "repo": "semat",
-   "run": 21,
-   "url": "https://github.com/irvan-putra/semat/actions/runs/52954594860",
-   "workflow": "repair entries"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T11:04:59Z",
-   "id": 52953106294,
-   "repo": "semat",
-   "run": 33,
-   "url": "https://github.com/irvan-putra/semat/actions/runs/52953106294",
-   "workflow": "Deploy the board to GitHub Pages"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T10:43:11Z",
-   "id": 52943714489,
-   "repo": "bendang",
-   "run": 1974,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52943714489",
-   "workflow": "Code checks"
   }
  ],
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 3,
+  "in_use": 2,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 41.7,
+    "elapsed_minutes": 42.0,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 54,
+    "run": 55,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": -3.1,
+    "elapsed_minutes": -2.9,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "semat",
-    "run": 81,
+    "run": 103,
     "workflow": "CodeQL"
-   },
-   {
-    "elapsed_minutes": -3.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "semat",
-    "run": 83,
-    "workflow": "Deploy the board to GitHub Pages"
-   },
-   {
-    "elapsed_minutes": -3.1,
-    "jobs_running": 0,
-    "jobs_total": 1,
-    "repo": "semat",
-    "run": 85,
-    "workflow": "Code checks"
    }
   ]
  },
  "queued": [
   {
-   "behind": "GitHub's queue: 3 of 20 in use",
+   "behind": "run 55 of the same workflow, 42 minutes in",
    "branch": "main",
-   "created_at": "2027-01-01T10:43:17Z",
-   "event": "issues",
-   "reason": "GitHub's queue",
-   "repo": "semat",
-   "run": 18,
-   "status": "queued",
-   "url": "https://github.com/irvan-putra/semat/actions/runs/53127242612",
-   "waiting_minutes": -3.3,
-   "workflow": "a submitted link becomes an entry"
+   "created_at": "2027-01-01T11:00:20Z",
+   "event": "workflow_run",
+   "reason": "same workflow",
+   "repo": "patuh",
+   "run": 59,
+   "status": "pending",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53128990007",
+   "waiting_minutes": 25.1,
+   "workflow": "queue snapshot"
   }
  ],
  "repos": {
@@ -9847,59 +9919,35 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 41.7,
+   "elapsed_minutes": 42.0,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 54,
-   "started_at": "2027-01-01T09:58:14Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53122475925",
+   "run": 55,
+   "started_at": "2027-01-01T10:43:29Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53127263611",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": -3.1,
+   "elapsed_minutes": -2.9,
    "event": "push",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "semat",
-   "run": 81,
-   "started_at": "2027-01-01T10:43:01Z",
-   "url": "https://github.com/irvan-putra/semat/actions/runs/53127215150",
+   "run": 103,
+   "started_at": "2027-01-01T11:28:21Z",
+   "url": "https://github.com/irvan-putra/semat/actions/runs/53132025282",
    "workflow": "CodeQL"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": -3.1,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "semat",
-   "run": 83,
-   "started_at": "2027-01-01T10:43:01Z",
-   "url": "https://github.com/irvan-putra/semat/actions/runs/53127215143",
-   "workflow": "Deploy the board to GitHub Pages"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": -3.1,
-   "event": "push",
-   "jobs_running": 0,
-   "jobs_total": 1,
-   "repo": "semat",
-   "run": 85,
-   "started_at": "2027-01-01T10:43:01Z",
-   "url": "https://github.com/irvan-putra/semat/actions/runs/53127215088",
-   "workflow": "Code checks"
   }
  ],
  "summary": {
   "failure_repos": 72,
-  "failures": 735,
-  "in_use": 3,
+  "failures": 743,
+  "in_use": 2,
   "limit": 20,
   "queued": 1,
-  "running": 4
+  "running": 2
  }
 }
