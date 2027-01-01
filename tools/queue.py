@@ -1091,6 +1091,8 @@ def main(argv=None):
     parser.add_argument("--owner", default=OWNER)
     parser.add_argument("--refresh-if-stale", action="store_true",
                         help="dispatch one collection when the snapshot is older than --stale-hours")
+    parser.add_argument("--only-if-stale", action="store_true",
+                        help="collect only when the snapshot is older than --stale-hours")
     parser.add_argument("--stale-hours", type=float, default=3.0)
     args = parser.parse_args(argv)
     if args.refresh_if_stale:
@@ -1121,9 +1123,6 @@ def main(argv=None):
         return 0
     if not args.out:
         parser.error("one of --out or --render is required")
-    repos, private = registry_repos(args.registry)
-    token = os.environ.get("GITHUB_TOKEN") or ""
-    api_budget.await_budget(token, floor=COST_FLOOR)
     previous = None
     if os.path.exists(args.out):
         try:
@@ -1131,6 +1130,20 @@ def main(argv=None):
                 previous = json.load(f)
         except (OSError, ValueError):
             previous = None
+    if args.only_if_stale:
+        # The collection is triggered by activity now rather than by a cron that does not fire
+        # (main, 1 January 2027). Activity is a reason to look, not a reason to spend: a
+        # collection costs about 400 requests of the shared installation pool, so at most one an
+        # hour is affordable, and the rest of the triggers decide not to collect here - before
+        # the budget is asked for, so a skipped run costs nothing at all.
+        age = stale_hours(previous) if previous else None
+        if age is not None and age <= args.stale_hours:
+            print(f"queue: the snapshot is {age:.1f} hours old, inside the "
+                  f"{args.stale_hours:.1f} hour limit, so this run collects nothing")
+            return 0
+    repos, private = registry_repos(args.registry)
+    token = os.environ.get("GITHUB_TOKEN") or ""
+    api_budget.await_budget(token, floor=COST_FLOOR)
     snapshot = collect(owner=args.owner, repos=repos, token=token, private=private,
                        previous=previous, pause=PAIR_PAUSE, pace=REPO_PACE)
     with open(args.out, "w", encoding="utf-8") as f:

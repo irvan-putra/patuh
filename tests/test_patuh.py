@@ -11629,6 +11629,44 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual(2.0, self.mod.stale_hours({"collected_at": "2026-12-31T11:00:00Z"}, now=now))
         self.assertEqual(0.5, self.mod.stale_hours({"collected_at": "2026-12-31T12:30:00Z"}, now=now))
 
+    def test_an_activity_trigger_collects_nothing_when_the_snapshot_is_fresh(self):
+        """The trigger is activity; --only-if-stale is what stops every push costing 400 requests."""
+        import tempfile
+        collected = []
+        self.mod.collect = lambda **kwargs: collected.append(kwargs) or {}
+        fresh = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"collected_at": fresh}, f)
+            code, out = self.run_main(["--out", path, "--only-if-stale", "--stale-hours", "1"])
+        self.assertEqual(0, code)
+        self.assertEqual([], collected, "a fresh snapshot is not collected again")
+        self.assertIn("collects nothing", out)
+
+    def test_an_activity_trigger_collects_when_the_snapshot_is_old(self):
+        import tempfile
+        collected = []
+
+        def fake_collect(**kwargs):
+            collected.append(kwargs)
+            return {"collected_at": "2026-12-31T20:00:00Z", "classified": {},
+                    "summary": {"running": 0, "queued": 0, "in_use": 0, "limit": 20,
+                                "failures": 0},
+                    "repos": {"read": 1, "failed": [], "carried": []}}
+
+        self.mod.collect = fake_collect
+        self.mod.registry_repos = lambda path: (["alpha"], [])
+        self.mod.api_budget.await_budget = lambda token, floor=None: "read"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "queue.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"collected_at": "2020-01-01T00:00:00Z"}, f)
+            code, out = self.run_main(["--out", path, "--only-if-stale", "--stale-hours", "1"])
+        self.assertEqual(0, code)
+        self.assertEqual(1, len(collected), "an old snapshot is collected once")
+        self.assertIn("repositories read", out)
+
     def test_a_stale_snapshot_asks_for_one_collection(self):
         """The collector's cron never fired, so the page build asks when the snapshot is old."""
         import tempfile

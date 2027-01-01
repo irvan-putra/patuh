@@ -17,7 +17,23 @@ on:
     # :07, :22, :37, :52 rather than on the hour or on a shared minute: the hour boundary is where
     # GitHub's queue is busiest, and this account's crons are already spread so that none of them
     # share a slot (main, 2026-12-30 21:24).
+    #
+    # This cron is kept as a second chance and nothing depends on it. Measured on 1 January 2027:
+    # in the first three and a half hours of a fifteen-minute cron it fired once, and the whole
+    # run history before that was workflow_dispatch. Freshness rests on the trigger below.
     - cron: "7,22,37,52 * * * *"
+  workflow_run:
+    # Activity in this repository, not a clock. These four run whenever anything lands here - a
+    # push, a pin move, a coverage record, an aggregation - so a busy hour collects and a quiet
+    # night does not. The step's --only-if-stale is what makes that safe: it collects at most once
+    # an hour, because a collection costs about 400 requests of the installation's shared pool and
+    # more than that competes with the gate pin and the recorder.
+    #
+    # This trigger sees only this repository's workflows: GitHub's workflow_run fires for the same
+    # repository and no other, so the estate's checks in the other ninety repositories cannot wake
+    # this one without a token in each of them, which is the secret this page does not take.
+    workflows: ["patuh consistency check", "gate pin", "record contributors", "aggregate coverage"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -53,7 +69,9 @@ jobs:
         # the shared budget for room before it starts rather than meeting the wall halfway.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/queue.py --out queue.json
+        # --only-if-stale: the triggers above are activity, and activity is a reason to look, not
+        # a reason to spend. A snapshot younger than an hour answers the page already.
+        run: python3 tools/queue.py --out queue.json --only-if-stale --stale-hours 1
       - name: write the snapshot, merge on write
         # Read the file with its sha, write it back with that sha, and stop rather than fight if
         # another run wrote in between: the next fire is fifteen minutes away and the snapshot is
