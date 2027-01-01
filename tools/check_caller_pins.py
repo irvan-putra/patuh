@@ -3,10 +3,14 @@
 
 Two pins, both of them a pin of a pin, checked across the owner's public repositories:
 
-  - a caller of cetakan's identity-guard workflow pins cetakan by commit SHA, and either the
-    CANONICAL inside that cetakan commit names the patuh commit the guard copies are compared
-    against, or, in a guard that reads the repository's own ci/guards.pin, that pin file records
-    today's copies;
+  - a caller of cetakan's identity-guard workflow pins cetakan by commit SHA, and one of three
+    things decides the pin: the CANONICAL inside that cetakan commit names the patuh commit the
+    guard copies are compared against; or, in a guard that reads the repository's own
+    ci/guards.pin, that pin file records today's copies; or the guard fetches its copy from
+    cetakan's main at run time, so the calling repository holds nothing that can go stale (the
+    shape cetakan's reusable workflow took on 1 January 2027, where the guard exists once and is
+    fetched rather than compared). A pin that names none of the three is reported as NOT
+    MEASURED, never as a failure: a red has to mean something measured or it stops being read;"}, {
   - a caller of patuh's release gate pins patuh by commit SHA, and the checker ref inside that
     release-gate.yml names the patuh commit the gate runs from.
 
@@ -27,9 +31,10 @@ Needs GITHUB_TOKEN in the environment. Fails closed: a pin it cannot read is a f
 pass. Public repositories only, the same scope discovery uses.
 
 Exit codes say which kind of red this is: 0 every pin is current, 1 a pin names something older than
-patuh's main (a finding), 2 nothing was judged because the API budget was spent or a read was
-refused (not a finding). The line reads "NOT MEASURED gate-pin: ..." and the check's annotation
-carries the same title, so a spent budget is never read as a pin that is wrong.
+patuh's main (a finding), 2 nothing was judged because the API budget was spent, a read was
+refused, or the pins name a shape this check cannot judge (not a finding). The line reads "NOT
+MEASURED gate-pin: ..." and the check's annotation carries the same title, so a spent budget or an
+unknown pin shape is never read as a pin that is wrong.
 """
 import argparse
 import hashlib
@@ -46,6 +51,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api_budget  # noqa: E402
 
 IDENTITY = re.compile(r"cetakan/\.github/workflows/identity-guard\.yml@([0-9a-f]{40})")
+# A guard the workflow fetches at run time instead of comparing: the shape cetakan's reusable
+# workflow took on 2026-12-31, where the guard exists once in cetakan and each run downloads it.
+FETCHED = re.compile(r"raw\.githubusercontent\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/([^\s/'\"]+)"
+                     r"/([A-Za-z0-9_./-]+)")
 RELEASE = re.compile(r"patuh/\.github/workflows/release-gate\.yml@([0-9a-f]{40})")
 CANONICAL = re.compile(r"CANONICAL:\s*([0-9a-f]{40})")
 INNER = re.compile(r"repository:\s*irvan-putra/patuh,\s*ref:\s*([0-9a-f]{40})")
@@ -162,6 +171,29 @@ def workflows(repo):
     return out
 
 
+def judge_identity_pin(guard_text):
+    """How a cetakan identity pin is judged, decided from the pinned workflow's own text.
+
+    Returns one of:
+      ("canonical", sha)   the guard names the patuh commit its copies are compared against
+      ("guards-pin",)      the guard compares against the calling repository's ci/guards.pin
+      ("fetched", owner, repo, ref, path)  the guard is fetched at run time, so the calling
+                           repository holds no copy that can be stale
+      ("unknown",)         the text names none of the three, so nothing about it can be judged
+
+    Deciding this from the text keeps the judgement in one place and testable without the API.
+    """
+    found = CANONICAL.search(guard_text)
+    if found:
+        return ("canonical", found.group(1))
+    if "ci/guards.pin" in guard_text:
+        return ("guards-pin",)
+    fetched = FETCHED.search(guard_text)
+    if fetched:
+        return ("fetched",) + fetched.groups()
+    return ("unknown",)
+
+
 def copies(ref, paths, cache):
     """The guard copies at that commit, by path, as bytes."""
     if ref not in cache:
@@ -215,6 +247,8 @@ def _measure(args):
         return not_measured("cannot read patuh's guard copies at %s" % current)
 
     problems = []
+    unjudged = []
+    fetched_pins = []
     checked = 0
     for repo in args.repo or repositories():
         for path, text in workflows(repo):
@@ -231,9 +265,9 @@ def _measure(args):
                     )
                     continue
                 guard_text = guard.decode("utf-8", "replace")
-                found = CANONICAL.search(guard_text)
-                if found:
-                    canonical = found.group(1)
+                verdict = judge_identity_pin(guard_text)
+                if verdict[0] == "canonical":
+                    canonical = verdict[1]
                     have = copies(canonical, paths, cache)
                     drift = [p for p in paths if have.get(p) != wanted.get(p)]
                     if drift:
@@ -243,15 +277,37 @@ def _measure(args):
                             % (repo, path, pin[:7], canonical[:7], current[:7], ", ".join(drift))
                         )
                     continue
+                if verdict[0] == "fetched":
+                    # The workflow downloads the guard instead of comparing a copy, so the calling
+                    # repository carries nothing that can go stale. That is a judgement about what
+                    # the workflow does, and it only holds while the guard is fetched from the one
+                    # place the family treats as canonical: cetakan's main.
+                    who, what, ref, fetched_path = verdict[1:5]
+                    if (what, ref) == ("cetakan", "main"):
+                        if text_at("cetakan", "main", fetched_path) is None:
+                            unjudged.append(
+                                "%s %s: cetakan at %s fetches %s from cetakan's main, which does "
+                                "not carry it, so the pin cannot be judged"
+                                % (repo, path, pin[:7], fetched_path)
+                            )
+                        else:
+                            fetched_pins.append("%s %s (%s)" % (repo, path, fetched_path))
+                        continue
+                    unjudged.append(
+                        "%s %s: cetakan at %s fetches %s from %s/%s at %s, which is not cetakan's "
+                        "main, so there is no canonical copy to judge it against"
+                        % (repo, path, pin[:7], fetched_path, who, what, ref)
+                    )
+                    continue
+                if verdict[0] != "guards-pin":
+                    unjudged.append(
+                        "%s %s: cetakan at %s names no CANONICAL, reads no ci/guards.pin and "
+                        "fetches no guard, so the pin cannot be judged" % (repo, path, pin[:7])
+                    )
+                    continue
                 # A guard that reads the repository's own ci/guards.pin names no CANONICAL: it
                 # compares the copies against digests the repository carries. So the pin is judged
                 # by that file instead - it must exist, and every digest in it must be today's.
-                if "ci/guards.pin" not in guard_text:
-                    problems.append(
-                        "%s %s: cetakan at %s names no CANONICAL and reads no ci/guards.pin, so "
-                        "the pin cannot be judged" % (repo, path, pin[:7])
-                    )
-                    continue
                 body = text_at(repo, "main", "ci/guards.pin")
                 if body is None:
                     problems.append(
@@ -301,11 +357,29 @@ def _measure(args):
 
     for message in problems:
         print("FAIL caller-pin " + message)
+    for message in unjudged:
+        print("NOT MEASURED caller-pin " + message)
+    if fetched_pins:
+        print(
+            "judged caller-pin: %d pin(s) name a guard fetched at run time from cetakan's main, "
+            "so no copy in the calling repository can be stale" % len(fetched_pins)
+        )
     print(
         "%d pins read across %d repositories, against patuh %s"
         % (checked, len(args.repo) or len(repositories()), current[:7])
     )
-    return 1 if problems else 0
+    if problems:
+        return 1
+    if unjudged:
+        # Nothing was found stale, and nothing could be read for these pins either. Saying that in
+        # the same red as a stale pin teaches people to read both as noise, and then the stale pin
+        # is the one that hides.
+        print(
+            "::error title=gate pin NOT MEASURED::%d pin(s) could not be judged and none was found "
+            "stale: this is not measured, not a finding" % len(unjudged)
+        )
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

@@ -10699,7 +10699,10 @@ class CallerPinOutcomeTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("NOT MEASURED gate-pin: cannot read patuh's guard copies", out)
 
-    def test_a_stale_pin_still_exits_one_with_a_failure_line(self):
+    def test_a_pin_naming_nothing_it_can_be_judged_by_is_not_measured(self):
+        # A red has to mean something measured, or it stops being read (main, 2027-01-01 22:30):
+        # on that day 110 of 114 caller-pin failures were this shape, and none of them was a pin
+        # that had drifted.
         mod = self.load()
         mod.api_budget.await_budget = lambda *a, **k: "read"
         mod.guard_paths = lambda: ["ci/push.sh"]
@@ -10708,9 +10711,91 @@ class CallerPinOutcomeTests(unittest.TestCase):
                                                  "identity-guard.yml@" + "a" * 40)]
         mod.text_at = lambda repo, ref, path: b"name: guard\non: push\n"
         code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
-        self.assertEqual(1, code, "a pin that cannot be judged is still a finding")
+        self.assertEqual(2, code, "a pin it cannot judge is not measured, not a finding")
+        self.assertIn("NOT MEASURED caller-pin alpha w.yml", out)
+        self.assertNotIn("FAIL caller-pin", out)
+
+    def test_a_stale_canonical_pin_still_exits_one(self):
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.repositories = lambda: ["alpha"]
+        mod.workflows = lambda repo: [("w.yml", "uses: irvan-putra/cetakan/.github/workflows/"
+                                                 "identity-guard.yml@" + "a" * 40)]
+        mod.text_at = lambda repo, ref, path: b"old copy" if ref == "c" * 40 else b"new copy"
+        guard = "name: guard\nCANONICAL: " + "c" * 40 + "\n"
+        mod.text_at = (lambda repo, ref, path, real=mod.text_at:
+                       guard.encode() if ref == "a" * 40 else real(repo, ref, path))
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(1, code, "a pin that names an older canonical is a finding")
         self.assertIn("FAIL caller-pin alpha w.yml", out)
         self.assertNotIn("NOT MEASURED", out)
+
+    def test_a_guard_fetched_at_run_time_from_cetakan_main_is_judged_current(self):
+        # cetakan's reusable workflow (1 January 2027) fetches the guard instead of comparing a
+        # copy, so the calling repository holds nothing that can go stale.
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.repositories = lambda: ["alpha"]
+        mod.workflows = lambda repo: [("w.yml", "uses: irvan-putra/cetakan/.github/workflows/"
+                                                 "identity-guard.yml@" + "a" * 40)]
+        guard = ("name: identity guard\non: workflow_call\nurl=https://raw.githubusercontent.com/"
+                 "irvan-putra/cetakan/main/ci/pre-push-identity.sh\n")
+
+        def text_at(repo, ref, path):
+            if repo == "cetakan" and ref == "a" * 40:
+                return guard.encode()
+            if (repo, ref) == ("cetakan", "main"):
+                return b"#!/bin/sh\n"
+            return b"a copy\n"
+        mod.text_at = text_at
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(0, code)
+        self.assertIn("judged caller-pin: 1 pin(s)", out)
+        self.assertNotIn("FAIL caller-pin", out)
+        self.assertNotIn("NOT MEASURED", out)
+
+    def test_a_fetch_from_somewhere_other_than_cetakan_main_is_not_measured(self):
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.repositories = lambda: ["alpha"]
+        mod.workflows = lambda repo: [("w.yml", "uses: irvan-putra/cetakan/.github/workflows/"
+                                                 "identity-guard.yml@" + "a" * 40)]
+        guard = ("name: identity guard\nurl=https://raw.githubusercontent.com/someone/else/edge/"
+                 "ci/pre-push.sh\n")
+
+        def text_at(repo, ref, path):
+            if repo == "cetakan" and ref == "a" * 40:
+                return guard.encode()
+            return b"a copy\n"
+        mod.text_at = text_at
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(2, code)
+        self.assertIn("NOT MEASURED caller-pin alpha w.yml", out)
+        self.assertNotIn("FAIL caller-pin", out)
+
+    def test_a_pin_whose_guard_fetches_from_cetakan_main_but_is_missing_there_is_not_measured(self):
+        mod = self.load()
+        mod.api_budget.await_budget = lambda *a, **k: "read"
+        mod.guard_paths = lambda: ["ci/push.sh"]
+        mod.repositories = lambda: ["alpha"]
+        mod.workflows = lambda repo: [("w.yml", "uses: irvan-putra/cetakan/.github/workflows/"
+                                                 "identity-guard.yml@" + "a" * 40)]
+        guard = ("name: identity guard\non: workflow_call\nurl=https://raw.githubusercontent.com/"
+                 "irvan-putra/cetakan/main/ci/pre-push-identity.sh\n")
+
+        def text_at(repo, ref, path):
+            if repo == "cetakan" and ref == "a" * 40:
+                return guard.encode()
+            if (repo, ref) == ("cetakan", "main"):
+                return None
+            return b"a copy\n"
+        mod.text_at = text_at
+        code, out = self.run_main(mod, ("check_caller_pins.py", "--ref", "b" * 40))
+        self.assertEqual(2, code)
+        self.assertIn("NOT MEASURED caller-pin alpha w.yml", out)
 
 class CoveragePointTests(unittest.TestCase):
     """The recorder refuses a point it already has (sahut's loop, 31 December 2026).
