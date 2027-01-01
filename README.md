@@ -67,7 +67,11 @@ For every repo:
   decision. This one reads every repository in the owner listing, and a scoped
   `--only` run reads that app's own repositories, so a push gate catches its own
   history and a release gate never fails on another repository's.
-- **Push guard.** Every repository carries `ci/git-identity.sh`, `ci/push.sh`,
+- **Push guard.** The guard exists once, in cetakan's `ci/pre-push-identity.sh`, and a
+  repository commits only `ci/install-push-guard.sh`, which fetches it into the clone's
+  hooks directory: no copy, no digest, no pin, nothing to drift. `ci/push.sh` sources
+  that installed guard and hands it the push, so the route and a plain `git push` refuse
+  the same commits by the same rules. The rest of the push guard is copied: `ci/push.sh`,
   `MAINTAINERS`, `ci/record-contributor.py` and
   `.github/workflows/contributors.yml`, byte-identical to patuh's own copies, and
   its own `CONTRIBUTORS`. The guard sets the one checked commit identity from

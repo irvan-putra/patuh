@@ -2386,8 +2386,9 @@ def offline_repo_entry(name, projects):
 def check_push_guard(rep, repositories, rule, source_dir, get=None, reader=None):
     """Every repository carries the same guard files, byte for byte, and its own CONTRIBUTORS.
 
-    ci/git-identity.sh is the one checked identity and ci/push.sh refuses to push
-    a commit that does not carry it; MAINTAINERS is the list they read, and
+    The identity guard exists once, in cetakan, and a repository commits only the installer
+    that fetches it; ci/push.sh runs that installed guard and refuses to push a commit that
+    does not carry the checked identity; MAINTAINERS is the list they read, and
     ci/record-contributor.py with its workflow records the people a pull request
     brings. They live in each repository because that is where an agent's clone
     finds them, and they are copies of patuh's own files: a copy that drifts, or

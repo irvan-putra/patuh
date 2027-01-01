@@ -136,7 +136,7 @@
     },
     {
       "id": "push-guard",
-      "rule": "Every repository carries ci/git-identity.sh, ci/push.sh, MAINTAINERS and the rest of the push guard byte-identical to patuh's own copies, with its own CONTRIBUTORS.",
+      "rule": "Every repository carries ci/push.sh, MAINTAINERS and the rest of the push guard byte-identical to patuh's own copies, with its own CONTRIBUTORS, and commits only the installer that fetches cetakan's identity guard - the guard itself is not a copy anywhere.",
       "kind": "check",
       "check": "patuh:push-guard",
       "where": [
