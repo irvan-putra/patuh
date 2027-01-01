@@ -1611,19 +1611,15 @@ def collect(history, owner="irvan-putra", get=None, repos=None, token=None, chec
         except ValueError:
             unread.append((name, "coverage-history.json is not JSON")); continue
         for p in doc.get("points") or []:
-            point = {"repo": name, "run_id": p.get("run_id"), "run_at": p.get("run_at"),
-                     "statements": p.get("statements"), "branches": p.get("branches"),
-                     "functions": p.get("functions"), "lines": p.get("lines"),
-                     "lines_covered": p.get("lines_covered"),
-                     "lines_total": p.get("lines_total"),
-                     # The gate's own exclusions travel with the point, or the page cannot show
-                     # a judged figure beside a raw one: the collect step used to rebuild each
-                     # point from a fixed list of keys, so a repository's excluded count was
-                     # dropped between its own history and this one (found 2026-12-30 02:01, on
-                     # bendang's point 52532214798-js).
-                     "excluded": p.get("excluded"),
-                     "excluded_list": p.get("excluded_list"),
-                     "source": "repo"}
+            # The point a repository wrote is the point this aggregate keeps. It is copied whole
+            # rather than rebuilt from a list of keys, because a fixed list has eaten a field
+            # twice: bendang's excluded count (2026-12-30), and bidik's slices (2027-01-01, which
+            # left its row reporting a JVM half at 100.0 over 5148 lines while the repository was
+            # at 97.58 - the renderer reads `whole` from a slice, and the slice never arrived).
+            # Only the two fields that say where the point came from are set here.
+            point = dict(p)
+            point["repo"] = name
+            point["source"] = "repo"
             if append(history, point):
                 added += 1
     print("coverage: %d file(s) read, %d skipped because the head has not moved"

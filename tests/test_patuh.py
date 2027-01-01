@@ -6681,6 +6681,43 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertEqual(10, point["excluded"])
         self.assertEqual("tools/unreachable_ranges.json", point["excluded_list"])
 
+    def test_a_repositorys_point_reaches_the_aggregate_whole(self):
+        """A round trip, so the next field a point grows fails here rather than on the page.
+
+        A fixed key list in collect() has eaten a field twice: bendang's excluded count
+        (2026-12-30), and bidik's slices (2027-01-01). The point a repository writes is the point
+        the aggregate keeps; collect() adds only the two fields that say where it came from. The
+        invented key at the end is the point of the test: it stands for whatever a point grows
+        next, and it has to travel without anybody remembering to add it here.
+        """
+        written = {"run_id": 53150566383, "run_at": "2027-01-01T14:40:12Z",
+                   "statements": 100.0, "branches": 100.0, "functions": 100.0, "lines": 100.0,
+                   "lines_covered": 5148, "lines_total": 5148,
+                   "slices": [{"slice": "jvm", "scope": "jvm", "lines": 100.0,
+                               "counts": {"lines": [5148, 5148]}}],
+                   "excluded": 3, "excluded_list": "tools/unreachable_ranges.json",
+                   "a_field_a_point_grows_later": {"kept": True}}
+        get = self.fake_get({"kemas": {"points": [written]}})
+        self.mod.collect(self.history, get=get, repos=[{"name": "kemas"}])
+        self.assertEqual(dict(written, repo="kemas", source="repo"), self.history["points"][0])
+
+    def test_a_slice_point_that_arrived_through_collect_is_not_the_rows_figure(self):
+        """The collector and the renderer agree, on the point bidik's own history carries.
+
+        bidik's row read 100.0% on the page built 1 January 2027 23:34 because collect() dropped
+        the slice before the renderer saw it, not because the renderer chose the wrong point.
+        """
+        doc = {"points": [{"run_id": "2", "run_at": "2027-01-01T14:40:12Z",
+                           "statements": 100.0, "branches": 100.0, "functions": 100.0,
+                           "lines": 100.0, "lines_total": 5148,
+                           "slices": [{"slice": "jvm", "scope": "jvm", "lines": 100.0,
+                                       "counts": {"lines": [5148, 5148]}}]}]}
+        get = self.fake_get({"bidik": doc})
+        self.mod.collect(self.history, get=get, repos=[{"name": "bidik"}])
+        row = self.row_for(self.mod.render(self.history))
+        self.assertIn("no whole-repository point yet", row)
+        self.assertNotIn("100.0%", row, "the JVM half is not the repository's figure")
+
     def test_a_repository_that_writes_its_own_file_is_read(self):
         doc = {"points": [{"run_id": 7, "run_at": "2026-12-26T12:00:00Z",
                            "statements": 100.0, "branches": 100.0,
