@@ -1528,7 +1528,7 @@
    ]
   }
  },
- "collected_at": "2027-01-01T22:47:57Z",
+ "collected_at": "2027-01-01T23:33:27Z",
  "failures": [
   {
    "branch": "main",
@@ -7122,20 +7122,55 @@
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 1,
+  "in_use": 2,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.2,
+    "elapsed_minutes": 42.1,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 150,
+    "run": 151,
     "workflow": "queue snapshot"
+   },
+   {
+    "elapsed_minutes": 2.8,
+    "jobs_running": 1,
+    "jobs_total": 2,
+    "repo": "patuh",
+    "run": 482,
+    "workflow": "patuh report page"
    }
   ]
  },
- "queued": [],
+ "queued": [
+  {
+   "behind": "run 482 of the same workflow, 2 minutes in",
+   "branch": "main",
+   "created_at": "2027-01-01T23:31:46Z",
+   "event": "workflow_run",
+   "reason": "same workflow",
+   "repo": "patuh",
+   "run": 483,
+   "status": "pending",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53216726735",
+   "waiting_minutes": 1.7,
+   "workflow": "patuh report page"
+  },
+  {
+   "behind": "run 151 of the same workflow, 42 minutes in",
+   "branch": "main",
+   "created_at": "2027-01-01T23:31:45Z",
+   "event": "workflow_run",
+   "reason": "same workflow",
+   "repo": "patuh",
+   "run": 153,
+   "status": "pending",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53216726674",
+   "waiting_minutes": 1.7,
+   "workflow": "queue snapshot"
+  }
+ ],
  "repos": {
   "carried": [],
   "failed": [],
@@ -7145,23 +7180,35 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.2,
+   "elapsed_minutes": 42.1,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 150,
-   "started_at": "2027-01-01T22:05:48Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53206722037",
+   "run": 151,
+   "started_at": "2027-01-01T22:51:22Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53212091482",
    "workflow": "queue snapshot"
+  },
+  {
+   "branch": "main",
+   "elapsed_minutes": 2.8,
+   "event": "workflow_dispatch",
+   "jobs_running": 1,
+   "jobs_total": 2,
+   "repo": "patuh",
+   "run": 482,
+   "started_at": "2027-01-01T23:30:40Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53216598763",
+   "workflow": "patuh report page"
   }
  ],
  "summary": {
   "failure_repos": 84,
   "failures": 508,
-  "in_use": 1,
+  "in_use": 2,
   "limit": 20,
-  "queued": 0,
-  "running": 1
+  "queued": 2,
+  "running": 2
  }
 }
