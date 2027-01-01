@@ -4067,6 +4067,53 @@ class CloneCommitMessagesTests(unittest.TestCase):
         self.assertIn("git log failed", str(caught.exception))
 
 
+class BumpPinsTests(unittest.TestCase):
+    """One sweep moves every pin a repository keeps of patuh's own files.
+
+    The release gate was the only one until 2027-01-02, when the coverage ratchet became a file
+    fetched at RATCHET_REF. Eight workflows say the pin "is moved by patuh's tools/bump_pins.py in
+    the same run that moves the guard pins", which was not true until this tool learned it.
+    """
+
+    HEAD = "18b01ec4bd64f8216ed91e663b3586d8a187b87b"
+    GATE = "irvan-putra/patuh/.github/workflows/release-gate.yml@"
+    OLD = "0" * 40
+
+    def setUp(self):
+        import sys as _sys
+        _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        from tools import bump_pins
+        self.mod = bump_pins
+
+    def test_both_pins_move_in_one_file(self):
+        text = "RATCHET_REF: %s\nuses: %s%s\n" % (self.OLD, self.GATE, self.OLD)
+        new, gate, ratchet = self.mod.bump(text, self.HEAD)
+        self.assertEqual("RATCHET_REF: %s\nuses: %s%s\n" % (self.HEAD, self.GATE, self.HEAD), new)
+        self.assertTrue(gate and ratchet)
+
+    def test_a_repository_with_only_the_ratchet_moves_only_that(self):
+        new, gate, ratchet = self.mod.bump("env:\n  RATCHET_REF: %s\n" % self.OLD, self.HEAD)
+        self.assertIn(self.HEAD, new)
+        self.assertFalse(gate)
+        self.assertTrue(ratchet)
+
+    def test_a_file_with_no_pin_is_untouched(self):
+        text = "name: whatever\n"
+        new, gate, ratchet = self.mod.bump(text, self.HEAD)
+        self.assertEqual(text, new)
+        self.assertFalse(gate or ratchet)
+
+    def test_the_subject_says_which_pin_moved_and_is_a_kind(self):
+        both = self.mod.subject(self.HEAD, True, True)
+        only_ratchet = self.mod.subject(self.HEAD, False, True)
+        only_gate = self.mod.subject(self.HEAD, True, False)
+        self.assertEqual("chore: move the patuh gate pin and RATCHET_REF to patuh 18b01ec", both)
+        self.assertEqual("chore: move RATCHET_REF to patuh 18b01ec", only_ratchet)
+        self.assertEqual("chore: move the patuh gate pin to patuh 18b01ec", only_gate)
+        for subject in (both, only_ratchet, only_gate):
+            self.assertTrue(subject.startswith("chore: "), subject)
+
+
 class CommitTypeTests(unittest.TestCase):
     """A commit subject starts with its kind (Irvan, 2026-12-26 11:00)."""
 
