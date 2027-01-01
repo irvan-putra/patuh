@@ -250,6 +250,10 @@ jobs:
         # guard at .git/hooks/pre-push" from 13:34Z on 1 January 2027, so no coverage point
         # landed and the page went stale. The install is the same one every repository runs.
         run: sh ci/install-push-guard.sh
+      - name: install the identity guard
+        # ci/push.sh runs the installed guard rather than carrying the rules, and a runner's
+        # checkout has no hook in .git/hooks, so the push is refused without this.
+        run: sh ci/install-push-guard.sh
       - name: write this repository's own point
         # --repo patuh because this file is the aggregate: every other repository's
         # points are merged into it by aggregate_coverage.py, so patuh's own point has
