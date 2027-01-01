@@ -78,7 +78,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # --only-if-stale: the triggers above are activity, and activity is a reason to look, not
         # a reason to spend. A snapshot younger than an hour answers the page already.
-        run: python3 tools/queue.py --out queue.json --only-if-stale --stale-hours 1
+        run: python3 tools/queue_snapshot.py --out queue.json --only-if-stale --stale-hours 1
       - name: write the snapshot, merge on write
         # Read the file with its sha, write it back with that sha, and stop rather than fight if
         # another run wrote in between: the next fire is fifteen minutes away and the snapshot is

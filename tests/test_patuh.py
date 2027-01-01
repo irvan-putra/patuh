@@ -10899,7 +10899,7 @@ class QueuePageTests(unittest.TestCase):
     def load(self):
         import importlib.util
         import pathlib
-        path = pathlib.Path(patuh.REPO_DIR) / "tools" / "queue.py"
+        path = pathlib.Path(patuh.REPO_DIR) / "tools" / "queue_snapshot.py"
         spec = importlib.util.spec_from_file_location("patuh_queue", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -11741,6 +11741,29 @@ class QueuePageTests(unittest.TestCase):
     def test_neither_out_nor_render_is_an_error(self):
         with self.assertRaises(SystemExit):
             self.mod.main([])
+
+
+
+class ToolModuleNameTests(unittest.TestCase):
+    """A tool whose filename is a stdlib module name shadows it for every script in tools/.
+
+    tools/queue.py did exactly that: running python3 tools/cross_repo_refs.py puts tools/ first on
+    sys.path, so concurrent.futures' own `import queue` found our file and the estate audit died
+    with "module 'queue' has no attribute 'SimpleQueue'". It failed from 31 December 2026 20:50 and
+    nothing said so, because the failure was inside a step nobody had made fail before (1 January
+    2027).
+    """
+
+    def test_no_tool_filename_is_a_stdlib_module_name(self):
+        tools = pathlib.Path(patuh.REPO_DIR) / "tools"
+        stdlib = set(sys.stdlib_module_names)
+        shadows = sorted(p.name for p in tools.glob("*.py") if p.stem in stdlib)
+        self.assertEqual(
+            [],
+            shadows,
+            "these tools/ files are named after stdlib modules, so a script in tools/ imports them "
+            "instead of the stdlib one: " + ", ".join(shadows),
+        )
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ on:
       - "tools/coverage_history.py"
       - "tools/coverage_point.py"
       - "tools/coverage_bubbles.py"
-      - "tools/queue.py"
+      - "tools/queue_snapshot.py"
       - "coverage-history.json"
       - "queue.json"
       - "web/patuh.css"
@@ -193,13 +193,13 @@ jobs:
         # so a dispatched collection reaches a reader without waiting for another site build.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/queue.py --refresh-if-stale --stale-hours 3
+        run: python3 tools/queue_snapshot.py --refresh-if-stale --stale-hours 3
       - name: render the queue page
         # The page draws the snapshot the queue workflow commits (queue.json). It embeds the one
         # this build can see and reads the newest one when it is opened, because a site build here
         # runs about daily and a queue that is a day old answers nothing (Irvan, app chat,
         # 31 December 2026 20:39).
-        run: python3 tools/queue.py --render site/queue.html
+        run: python3 tools/queue_snapshot.py --render site/queue.html
       - name: copy the shared stylesheet into the site
         # One stylesheet for the site's pages (Irvan, 2026-12-20: "let's centralize"), so it ships
         # as one file the pages link rather than the same rules copied into each page.

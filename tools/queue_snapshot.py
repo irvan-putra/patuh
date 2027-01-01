@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What is running, what is waiting, and what each waiting run is behind.
 
-    python3 tools/queue.py --out queue.json          # collect a snapshot
-    python3 tools/queue.py --render site/queue.html  # draw the committed snapshot
+    python3 tools/queue_snapshot.py --out queue.json          # collect a snapshot
+    python3 tools/queue_snapshot.py --render site/queue.html  # draw the committed snapshot
 
 Why a snapshot rather than a live view (Irvan, app chat, 31 December 2026 20:39: everything he
 was waiting on that night sat behind one long mutation run, and answering "what is blocking"
