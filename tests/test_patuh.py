@@ -11766,6 +11766,94 @@ class ToolModuleNameTests(unittest.TestCase):
         )
 
 
+class CrossRepoRefsTests(unittest.TestCase):
+    """A step that could not read the estate must fail, not report a pass over nothing.
+
+    patuh #53, 1 January 2027: the audit's cross-repo step asked /user/repos, and the workflow's
+    own installation token is not a user with repositories, so it answered with an empty list.
+    The step then printed "0 across 0 repositories" and PASSed while blind. The inventory is now
+    the owner's public listing, the one the estate read uses, and both an empty inventory and a
+    read that did not complete fail the step and say which read it was.
+    """
+
+    def setUp(self):
+        import importlib.util
+        path = os.path.join(patuh.REPO_DIR, "tools", "cross_repo_refs.py")
+        spec = importlib.util.spec_from_file_location("patuh_cross_repo_refs", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.mod.TOKEN = "a-token"
+        self.mod.TARGET = "patuh"
+        self.asked = []
+
+    def run_main(self, answers):
+        def api(path):
+            self.asked.append(path)
+            for prefix, answer in answers:
+                if path.startswith(prefix):
+                    return answer
+            return {"__error": 404}
+
+        self.mod.api = api
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.mod.main()
+        return code, out.getvalue()
+
+    def inventory(self, *names):
+        return [{"name": n, "owner": {"login": "irvan-putra"}} for n in names]
+
+    def test_the_inventory_is_the_owners_listing_not_user_repos(self):
+        """The listing has to be one the workflow's own installation token can answer."""
+        self.run_main([("/users/irvan-putra/repos", self.inventory("patuh"))])
+        self.assertTrue(self.asked, "nothing was asked")
+        self.assertTrue(self.asked[0].startswith("/users/irvan-putra/repos"),
+                        "the inventory must come from the owner's listing: " + self.asked[0])
+        self.assertNotIn("/user/repos", " ".join(self.asked),
+                         "/user/repos answers an installation token with an empty list (#53)")
+
+    def test_an_empty_inventory_fails_instead_of_passing(self):
+        code, out = self.run_main([("/users/irvan-putra/repos", [])])
+        self.assertEqual(2, code, "an empty inventory is a failed read, not a clean estate")
+        self.assertIn("inventory is empty", out)
+
+    def test_a_refused_listing_names_the_code(self):
+        code, out = self.run_main([("/users/irvan-putra/repos", {"__error": 403})])
+        self.assertEqual(2, code)
+        self.assertIn("HTTP 403", out)
+
+    def test_a_workflow_listing_that_fails_is_a_partial_read_not_a_clean_repository(self):
+        code, out = self.run_main([
+            ("/users/irvan-putra/repos", self.inventory("patuh")),
+            ("/repos/irvan-putra/patuh/contents/.github/workflows", {"__error": 403}),
+        ])
+        self.assertEqual(2, code, "a count that drops an unreadable repository is partial")
+        self.assertIn("did not complete", out)
+
+    def test_a_repository_with_no_workflows_directory_is_not_a_failure(self):
+        code, out = self.run_main([
+            ("/users/irvan-putra/repos", self.inventory("patuh")),
+            ("/repos/irvan-putra/patuh/contents/.github/workflows", {"__error": 404}),
+        ])
+        self.assertEqual(0, code, out)
+        self.assertIn("PASS", out)
+
+    def test_a_reference_that_is_not_on_main_still_fails(self):
+        sha = "a" * 40
+        content = base64.b64encode(
+            ("uses: irvan-putra/patuh/.github/workflows/check.yml@" + sha).encode()).decode()
+        code, out = self.run_main([
+            ("/users/irvan-putra/repos", self.inventory("patuh")),
+            ("/repos/irvan-putra/patuh/contents/.github/workflows/check.yml",
+             {"content": content}),
+            ("/repos/irvan-putra/patuh/contents/.github/workflows",
+             [{"name": "check.yml"}]),
+            ("/repos/irvan-putra/patuh/compare/main...", {"status": "ahead"}),
+        ])
+        self.assertEqual(1, code, out)
+        self.assertIn("does not hold", out)
+
+
 if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
     # it silently unrun, which is how the coverage tests went unrun on 2026-12-26.

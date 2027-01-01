@@ -203,7 +203,10 @@ jobs:
         # honest question is whether the ref is on the target's main, which is what
         # compare answers. It prints the dependency inventory on green runs too, and
         # fails only for a reference that is not on its target's main - "behind" is the
-        # correct answer, not a finding.
+        # correct answer, not a finding. The inventory is the owner's public listing, the one the
+        # estate read uses: /user/repos answers the run's own installation token with nothing, which
+        # is how this step read "0 across 0 repositories" and passed on 1 January 2027 (#53). An
+        # empty inventory, or a repository it could not read, now fails the step and names it.
         if: always()
         run: python3 tools/cross_repo_refs.py patuh
       - name: Save the smell-test model
