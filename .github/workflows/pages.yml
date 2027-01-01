@@ -188,12 +188,18 @@ jobs:
       - name: refresh the queue snapshot when it is stale
         # The collector's cron has never fired here: measured on 31 December 2026, the queue
         # snapshot workflow had ten runs, all workflow_dispatch and zero schedule events. The page
-        # build therefore asks for a collection when the snapshot is older than three hours, so a
-        # page cannot sit at whatever age it reached. The page reads queue.json when it is opened,
-        # so a dispatched collection reaches a reader without waiting for another site build.
+        # build therefore asks for a collection when the snapshot is older than the collector's own
+        # limit, so a page cannot sit at whatever age it reached. The page reads queue.json when it
+        # is opened, so a dispatched collection reaches a reader without waiting for another site
+        # build.
+        #
+        # 45 minutes rather than three hours (main, 1 January 2027): three hours was longer than the
+        # page's own red line of sixty minutes, so a build could find a page that had already been
+        # red for two hours and leave it red. The collector paces itself now, and this is the
+        # repair for the case where its chain stopped.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/queue_snapshot.py --refresh-if-stale --stale-hours 3
+        run: python3 tools/queue_snapshot.py --refresh-if-stale --stale-hours 0.75
       - name: render the queue page
         # The page draws the snapshot the queue workflow commits (queue.json). It embeds the one
         # this build can see and reads the newest one when it is opened, because a site build here

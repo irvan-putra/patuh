@@ -11748,6 +11748,153 @@ class QueuePageTests(unittest.TestCase):
 
 
 
+class QueueClockTests(unittest.TestCase):
+    """The collector keeps its own clock: it waits until the snapshot is due, then hands the next
+    run on.
+
+    On 1 January 2027 the page sat hours old on a busy afternoon and neither of its triggers could
+    do anything about it. No hourly cron in this account fires hourly (measured 30 December 2026),
+    and workflow_run fires for this repository and no other, so the four workflows it listened for
+    stopped waking it the moment patuh's own push traffic stopped while kaji and bidik kept pushing
+    in their own repositories. The chain is the fix - a run waits until the snapshot is due, then
+    dispatches the next one - and these are the parts of it that can be wrong.
+    """
+
+    def load(self):
+        import importlib.util
+        import pathlib
+        path = pathlib.Path(patuh.REPO_DIR) / "tools" / "queue_snapshot.py"
+        spec = importlib.util.spec_from_file_location("patuh_queue_clock", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def setUp(self):
+        self.mod = self.load()
+        self.slept = []
+        self.mod.sleep = lambda seconds: self.slept.append(seconds)
+        self.said = []
+
+    def run_main(self, argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.mod.main(argv)
+        return code, out.getvalue()
+
+    def snapshot_at(self, when):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "queue.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"collected_at": when}, f)
+        return path
+
+    def fresh(self, minutes=0):
+        moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
+        return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def test_a_fresh_snapshot_is_waited_for_until_it_is_due(self):
+        """45 minutes and the settle, because the collector declines at the limit itself: a wait
+        that ended exactly on it could wake a second early and collect nothing."""
+        path = self.snapshot_at(self.fresh())
+        code = self.mod.wait_until_due(path, 0.75, 50, report=self.said.append)
+        self.assertEqual(0, code)
+        self.assertAlmostEqual(45 * 60 + self.mod.SETTLE_SECONDS, sum(self.slept), delta=5)
+        self.assertTrue(all(step <= 60 for step in self.slept),
+                        "the wait sleeps in a minute at a time so the log moves")
+        self.assertIn("waits", self.said[0])
+        self.assertIn("collects now", self.said[-1])
+
+    def test_a_snapshot_past_the_limit_is_not_waited_for(self):
+        """A push, a cron fire or a hand dispatch that arrives when the snapshot is due collects
+        at once rather than holding a slot first."""
+        path = self.snapshot_at("2020-01-01T00:00:00Z")
+        code = self.mod.wait_until_due(path, 0.75, 50, report=self.said.append)
+        self.assertEqual(0, code)
+        self.assertEqual([], self.slept)
+        self.assertIn("past the", self.said[0])
+        self.assertIn("collects now", self.said[0])
+
+    def test_the_wait_is_capped(self):
+        """However old the snapshot, the wait has a ceiling: a run cannot hold a slot forever, and
+        a snapshot old enough to be past the ceiling is one a collection should take now."""
+        path = self.snapshot_at(self.fresh())
+        self.mod.wait_until_due(path, 3.0, 10, report=self.said.append)
+        self.assertAlmostEqual(600, sum(self.slept), delta=5)
+
+    def test_a_snapshot_with_no_moment_is_not_waited_for(self):
+        path = self.snapshot_at(None)
+        code = self.mod.wait_until_due(path, 0.75, 50, report=self.said.append)
+        self.assertEqual(0, code)
+        self.assertEqual([], self.slept)
+        self.assertIn("nothing to wait for", self.said[0])
+
+    def test_a_missing_snapshot_is_not_waited_for(self):
+        """The first run of the chain has no file to read at all."""
+        code = self.mod.wait_until_due(os.path.join(tempfile.mkdtemp(), "queue.json"), 0.75, 50,
+                                       report=self.said.append)
+        self.assertEqual(0, code)
+        self.assertEqual([], self.slept)
+
+    def test_the_cli_waits_and_says_how_long(self):
+        path = self.snapshot_at(self.fresh())
+        code, out = self.run_main(["--wait-until-due", "--snapshot", path,
+                                   "--stale-hours", "0.75", "--max-wait-minutes", "10"])
+        self.assertEqual(0, code)
+        self.assertAlmostEqual(600, sum(self.slept), delta=5)
+        self.assertIn("waits", out)
+
+    def test_the_next_collection_is_dispatched_paced(self):
+        """The chain's one link: paced, so a burst of triggers cannot become a burst of
+        collections, and dispatched by the run's own token, so no new secret."""
+        seen = {}
+
+        def dispatch(token, **kwargs):
+            seen["token"] = token
+            seen["inputs"] = kwargs.get("inputs")
+            return 204
+
+        self.mod.dispatch_collector = dispatch
+        saved = os.environ.get("GITHUB_TOKEN")
+        os.environ["GITHUB_TOKEN"] = "tok"
+        try:
+            code, out = self.run_main(["--dispatch-next"])
+        finally:
+            if saved is None:
+                del os.environ["GITHUB_TOKEN"]
+            else:
+                os.environ["GITHUB_TOKEN"] = saved
+        self.assertEqual(0, code)
+        self.assertEqual({"pace": "true"}, seen["inputs"])
+        self.assertEqual("tok", seen["token"])
+        self.assertIn("dispatched", out)
+
+    def test_the_dispatch_body_carries_the_inputs(self):
+        seen = {}
+
+        class Response:
+            status = 204
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def urlopen(req, timeout=None):
+            seen["body"] = req.data
+            return Response()
+
+        original = self.mod.urllib.request.urlopen
+        self.mod.urllib.request.urlopen = urlopen
+        try:
+            status = self.mod.dispatch_collector("tok", inputs={"pace": "true"})
+        finally:
+            self.mod.urllib.request.urlopen = original
+        self.assertEqual(204, status)
+        self.assertEqual({"ref": "main", "inputs": {"pace": "true"}},
+                         json.loads(seen["body"].decode()))
+
+
 class ToolModuleNameTests(unittest.TestCase):
     """A tool whose filename is a stdlib module name shadows it for every script in tools/.
 

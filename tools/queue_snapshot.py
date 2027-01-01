@@ -12,8 +12,14 @@ GitHub's scheduler does not honour short intervals in this account: discovery's 
 median gap of 24.0 hours and a maximum of 33.7 across its last 40 scheduled runs (Actions runs
 API, read 31 December 2026), and the crons this repository cut were worse - the aggregate's
 hourly cron fired once in eleven due slots (aggregate-coverage.yml, main, 29 December 2026). A
-collector on a short cron therefore produces a handful of snapshots a day, not a live view. The
-page says when its snapshot was collected and how old that is, and never implies it is current.
+collector on a short cron therefore produces a handful of snapshots a day, not a live view. Nor
+can the estate's activity wake it: workflow_run fires for the repository the workflow is in and no
+other, so a collector here sees a push to this repository and never a push to one of the ninety.
+The page says when its snapshot was collected and how old that is, and never implies it is current.
+
+So the collector keeps its own clock instead (main, 1 January 2027): each run waits until the
+snapshot is due, collects, and dispatches the next run, which waits the same way. --wait-until-due
+is that wait and --dispatch-next is that hand-off; queue.yml wires them together.
 
 The pool is what makes a queue visible: a GitHub Free account runs 20 concurrent standard jobs
 (GitHub Actions usage limits, read 31 December 2026), and one 29-shard matrix takes most of it.
@@ -88,6 +94,9 @@ PAIR_PAUSE = 1.0
 REPO_PACE = 0.5
 WIB = datetime.timezone(datetime.timedelta(hours=7))
 RAW = "https://raw.githubusercontent.com/%s/patuh/main/queue.json" % OWNER
+# How far past the limit the paced run wakes: the collector itself declines at `age <= limit`, so a
+# wait that ended exactly on the limit could wake a second early and collect nothing.
+SETTLE_SECONDS = 30.0
 
 
 def stale_hours(snapshot, now=None):
@@ -99,16 +108,22 @@ def stale_hours(snapshot, now=None):
 
 
 def dispatch_collector(token, repo="irvan-putra/patuh", workflow="queue.yml", api=API,
-                       timeout=30):
+                       timeout=30, inputs=None):
     """Ask for one collection now, with the run's own token.
 
     The collector's cron has never fired here - ten runs of it, all workflow_dispatch, zero
     schedule events, measured 31 December 2026 - so freshness cannot rest on that scheduler. The
     page build dispatches a collection when the snapshot is stale, the same way it dispatches the
     coverage aggregate, so the page cannot sit at whatever age it reached (main, 1 January 2027).
+
+    `inputs` is how the chain below asks for the paced run rather than an immediate one: the run
+    this dispatches waits until the snapshot is due before it collects (main, 1 January 2027).
     """
     url = "%s/repos/%s/actions/workflows/%s/dispatches" % (api, repo, workflow)
-    body = json.dumps({"ref": "main"}).encode("utf-8")
+    request = {"ref": "main"}
+    if inputs:
+        request["inputs"] = dict(inputs)
+    body = json.dumps(request).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Authorization": "Bearer %s" % token,
         "Accept": "application/vnd.github+json",
@@ -116,6 +131,62 @@ def dispatch_collector(token, repo="irvan-putra/patuh", workflow="queue.yml", ap
         "User-Agent": "patuh-queue"})
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return response.status
+
+
+# The wait is a real sleep in a real job, so tests replace this rather than spend the minutes.
+sleep = time.sleep
+
+
+def wait_until_due(path, limit_hours, max_wait_minutes=50, now=None, report=print):
+    """Wait until the snapshot is due, so the next collection is paced without a cron.
+
+    GitHub's scheduler will not carry this page: no hourly cron in this account fires hourly, and
+    this workflow's own fifteen-minute cron fired twice in eleven hours (measured 30 December 2026
+    and 1 January 2027, .github/workflows/queue.yml). Neither can the estate's activity wake it,
+    because workflow_run fires for this repository and no other, and the collector's four triggers
+    were all push-driven here. So the collector keeps its own clock: each run waits until the
+    snapshot has reached the limit below, collects, and dispatches the next run, which waits the
+    same way (main, 1 January 2027).
+
+    A run that starts when the snapshot is already due waits no time at all, which is what makes a
+    push, a manual dispatch and the cron able to restart the chain without adding a second one.
+
+    The limit is 45 minutes against the page's own 60 (`STALE_MINUTES` in this file). It has to sit
+    under the page's line and not at it: a collection cannot start before the limit is reached, so
+    a limit of 60 would leave the page reading red for however long the collection takes - about
+    five minutes on a quiet estate and up to fifteen when it has to wait for the API budget's
+    window.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            snapshot = json.load(f)
+    except (OSError, ValueError):
+        snapshot = None
+    age = stale_hours(snapshot, now)
+    if age is None:
+        report("queue: the snapshot records no collection moment, so there is nothing to wait for")
+        return 0
+    # SETTLE_SECONDS past the limit, not at it: the collector reads the same file and declines at
+    # `age <= limit`, so a wait that ended exactly on the limit could wake a second early and
+    # collect nothing.
+    remaining = (limit_hours - age) * 3600.0 + SETTLE_SECONDS
+    if remaining <= 0:
+        report(f"queue: the snapshot is {span(age * 60)} old, past the "
+               f"{span(limit_hours * 60)} limit, so this run collects now")
+        return 0
+    seconds = min(remaining, max_wait_minutes * 60.0)
+    report(f"queue: the snapshot is {span(age * 60)} old, so this run waits "
+           f"{span(seconds / 60.0)} until it is due")
+    waited, note = 0.0, 300.0
+    while waited < seconds:
+        step = min(60.0, seconds - waited)
+        sleep(step)
+        waited += step
+        if waited >= note and waited < seconds:
+            report(f"queue: {span(waited / 60.0)} waited, {span((seconds - waited) / 60.0)} to go")
+            note += 300.0
+    report("queue: due; this run collects now")
+    return 0
 
 
 def now_utc():
@@ -1096,10 +1167,27 @@ def main(argv=None):
     parser.add_argument("--owner", default=OWNER)
     parser.add_argument("--refresh-if-stale", action="store_true",
                         help="dispatch one collection when the snapshot is older than --stale-hours")
+    parser.add_argument("--dispatch-next", action="store_true",
+                        help="dispatch the next paced collection of this workflow, so the chain "
+                             "does not depend on a scheduler that does not fire")
+    parser.add_argument("--wait-until-due", action="store_true",
+                        help="wait until the snapshot is --stale-hours old, then return")
+    parser.add_argument("--max-wait-minutes", type=int, default=50,
+                        help="the longest --wait-until-due sleeps, however old the snapshot is")
     parser.add_argument("--only-if-stale", action="store_true",
                         help="collect only when the snapshot is older than --stale-hours")
     parser.add_argument("--stale-hours", type=float, default=3.0)
     args = parser.parse_args(argv)
+    if args.dispatch_next:
+        # The chain's one link: every run hands the next one on, so freshness stops depending on
+        # either a scheduler that does not fire here or a push to this repository (main,
+        # 1 January 2027). The dispatched run is paced rather than immediate, so a burst of
+        # triggers cannot turn into a burst of collections.
+        status = dispatch_collector(os.environ.get("GITHUB_TOKEN") or "", inputs={"pace": "true"})
+        print(f"queue: the next collection was dispatched ({status})")
+        return 0
+    if args.wait_until_due:
+        return wait_until_due(args.snapshot, args.stale_hours, args.max_wait_minutes)
     if args.refresh_if_stale:
         with open(args.snapshot, encoding="utf-8") as f:
             snapshot = json.load(f)
@@ -1136,11 +1224,12 @@ def main(argv=None):
         except (OSError, ValueError):
             previous = None
     if args.only_if_stale:
-        # The collection is triggered by activity now rather than by a cron that does not fire
-        # (main, 1 January 2027). Activity is a reason to look, not a reason to spend: a
-        # collection costs about 400 requests of the shared installation pool, so at most one an
-        # hour is affordable, and the rest of the triggers decide not to collect here - before
-        # the budget is asked for, so a skipped run costs nothing at all.
+        # The chain paces the collection now, and a push, a manual dispatch and the cron all
+        # restart it (main, 1 January 2027). Every one of those is a reason to look, not a reason
+        # to spend: a collection costs about 400 requests of the shared installation pool, so at
+        # most one every --stale-hours is affordable, and the triggers that arrive inside that
+        # window decide not to collect here - before the budget is asked for, so a skipped run
+        # costs nothing at all.
         age = stale_hours(previous) if previous else None
         if age is not None and age <= args.stale_hours:
             print(f"queue: the snapshot is {age:.1f} hours old, inside the "

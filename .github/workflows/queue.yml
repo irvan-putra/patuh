@@ -5,59 +5,84 @@ name: queue snapshot
 # that night sat behind one long run, and answering "what is blocking" meant reading four
 # repositories' runs by hand).
 #
-# Why the interval is a request and not a promise: GitHub's scheduler does not honour short crons
-# in this account. Measured on 31 December 2026, discovery's daily cron delivered 40 scheduled runs
-# at a median gap of 24.0 hours and a maximum of 33.7, and the hourly crons this repository used to
-# carry fired once in eleven due slots before they were cut (aggregate-coverage.yml, main,
-# 29 December 2026). So a snapshot every fifteen minutes is what this asks for; what it gets will
-# be fewer. That is why the page states when its snapshot was collected instead of implying it is
-# live, and why the dispatch below exists: a person who wants a snapshot now asks for one.
+# WHY THIS WORKFLOW KEEPS ITS OWN CLOCK (main, 1 January 2027)
+#
+# The page sat hours old on a busy afternoon and neither of its two triggers could do anything
+# about it. Both facts are read from this repository's own runs, not guessed:
+#
+# 1. No schedule here carries it. No hourly cron in this account fires hourly: discovery's daily
+#    cron has a median gap of 24.0 hours and a maximum of 33.7 over its last 40 scheduled runs,
+#    and this workflow's own fifteen-minute cron fired twice in eleven hours - 20:54Z and 01:53Z,
+#    31 December to 1 January (measured 30 December 2026 and 1 January 2027).
+# 2. workflow_run fires for this repository and no other. The four workflows it listened for are
+#    all push-driven here, so the trigger set really read "somebody pushed patuh". The estate's
+#    work lands in ninety other repositories and cannot wake this one. On 1 January 2027 the last
+#    push here was 05:56Z and the last run of any kind 06:03Z; kaji pushed at 07:51Z and bidik at
+#    07:35Z, and this workflow did not run at all, because their completions are not events here.
+#
+# So the collector is its own clock: every run ends by dispatching the next one, and the next one
+# waits until the snapshot is due before it collects (--wait-until-due and --dispatch-next). The
+# chain is one job at a time (the concurrency group below), and any run restarts it - a push, a
+# manual dispatch, the cron, or the page build's own stale-data dispatch - because every run hands
+# the baton on whatever woke it.
+#
+# What that costs: one job slot held for the wait, so this workflow shows as a long-running run on
+# the queue page it draws. The alternative is a timer outside GitHub holding a dispatch token,
+# which issue #33 records as Irvan's decision rather than this file's.
 on:
   schedule:
     # :07, :22, :37, :52 rather than on the hour or on a shared minute: the hour boundary is where
     # GitHub's queue is busiest, and this account's crons are already spread so that none of them
     # share a slot (main, 2026-12-30 21:24).
     #
-    # This cron is kept as a second chance and nothing depends on it. Measured on 1 January 2027:
-    # in the first three and a half hours of a fifteen-minute cron it fired once, and the whole
-    # run history before that was workflow_dispatch. Freshness rests on the trigger below.
+    # Kept as a second chance and nothing depends on it: measured on 1 January 2027, in the first
+    # three and a half hours of a fifteen-minute cron it fired once.
     - cron: "7,22,37,52 * * * *"
   workflow_run:
-    # Activity in this repository, not a clock. These four run whenever anything lands here - a
-    # push, a pin move, a coverage record, an aggregation - so a busy hour collects and a quiet
-    # night does not. The step's --only-if-stale is what makes that safe: it collects at most once
-    # an hour, because a collection costs about 400 requests of the installation's shared pool and
-    # more than that competes with the gate pin and the recorder.
-    #
-    # This trigger sees only this repository's workflows: GitHub's workflow_run fires for the same
-    # repository and no other, so the estate's checks in the other ninety repositories cannot wake
-    # this one without a token in each of them, which is the secret this page does not take.
+    # Activity in this repository, which is a reason to look: these four run whenever anything
+    # lands here, so a collection that is already due is taken immediately rather than waited for.
+    # It cannot see the estate's activity, and the chain below is what covers that.
     workflows: ["patuh consistency check", "gate pin", "record contributors", "aggregate coverage"]
     types: [completed]
+  # A push to main, because the workflows above only run when something lands here and the record
+  # job's own push carries the run's token, which starts no workflow. This is the trigger that was
+  # missing: a push to this repository is activity the page should show, and it was reaching
+  # nothing but the four completions above.
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      pace:
+        # Set by the chain's own dispatch and by nothing else. A person asking for a collection
+        # wants one now, so a hand dispatch collects at once; the chain's next link waits for the
+        # snapshot to be due, which is what keeps a burst of triggers from spending the budget.
+        description: "wait until the snapshot is due instead of collecting now"
+        type: boolean
+        default: false
 
 permissions:
   # The snapshot is written back to this repository by API write, the same way the coverage
   # aggregate writes its file: a push made with the run's own token starts no workflow, which is
-  # what keeps a snapshot from triggering a full site build every fifteen minutes.
+  # what keeps a snapshot from triggering a full site build every hour.
   contents: write
-  # Reading a run's jobs, which is how a failure's cause is read. Without it the jobs endpoint
-  # answers 403 and every cause would read as unread.
-  actions: read
+  # The dispatch at the end of every run, which is the chain. A run's own token may dispatch a
+  # workflow in its own repository (aggregate-coverage.yml relies on the same permission when the
+  # page build dispatches it), and it reads the jobs of a failed run, which is how a failure's
+  # cause is read. Without write here the chain's one link would answer 403.
+  actions: write
 
 concurrency:
-  # One collector at a time. A second snapshot taken while the first is still reading would
-  # overwrite it with a later start and an earlier finish.
+  # One collector at a time, and only one link of the chain waiting: a second snapshot taken while
+  # the first is still reading would overwrite it with a later start and an earlier finish.
   group: queue-snapshot
   cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-    # The collector waits for the shared budget's window rather than starting on room it cannot
-    # finish with (api_budget's bound is 900 seconds), and a collection itself takes about five
-    # minutes now that the reads are a second apart. Fifteen minutes was the collection alone.
-    timeout-minutes: 30
+    # The wait plus the collection plus the budget's window (api_budget's bound is 900 seconds):
+    # 45 minutes of pacing, five of reading on a quiet estate, and room for a long one.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,6 +94,26 @@ jobs:
           ref: main
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: wait until the snapshot is due
+        # Only the chain's own link waits. A push, a cron fire or a hand dispatch collects at once
+        # when the snapshot is due and declines in a second when it is not, so those triggers cost
+        # a run rather than a held slot.
+        #
+        # 0.75 hours is 45 minutes, and it sits under the page's own 60 (`STALE_MINUTES` in
+        # tools/queue_snapshot.py) on purpose: a collection cannot begin before the limit is
+        # reached, so a limit of an hour would leave the page reading red for as long as the
+        # collection takes, and a collection takes about five minutes and up to fifteen when it
+        # waits for the API budget's window.
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.pace == 'true' }}
+        run: python3 tools/queue_snapshot.py --wait-until-due --stale-hours 0.75 --max-wait-minutes 50
+      - name: read the branch the collection will replace
+        # The checkout above can be three quarters of an hour old by now, and the snapshot it
+        # carries is the one this run is judging. Fetch the tip again so the age and the
+        # merge-on-write below are read against the file that is there now, the same way the
+        # record job resets before it writes.
+        run: |
+          git fetch --quiet origin main
+          git reset --quiet --hard FETCH_HEAD
       - name: collect every public repository's runs
         # Public repositories only, with the run's own token: no new secret, and nothing private
         # beyond the repository names projects.json already publishes (Irvan, app chat
@@ -76,13 +121,13 @@ jobs:
         # the shared budget for room before it starts rather than meeting the wall halfway.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --only-if-stale: the triggers above are activity, and activity is a reason to look, not
-        # a reason to spend. A snapshot younger than an hour answers the page already.
-        run: python3 tools/queue_snapshot.py --out queue.json --only-if-stale --stale-hours 1
+        # --only-if-stale: every trigger is a reason to look, not a reason to spend. A snapshot
+        # younger than 45 minutes answers the page already.
+        run: python3 tools/queue_snapshot.py --out queue.json --only-if-stale --stale-hours 0.75
       - name: write the snapshot, merge on write
         # Read the file with its sha, write it back with that sha, and stop rather than fight if
-        # another run wrote in between: the next fire is fifteen minutes away and the snapshot is
-        # a moment, not a record. An unchanged file is not committed at all, so a quiet hour
+        # another run wrote in between: the next collection is due in 45 minutes and the snapshot
+        # is a moment, not a record. An unchanged file is not committed at all, so a quiet hour
         # leaves no trail of identical snapshots in the history.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -110,7 +155,7 @@ jobs:
           except urllib.error.HTTPError as problem:
               if problem.code != 404:
                   raise
-              sha, old = None, ""
+              sha, old = "", ""
           new = open("queue.json", encoding="utf-8").read()
           if new == old:
               print("queue.json is unchanged, so nothing is committed")
@@ -122,3 +167,15 @@ jobs:
           written = call(api, "PUT", body)
           print("committed queue.json at %s" % (written.get("commit") or {}).get("sha"))
           PY
+      - name: dispatch the next collection
+        # The chain's one link, and the reason the page no longer depends on a scheduler that does
+        # not fire or on somebody pushing this repository. always(): a collection that failed, a
+        # write that was refused, a run that declined because the snapshot was fresh - all of them
+        # hand the baton on, so the clock does not stop because one tick went wrong.
+        #
+        # Dispatched last rather than first so no run sits queued behind this one for the whole
+        # wait: the successor starts as this run ends, and it is the run that waits.
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/queue_snapshot.py --dispatch-next
