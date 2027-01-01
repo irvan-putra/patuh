@@ -1748,7 +1748,10 @@ DEFAULT_COMMIT_IDENTITY = {
     "bot_patterns": ["[bot]", "noreply@github.com"],
     "maintainers": "MAINTAINERS",
     "contributors": "CONTRIBUTORS",
-    "guard_paths": ["ci/git-identity.sh", "ci/push.sh", "ci/pre-push-identity.sh",
+    # The identity guard is not here: it exists once, in cetakan's ci/pre-push-identity.sh, and a
+    # repository installs it with ci/install-push-guard.sh instead of carrying a copy. What stays is
+    # what every repository still carries and patuh still compares.
+    "guard_paths": ["ci/push.sh",
                     "ci/record-contributor.py",
                     ".github/workflows/contributors.yml", "MAINTAINERS",
                     "ci/install-hooks.sh", "ci/hooks.pin"],

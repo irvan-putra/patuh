@@ -4,7 +4,7 @@
     python3 tools/sync_push_guard.py /path/to/clone          # write the files
     python3 tools/sync_push_guard.py --check /path/to/clone  # report drift only
 
-ci/git-identity.sh sets the one checked commit identity and ci/push.sh refuses
+ci/push.sh refuses
 to push a commit that does not carry it; MAINTAINERS is the list they read, and
 ci/record-contributor.py with .github/workflows/contributors.yml records the
 people a pull request brings. Every repository carries a copy because that is
@@ -38,7 +38,7 @@ def guard_paths():
 
 # The two names the older checks read the pin by, kept beside the path-keyed lines so
 # `sh ci/local-checks.sh guards` and the release gate keep working unchanged.
-ALIASES = {"ci/git-identity.sh": "IDENTITY", "ci/push.sh": "PUSH"}
+ALIASES = {"ci/push.sh": "PUSH"}
 
 PIN_HEADER = """# The references this repository's checks compare against.
 #

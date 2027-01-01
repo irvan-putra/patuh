@@ -23,7 +23,6 @@ import sys
 GATE = ".github/workflows/release-gate.yml"
 PIN = re.compile(r"repository:\s*irvan-putra/patuh,\s*ref:\s*([0-9a-f]{40})")
 FALLBACK_GUARD_PATHS = [
-    "ci/git-identity.sh",
     "ci/push.sh",
     "ci/record-contributor.py",
     ".github/workflows/contributors.yml",

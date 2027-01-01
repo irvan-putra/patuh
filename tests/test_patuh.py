@@ -849,7 +849,7 @@ class PushGuardTests(unittest.TestCase):
 
     def test_a_missing_copy_fails(self):
         bodies = self.canonical()
-        del bodies["ci/git-identity.sh"]
+        del bodies["ci/push.sh"]
         rows = self.run_check([{"name": "a"}], bodies)
         self.assertEqual(rows[0][1], patuh.FAIL)
         self.assertIn("missing or unreadable", rows[0][3])
@@ -859,17 +859,23 @@ class PushGuardTests(unittest.TestCase):
         self.assertIn("ci/install-hooks.sh", paths)
         self.assertIn("ci/hooks.pin", paths)
 
-    def test_the_identity_guard_is_a_guard_copy_too(self):
-        """The guard the installer runs lives in patuh and every repository carries it,
-        so the refusal is installed wherever the hook is, not only where someone
-        remembered to add the script (Irvan, 1 January 2027)."""
-        self.assertIn("ci/pre-push-identity.sh", patuh.DEFAULT_COMMIT_IDENTITY["guard_paths"])
+    def test_the_identity_guard_is_installed_rather_than_copied(self):
+        """The guard is not a copy any more: it exists once, in cetakan, and a repository commits
+        only the installer that fetches it. So it is not in guard_paths, and what patuh carries is
+        the installer, which names cetakan's guard and refuses to install anything else
+        (Irvan, 1 January 2027: a stamp "is still hash and pin", and comparing copies byte for byte
+        "is also a recipe for disaster")."""
+        self.assertNotIn("ci/pre-push-identity.sh", patuh.DEFAULT_COMMIT_IDENTITY["guard_paths"])
+        self.assertNotIn("ci/git-identity.sh", patuh.DEFAULT_COMMIT_IDENTITY["guard_paths"])
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "conventions.json"), encoding="utf-8") as f:
-            self.assertIn("ci/pre-push-identity.sh",
-                          json.load(f)["commit_identity"]["guard_paths"])
-        with open(os.path.join(root, "ci", "pre-push-identity.sh"), encoding="utf-8") as f:
-            self.assertIn("refusing the push", f.read())
+            paths = json.load(f)["commit_identity"]["guard_paths"]
+        self.assertNotIn("ci/pre-push-identity.sh", paths)
+        self.assertNotIn("ci/git-identity.sh", paths)
+        with open(os.path.join(root, "ci", "install-push-guard.sh"), encoding="utf-8") as f:
+            installer = f.read()
+        self.assertIn("cetakan/main/ci/pre-push-identity.sh", installer)
+        self.assertIn("pre-push: refusing the push", installer)
 
     def test_a_missing_hook_pin_fails(self):
         bodies = self.canonical()
