@@ -1447,7 +1447,7 @@
    ]
   }
  },
- "collected_at": "2027-01-01T00:30:02Z",
+ "collected_at": "2027-01-01T00:35:26Z",
  "failures": [
   {
    "branch": "main",
@@ -8548,11 +8548,11 @@
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 5,
+  "in_use": 3,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 10.9,
+    "elapsed_minutes": 16.3,
     "jobs_running": 1,
     "jobs_total": 3,
     "repo": "patuh",
@@ -8560,52 +8560,36 @@
     "workflow": "patuh consistency check"
    },
    {
-    "elapsed_minutes": 7.7,
-    "jobs_running": 1,
-    "jobs_total": 12,
-    "repo": "bendang",
-    "run": 1990,
-    "workflow": "Code checks"
-   },
-   {
-    "elapsed_minutes": 0.5,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "patuh",
-    "run": 334,
-    "workflow": "gate pin"
-   },
-   {
-    "elapsed_minutes": 0.4,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "patuh",
-    "run": 15,
-    "workflow": "queue snapshot"
-   },
-   {
-    "elapsed_minutes": -0.8,
+    "elapsed_minutes": 4.6,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
     "run": 433,
     "workflow": "patuh report page"
+   },
+   {
+    "elapsed_minutes": 3.2,
+    "jobs_running": 1,
+    "jobs_total": 1,
+    "repo": "patuh",
+    "run": 17,
+    "workflow": "queue snapshot"
    }
   ]
  },
  "queued": [
   {
-   "behind": "run 15 of the same workflow, under a minute in",
+   "behind": "GitHub's queue: 3 of 20 in use",
    "branch": "main",
-   "created_at": "2027-01-01T00:30:49Z",
+   "created_at": "2027-01-01T00:37:27Z",
    "event": "workflow_run",
-   "reason": "same workflow",
-   "repo": "patuh",
-   "run": 16,
-   "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53062573296",
-   "waiting_minutes": -0.8,
-   "workflow": "queue snapshot"
+   "reason": "GitHub's queue",
+   "repo": "bendang",
+   "run": 1211,
+   "status": "queued",
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53063361893",
+   "waiting_minutes": -2.0,
+   "workflow": "Crawl the live site"
   }
  ],
  "repos": {
@@ -8617,7 +8601,7 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 10.9,
+   "elapsed_minutes": 16.3,
    "event": "schedule",
    "jobs_running": 1,
    "jobs_total": 3,
@@ -8629,43 +8613,7 @@
   },
   {
    "branch": "main",
-   "elapsed_minutes": 7.7,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 12,
-   "repo": "bendang",
-   "run": 1990,
-   "started_at": "2027-01-01T00:22:23Z",
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/53061587455",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.5,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "patuh",
-   "run": 334,
-   "started_at": "2027-01-01T00:29:30Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53062403336",
-   "workflow": "gate pin"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.4,
-   "event": "workflow_run",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "patuh",
-   "run": 15,
-   "started_at": "2027-01-01T00:29:41Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53062425411",
-   "workflow": "queue snapshot"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": -0.8,
+   "elapsed_minutes": 4.6,
    "event": "workflow_run",
    "jobs_running": 1,
    "jobs_total": 1,
@@ -8674,14 +8622,26 @@
    "started_at": "2027-01-01T00:30:50Z",
    "url": "https://github.com/irvan-putra/patuh/actions/runs/53062573361",
    "workflow": "patuh report page"
+  },
+  {
+   "branch": "main",
+   "elapsed_minutes": 3.2,
+   "event": "workflow_run",
+   "jobs_running": 1,
+   "jobs_total": 1,
+   "repo": "patuh",
+   "run": 17,
+   "started_at": "2027-01-01T00:32:17Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53062745673",
+   "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 70,
   "failures": 645,
-  "in_use": 5,
+  "in_use": 3,
   "limit": 20,
   "queued": 1,
-  "running": 5
+  "running": 3
  }
 }
