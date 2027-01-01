@@ -38,7 +38,13 @@ BAND = (46, 358, 392, 406)         # the grey band for the unmeasured
 # log scale, and the rank across 20 places (Irvan, app chat 2026-12-27 23:03). Fixed ends mean a
 # frame cannot rescale under the reader and two frames can be compared by eye.
 Y_MIN, Y_MAX = 1, 10000
-X_MAX = 20
+# The rank axis in steps rather than one number (Irvan, 1 January 2027, through main): twenty
+# places, then twenty-four, then the next size up, each a deliberate change rather than a frame
+# that quietly squeezes one more bubble onto the last place. A chart that ranks as many
+# repositories as the axis has places puts a bubble on the last place, where it reads as the edge
+# of the plot rather than as a rank, so that is a build failure that says the count and the step to
+# add; it never clips.
+X_STEPS = (20, 24, 32)
 STALE_LIMIT_MINUTES = 90
 ACTIVITY_DAYS = 30
 
@@ -486,6 +492,26 @@ def widest_bounds(frames):
             "count": max(counts) if counts else 1}
 
 
+def axis_places(ranked):
+    """How many places the rank axis is drawn across, for this many ranked repositories.
+
+    The smallest step that leaves the last place free: a bubble sitting on the last place reads as
+    the edge of the plot rather than as a rank, so the axis moves up a step instead. When even the
+    widest step cannot hold the count, the build fails with the count in the message - a chart that
+    quietly drops or clips a repository is worse than no chart.
+
+    :param ranked: how many repositories this frame ranks
+    :returns: the number of places to draw
+    """
+    for places in X_STEPS:
+        if ranked < places:
+            return places
+    raise SystemExit(
+        "coverage_bubbles: %d repositories are ranked and the widest axis is %d places; "
+        "add a step to X_STEPS rather than clipping a bubble"
+        % (ranked, X_STEPS[-1]))
+
+
 def _label(row):
     """A bubble's name, and whether the reads behind its numbers were refused."""
     return row["repo"] + (" (unread)" if row.get("unread") else "")
@@ -563,7 +589,7 @@ def frame(rows, when, legend, unmeasured, ring_for, counts_on=None, bounds=None,
     # Twenty places, the same in every frame (Irvan, app chat 2026-12-27 23:03). The chart ranks at
     # most nineteen repositories today, so nothing is clipped; a rank past the last place would be
     # drawn on the edge, which is why the build prints the count it ranks.
-    count = max(1, X_MAX, len(plotted))
+    count = axis_places(len(plotted))
     # Ticks across the range, so every bubble has a mark under it, and one caption for
     # what the axis is (Irvan, app chat 2026-12-26 21:19: the axis had two ends and nothing
     # in between).

@@ -5104,6 +5104,29 @@ class CoverageBubbleTests(unittest.TestCase):
         self.assertLess(max(xs) - min(xs), (right - _left) / 4.0,
                         "twenty places, so three bubbles are close together")
 
+    def test_the_axis_grows_in_steps_and_never_puts_a_bubble_on_the_last_place(self):
+        # Irvan, 1 January 2027, through main: twenty places, then twenty-four, then the next size
+        # up, and a point landing on the last place is a build failure that says the count rather
+        # than a bubble drawn on the edge of the plot.
+        self.assertEqual(20, self.mod.axis_places(0))
+        self.assertEqual(20, self.mod.axis_places(19))
+        self.assertEqual(24, self.mod.axis_places(20), "the last place must stay free")
+        self.assertEqual(24, self.mod.axis_places(23))
+        self.assertEqual(32, self.mod.axis_places(24))
+        self.assertEqual(32, self.mod.axis_places(31))
+        with self.assertRaises(SystemExit) as caught:
+            self.mod.axis_places(32)
+        self.assertIn("32 repositories are ranked", str(caught.exception))
+        self.assertIn("add a step to X_STEPS", str(caught.exception))
+
+    def test_a_frame_ranking_more_than_the_axis_holds_fails_rather_than_clipping(self):
+        rows = [{"repo": "r%02d" % i, "uncovered": 10 + i, "lines_total": 400,
+                 "commits": 40 - i, "lines": 50.0, "parts": [("#3572A5", 1.0)]}
+                for i in range(32)]
+        with self.assertRaises(SystemExit) as caught:
+            self.mod.frame(rows, "", [], [], lambda repo: None)
+        self.assertIn("32 repositories are ranked", str(caught.exception))
+
     def test_the_x_axis_shows_no_numbers(self):
         # Irvan, app chat 2026-12-27 22:00: "let's don't show x-axis any number". The marks and
         # the caption stay; every numeric label under the axis goes.
