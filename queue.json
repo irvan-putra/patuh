@@ -90,7 +90,7 @@
     "wanda",
     "wujud"
    ],
-   "runs": 274
+   "runs": 273
   },
   {
    "cause": "the coverage gate",
@@ -126,7 +126,7 @@
     "tengok",
     "unggun"
    ],
-   "runs": 106
+   "runs": 104
   },
   {
    "cause": "a combined check step",
@@ -1528,7 +1528,7 @@
    ]
   }
  },
- "collected_at": "2027-01-01T22:02:27Z",
+ "collected_at": "2027-01-01T22:47:57Z",
  "failures": [
   {
    "branch": "main",
@@ -7117,39 +7117,6 @@
    "run": 106,
    "url": "https://github.com/irvan-putra/patuh/actions/runs/53061204121",
    "workflow": "patuh consistency check"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T22:34:48Z",
-   "id": 53049239101,
-   "repo": "kenong",
-   "run": 49,
-   "url": "https://github.com/irvan-putra/kenong/actions/runs/53049239101",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T22:30:12Z",
-   "id": 53048583808,
-   "repo": "cabang",
-   "run": 181,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/53048583808",
-   "workflow": "test"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T22:25:28Z",
-   "id": 53047969984,
-   "repo": "cabang",
-   "run": 180,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/53047969984",
-   "workflow": "test"
   }
  ],
  "notes": [],
@@ -7159,11 +7126,11 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.1,
+    "elapsed_minutes": 42.2,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 149,
+    "run": 150,
     "workflow": "queue snapshot"
    }
   ]
@@ -7178,20 +7145,20 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.1,
+   "elapsed_minutes": 42.2,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 149,
-   "started_at": "2027-01-01T21:20:22Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53201378264",
+   "run": 150,
+   "started_at": "2027-01-01T22:05:48Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53206722037",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 84,
-  "failures": 511,
+  "failures": 508,
   "in_use": 1,
   "limit": 20,
   "queued": 0,
