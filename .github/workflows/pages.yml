@@ -80,17 +80,56 @@ permissions:
   # self-healing path had never once been able to heal anything.
   actions: write
 
+# Not cancelled by the next push. Until 1 January 2027 this group cancelled whatever was running,
+# so a burst of pushes threw away every build but the last and the page sat on the one that had
+# survived: after a change at 18:45 WIB four builds were cancelled in a row and the page still
+# showed the old rows at 18:57. Irvan reads this page, and he cannot be asked to notice an
+# "updated" stamp that has stopped moving.
+#
+# A queue is the cost of never throwing a build away, so the first job below trims it: a run stands
+# down when a newer run of this workflow on the same branch is already queued or running, which
+# costs one API read and no build. The newest run never stands down, so the last push in a burst
+# always ends in a build that finishes and publishes.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  # One read, no checkout, no audit: is a newer build already waiting behind this one? Standing
+  # down here rather than inside the build keeps a superseded run off the API budget entirely.
+  superseded:
+    runs-on: ubuntu-latest
+    outputs:
+      stand_down: ${{ steps.check.outputs.stand_down }}
+    steps:
+      - name: Stand down when a newer build is already waiting
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          newer=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?per_page=30&branch=${{ github.ref_name }}" \
+            | python3 -c 'import json, os, sys
+          run = int(os.environ["GITHUB_RUN_ID"])
+          runs = json.load(sys.stdin)["workflow_runs"]
+          print(sum(1 for r in runs if r["id"] > run and r["status"] in ("queued", "in_progress")))')
+          if [ "$newer" -gt 0 ]; then
+            echo "a newer run of this workflow is already waiting, so this one stands down and spends nothing"
+            echo "stand_down=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no newer run is waiting, so this one builds"
+            echo "stand_down=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The audit and the render are one job; publishing is another. On 2026-12-27 a single
   # job meant the audit spent the installation's whole hourly API budget and then
   # configure-pages answered "API rate limit exceeded for installation", so the page could
   # not publish at all (11:30Z). Split, the two fail separately and the deploy has its own
   # log; the floor in patuh.py is what keeps budget in hand for it.
   build:
+    needs: superseded
+    if: needs.superseded.outputs.stand_down != 'true'
     runs-on: ubuntu-latest
     env:
       # Public repositories only (Irvan, app chat 2026-12-13): the report is a
