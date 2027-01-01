@@ -60,6 +60,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The tip, not the commit that woke this run. On a workflow_run event the default ref is
+          # the triggering run's SHA, which can be minutes older than the snapshot this run is
+          # about to replace - so --only-if-stale read a stale copy and collected when it should
+          # have stopped (run 53062745673, 1 January 2027). The age has to be read from the branch
+          # the run writes to (main, 1 January 2027).
+          ref: main
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: collect every public repository's runs
