@@ -538,9 +538,14 @@ def classify(steps):
     name: a one-off cause is honest, but a page with thirty of them explains nothing.
     """
     if not steps:
+        # The note said "what a workflow file that cannot run looks like", which the data does not
+        # support: senyap's Rust CI run 53033775329 has twelve jobs that succeeded, three the
+        # concurrency group cancelled, and none that failed, and it is counted here as a failure.
+        # A run superseded by a newer one on the same group is the ordinary shape of this cause
+        # (main, 1 January 2027: "a page that asserts what the data does not support").
         return ("no failing step recorded",
-                "the run has no job with a failing step, which is what a workflow file that "
-                "cannot run looks like", "")
+                "no job in the run failed: most often every job was cancelled by its own "
+                "concurrency group when a newer run superseded it", "")
     # The earliest failing step decides, and the cause names that step. A later failure is usually
     # a consequence: kokok run 52995300149 failed at "cold-start public-key regression in a fresh
     # worker" and then at "Keep the unit test report" only because there was no report to keep, and

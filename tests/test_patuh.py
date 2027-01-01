@@ -11404,6 +11404,10 @@ class QueuePageTests(unittest.TestCase):
         self.assertEqual("a combined check step",
                          self.mod.classify(["Lint, format, types, duplication, mutation, coverage"])[0])
         self.assertEqual("no failing step recorded", self.mod.classify([])[0])
+        self.assertIn("cancelled by its own concurrency group",
+                      self.mod.classify([])[1],
+                      "the note says the shape the data shows, not a workflow file that cannot run")
+        self.assertNotIn("cannot run", self.mod.classify([])[1])
         self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
 
     def test_the_step_shown_under_a_cause_is_the_step_that_produced_it(self):
