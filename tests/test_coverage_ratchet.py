@@ -181,6 +181,33 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(ratchet.main(["--format", "jacoco", "--report", self.report(1000, 9000),
                                        "--history", self.history, "--slice", "never-measured"]), 0)
 
+    def test_a_passing_gate_writes_the_marker_its_next_step_reads(self):
+        """A skipped step writes nothing, so the marker is how a gate that never ran is caught.
+
+        tangkai and bidik check this file after the gate and fail the job when it is missing. The
+        carried copies took --marker and the canonical file did not, which is how both red on
+        "unrecognized arguments: --marker" the first time they fetched it (2027-01-02).
+        """
+        marker = os.path.join(self.dir, "coverage-ratchet.ok")
+        self.assertEqual(ratchet.main(["--format", "jacoco", "--report", self.report(5000, 5000),
+                                       "--history", self.history, "--slice", "jacoco",
+                                       "--marker", marker]), 0)
+        self.assertTrue(os.path.isfile(marker), "a passing gate writes the marker")
+        self.assertIn("jacoco", open(marker, encoding="utf-8").read())
+
+    def test_a_gate_below_its_floor_writes_no_marker(self):
+        marker = os.path.join(self.dir, "coverage-ratchet.ok")
+        self.assertEqual(ratchet.main(["--format", "jacoco", "--report", self.report(4000, 6000),
+                                       "--history", self.history, "--slice", "jacoco",
+                                       "--marker", marker]), 1)
+        self.assertFalse(os.path.exists(marker), "a red gate must not leave a marker behind")
+
+    def test_a_gate_that_judged_nothing_writes_no_marker(self):
+        marker = os.path.join(self.dir, "coverage-ratchet.ok")
+        self.assertEqual(ratchet.main(["--format", "jacoco", "--report", os.path.join(self.dir, "no.xml"),
+                                       "--history", self.history, "--marker", marker]), 2)
+        self.assertFalse(os.path.exists(marker), "nothing judged is not a pass, so no marker")
+
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from tools import coverage_ratchet as ratchet  # noqa: E402

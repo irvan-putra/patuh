@@ -374,6 +374,9 @@ def main(argv=None):
     ap.add_argument("--history", default="coverage-history.json")
     ap.add_argument("--slice", default=None, help="the slice these figures belong to (default: the format)")
     ap.add_argument("--scope", default="coverage-gate", help="the scope the figures were judged in")
+    ap.add_argument("--marker", default=None,
+                    help="write this file when the gate passed; a step after this one fails "
+                         "the job when it is missing, so a skipped gate cannot look green")
     args = ap.parse_args(argv)
     if args.report and not args.format:
         ap.error("--report needs --format")
@@ -467,6 +470,13 @@ def main(argv=None):
         return 1
     print("coverage ratchet: no measure fell below its floor by more than the measurement's own "
           "noise")
+    # Written only on the passing path, so the step that reads it can tell a gate that passed
+    # from a gate that never ran: a skipped step writes nothing, and a failed one returns before
+    # this line. The carried copies in the repositories had this flag and the canonical file did
+    # not, which is how tangkai and bidik red on it the first time they fetched this file.
+    if args.marker:
+        with open(args.marker, "w", encoding="utf-8") as handle:
+            handle.write("coverage ratchet passed for %s\n" % slice_name)
     return 0
 
 
