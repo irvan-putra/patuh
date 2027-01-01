@@ -7304,18 +7304,20 @@ class CoverageHistoryTests(unittest.TestCase):
         self.assertIn("no lines measured", page)
         self.assertNotIn(">0.0%<", page)
 
-    def test_the_judged_figure_is_the_headline_and_the_raw_one_is_beside_it(self):
-        # bendang, 29 December 2026: the gate passed while the point read 99.94 on branches,
-        # because the ten branches tools/unreachable_ranges.json names are excluded from the
-        # gate and still counted in the raw figure. The cell has to show both, labelled, or
-        # the next reader sees 99.94 beside a green gate and has to decide which one lies.
+    def test_a_point_that_records_exclusions_still_draws_one_number(self):
+        # Irvan, 1 January 2027, through main: the page must not carry a per-repository
+        # explanation at all - one number per repository per measure, the same shape on every
+        # row, and nothing saying how many branches were excluded. Until that day the cell read
+        # "100.0% judged; raw 99.94% on branches, 10 excluded by construction" for a point like
+        # this one; the excluded count is still recorded, it is just not the page's to explain.
         self.history["points"] = [dict(
             self.point(repo="kemas"), lines=100.0, lines_total=1714, lines_covered=1714,
             branches=99.94, excluded=10,
         )]
         page = self.mod.render(self.history)
         self.assertIn("100.0%", page)
-        self.assertIn("judged; raw 99.94% on branches, 10 excluded by construction", page)
+        self.assertNotIn("excluded by construction", page)
+        self.assertNotIn("judged; raw", page)
 
     def test_a_gated_repository_with_no_point_is_named_and_gets_no_line(self):
         self.assertEqual("", self.mod._sparkline([]))
