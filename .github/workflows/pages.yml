@@ -112,7 +112,16 @@ jobs:
             "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?per_page=30&branch=${{ github.ref_name }}" \
             | python3 -c 'import json, os, sys
           run = int(os.environ["GITHUB_RUN_ID"])
-          runs = json.load(sys.stdin)["workflow_runs"]
+          doc = json.load(sys.stdin)
+          runs = doc.get("workflow_runs")
+          if runs is None:
+              # A read that was refused is not a newer build waiting. Printing a traceback here
+              # turned a rate-limited answer into a red page run on 1 January 2027, so say what
+              # happened and build: a missing read must never stop the page.
+              print("the run list could not be read (%s), so this build does not stand down"
+                    % (doc.get("message") or "no workflow_runs in the answer"), file=sys.stderr)
+              print(0)
+              sys.exit(0)
           print(sum(1 for r in runs if r["id"] > run and r["status"] in ("queued", "in_progress")))')
           if [ "$newer" -gt 0 ]; then
             echo "a newer run of this workflow is already waiting, so this one stands down and spends nothing"
