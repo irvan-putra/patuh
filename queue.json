@@ -81,11 +81,11 @@
   {
    "cause": "the coverage gate",
    "newest": {
-    "finished_at": "2027-01-01T08:21:47Z",
+    "finished_at": "2027-01-01T08:39:20Z",
     "repo": "pantau",
-    "run": 70,
-    "step": "Test the coverage gate",
-    "url": "https://github.com/irvan-putra/pantau/actions/runs/53111895612",
+    "run": 72,
+    "step": "Gate coverage at the recorded best",
+    "url": "https://github.com/irvan-putra/pantau/actions/runs/53114005881",
     "workflow": "Coverage"
    },
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, not more tests",
@@ -110,17 +110,17 @@
     "tengok",
     "unggun"
    ],
-   "runs": 168
+   "runs": 164
   },
   {
    "cause": "a combined check step",
    "newest": {
-    "finished_at": "2027-01-01T08:06:44Z",
-    "repo": "sahut",
-    "run": 217,
-    "step": "Every check",
-    "url": "https://github.com/irvan-putra/sahut/actions/runs/53109492493",
-    "workflow": "Code checks"
+    "finished_at": "2027-01-01T08:38:42Z",
+    "repo": "semat",
+    "run": 70,
+    "step": "Every check, ending with the build",
+    "url": "https://github.com/irvan-putra/semat/actions/runs/53114218837",
+    "workflow": "Deploy the board to GitHub Pages"
    },
    "note": "one step runs several checks together, so the run says the step failed rather than which check did",
    "repos": [
@@ -133,7 +133,7 @@
     "singkap",
     "tuju"
    ],
-   "runs": 73
+   "runs": 74
   },
   {
    "cause": "the tests",
@@ -175,7 +175,7 @@
     "cetakan",
     "tangkai"
    ],
-   "runs": 27
+   "runs": 26
   },
   {
    "cause": "the unit-test report was not kept",
@@ -197,7 +197,7 @@
     "tagih",
     "tampung"
    ],
-   "runs": 24
+   "runs": 19
   },
   {
    "cause": "the formatter",
@@ -244,24 +244,6 @@
    "runs": 13
   },
   {
-   "cause": "no failing step recorded",
-   "newest": {
-    "finished_at": "2026-12-31T21:08:33Z",
-    "repo": "senyap",
-    "run": 229,
-    "step": "",
-    "url": "https://github.com/irvan-putra/senyap/actions/runs/53033775329",
-    "workflow": "Rust CI"
-   },
-   "note": "no job in the run failed: most often every job was cancelled by its own concurrency group when a newer run superseded it",
-   "repos": [
-    "patuh",
-    "senyap",
-    "tengok"
-   ],
-   "runs": 11
-  },
-  {
    "cause": "the Pages deploy",
    "newest": {
     "finished_at": "2027-01-01T06:06:38Z",
@@ -281,6 +263,24 @@
     "suguh"
    ],
    "runs": 11
+  },
+  {
+   "cause": "no failing step recorded",
+   "newest": {
+    "finished_at": "2026-12-31T21:08:33Z",
+    "repo": "senyap",
+    "run": 229,
+    "step": "",
+    "url": "https://github.com/irvan-putra/senyap/actions/runs/53033775329",
+    "workflow": "Rust CI"
+   },
+   "note": "no job in the run failed: most often every job was cancelled by its own concurrency group when a newer run superseded it",
+   "repos": [
+    "patuh",
+    "senyap",
+    "tengok"
+   ],
+   "runs": 10
   },
   {
    "cause": "an emulator or device test",
@@ -426,22 +426,6 @@
     "bidik"
    ],
    "runs": 4
-  },
-  {
-   "cause": "static analysis",
-   "newest": {
-    "finished_at": "2027-01-01T06:55:52Z",
-    "repo": "bendang",
-    "run": 2098,
-    "step": "Run the analysis",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/53103373529",
-    "workflow": "CodeQL"
-   },
-   "note": "the analysis step failed",
-   "repos": [
-    "bendang"
-   ],
-   "runs": 3
   },
   {
    "cause": "the entry pipeline",
@@ -600,6 +584,22 @@
    "note": "",
    "repos": [
     "singkap"
+   ],
+   "runs": 1
+  },
+  {
+   "cause": "static analysis",
+   "newest": {
+    "finished_at": "2027-01-01T06:55:52Z",
+    "repo": "bendang",
+    "run": 2098,
+    "step": "Run the analysis",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53103373529",
+    "workflow": "CodeQL"
+   },
+   "note": "the analysis step failed",
+   "repos": [
+    "bendang"
    ],
    "runs": 1
   },
@@ -1272,13 +1272,9 @@
    ]
   },
   "pantau|Coverage": {
-   "run": 53111895612,
+   "run": 53114005881,
    "steps": [
-    "Test the coverage gate",
-    "Gate coverage at the recorded best",
-    "Keep the report the appender reads",
-    "Download the kotlin report",
-    "Upload this run's point for the recorder"
+    "Gate coverage at the recorded best"
    ]
   },
   "pantau|patuh consistency gate": {
@@ -1450,13 +1446,13 @@
    ]
   },
   "semat|Code checks": {
-   "run": 52982334795,
+   "run": 53114218894,
    "steps": [
     "Lint, format, entries, build, links, coverage"
    ]
   },
   "semat|Deploy the board to GitHub Pages": {
-   "run": 52982334876,
+   "run": 53114218837,
    "steps": [
     "Every check, ending with the build"
    ]
@@ -1726,13 +1722,57 @@
    ]
   }
  },
- "collected_at": "2027-01-01T08:23:27Z",
+ "collected_at": "2027-01-01T09:08:57Z",
  "failures": [
   {
    "branch": "main",
    "conclusion": "failure",
    "event": "push",
-   "finished_at": "2027-01-01T08:21:47Z",
+   "finished_at": "2027-01-01T08:39:20Z",
+   "id": 53114005881,
+   "repo": "pantau",
+   "run": 72,
+   "url": "https://github.com/irvan-putra/pantau/actions/runs/53114005881",
+   "workflow": "Coverage"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T08:38:42Z",
+   "id": 53114218837,
+   "repo": "semat",
+   "run": 70,
+   "url": "https://github.com/irvan-putra/semat/actions/runs/53114218837",
+   "workflow": "Deploy the board to GitHub Pages"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T08:38:41Z",
+   "id": 53114218894,
+   "repo": "semat",
+   "run": 72,
+   "url": "https://github.com/irvan-putra/semat/actions/runs/53114218894",
+   "workflow": "Code checks"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T08:35:05Z",
+   "id": 53113491494,
+   "repo": "pantau",
+   "run": 71,
+   "url": "https://github.com/irvan-putra/pantau/actions/runs/53113491494",
+   "workflow": "Coverage"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-01T08:25:31Z",
    "id": 53111895612,
    "repo": "pantau",
    "run": 70,
@@ -10014,17 +10054,6 @@
   {
    "branch": "main",
    "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T09:32:25Z",
-   "id": 52932291502,
-   "repo": "bendang",
-   "run": 1972,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52932291502",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
    "event": "workflow_run",
    "finished_at": "2026-12-31T09:25:48Z",
    "id": 52939179936,
@@ -10186,233 +10215,52 @@
    "run": 9,
    "url": "https://github.com/irvan-putra/saku/actions/runs/52933378240",
    "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T09:06:35Z",
-   "id": 52932754747,
-   "repo": "tagih",
-   "run": 92,
-   "url": "https://github.com/irvan-putra/tagih/actions/runs/52932754747",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T09:04:55Z",
-   "id": 52932453735,
-   "repo": "fantasi",
-   "run": 72,
-   "url": "https://github.com/irvan-putra/fantasi/actions/runs/52932453735",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T09:02:14Z",
-   "id": 52932765724,
-   "repo": "tampung",
-   "run": 94,
-   "url": "https://github.com/irvan-putra/tampung/actions/runs/52932765724",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:55:52Z",
-   "id": 52932683882,
-   "repo": "sanggup",
-   "run": 51,
-   "url": "https://github.com/irvan-putra/sanggup/actions/runs/52932683882",
-   "workflow": "browser coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:55:15Z",
-   "id": 52932391567,
-   "repo": "cabang",
-   "run": 170,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/52932391567",
-   "workflow": "test"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:53:31Z",
-   "id": 52932613373,
-   "repo": "nada",
-   "run": 98,
-   "url": "https://github.com/irvan-putra/nada/actions/runs/52932613373",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:42:02Z",
-   "id": 52932433642,
-   "repo": "denting",
-   "run": 92,
-   "url": "https://github.com/irvan-putra/denting/actions/runs/52932433642",
-   "workflow": "browser coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:41:40Z",
-   "id": 52931830806,
-   "repo": "sanggup",
-   "run": 50,
-   "url": "https://github.com/irvan-putra/sanggup/actions/runs/52931830806",
-   "workflow": "browser coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:37:49Z",
-   "id": 52932782830,
-   "repo": "tengok",
-   "run": 50,
-   "url": "https://github.com/irvan-putra/tengok/actions/runs/52932782830",
-   "workflow": ".github/workflows/browser-coverage.yml"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2026-12-31T08:33:03Z",
-   "id": 52932101506,
-   "repo": "bendang",
-   "run": 479,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52932101506",
-   "workflow": "record-coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:33:01Z",
-   "id": 52931830841,
-   "repo": "sanggup",
-   "run": 248,
-   "url": "https://github.com/irvan-putra/sanggup/actions/runs/52931830841",
-   "workflow": "Android build"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:32:57Z",
-   "id": 52931830874,
-   "repo": "sanggup",
-   "run": 193,
-   "url": "https://github.com/irvan-putra/sanggup/actions/runs/52931830874",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:32:49Z",
-   "id": 52930720990,
-   "repo": "bendang",
-   "run": 1968,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52930720990",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "ci/probe-creation-2",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:30:50Z",
-   "id": 52931221589,
-   "repo": "bendang",
-   "run": 2071,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52931221589",
-   "workflow": "CodeQL"
-  },
-  {
-   "branch": "ci/probe-branch-creation",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2026-12-31T08:29:36Z",
-   "id": 52931130378,
-   "repo": "bendang",
-   "run": 2070,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/52931130378",
-   "workflow": "CodeQL"
   }
  ],
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 5,
+  "in_use": 2,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 10.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "bidik",
-    "run": 657,
-    "workflow": "unit-check"
-   },
-   {
-    "elapsed_minutes": 10.1,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "bidik",
-    "run": 517,
-    "workflow": "record-check"
-   },
-   {
-    "elapsed_minutes": 0.1,
+    "elapsed_minutes": 38.8,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 46,
+    "run": 50,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": 0.1,
+    "elapsed_minutes": 16.8,
     "jobs_running": 1,
     "jobs_total": 1,
-    "repo": "patuh",
-    "run": 343,
-    "workflow": "gate pin"
+    "repo": "bidik",
+    "run": 132,
+    "workflow": "coverage-device"
    },
    {
-    "elapsed_minutes": -0.9,
-    "jobs_running": 1,
+    "elapsed_minutes": 6.1,
+    "jobs_running": 0,
     "jobs_total": 1,
-    "repo": "patuh",
-    "run": 449,
-    "workflow": "patuh report page"
+    "repo": "sahut",
+    "run": 109,
+    "workflow": "browser coverage"
    }
   ]
  },
  "queued": [
   {
-   "behind": "run 46 of the same workflow, under a minute in",
+   "behind": "run 50 of the same workflow, 38 minutes in",
    "branch": "main",
-   "created_at": "2027-01-01T08:24:22Z",
-   "event": "workflow_run",
+   "created_at": "2027-01-01T08:36:07Z",
+   "event": "workflow_dispatch",
    "reason": "same workflow",
    "repo": "patuh",
-   "run": 48,
+   "run": 51,
    "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53112738152",
-   "waiting_minutes": -0.9,
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53113990349",
+   "waiting_minutes": 32.8,
    "workflow": "queue snapshot"
   }
  ],
@@ -10425,71 +10273,47 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 10.1,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "bidik",
-   "run": 657,
-   "started_at": "2027-01-01T08:13:21Z",
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53111568487",
-   "workflow": "unit-check"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 10.1,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "bidik",
-   "run": 517,
-   "started_at": "2027-01-01T08:13:21Z",
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53111568469",
-   "workflow": "record-check"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 0.1,
-   "event": "push",
+   "elapsed_minutes": 38.8,
+   "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 46,
-   "started_at": "2027-01-01T08:23:20Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53112627051",
+   "run": 50,
+   "started_at": "2027-01-01T08:30:07Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53113340739",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 0.1,
-   "event": "push",
+   "elapsed_minutes": 16.8,
+   "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
-   "repo": "patuh",
-   "run": 343,
-   "started_at": "2027-01-01T08:23:19Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53112626958",
-   "workflow": "gate pin"
+   "repo": "bidik",
+   "run": 132,
+   "started_at": "2027-01-01T08:52:10Z",
+   "url": "https://github.com/irvan-putra/bidik/actions/runs/53115605425",
+   "workflow": "coverage-device"
   },
   {
    "branch": "main",
-   "elapsed_minutes": -0.9,
-   "event": "workflow_run",
-   "jobs_running": 1,
+   "elapsed_minutes": 6.1,
+   "event": "push",
+   "jobs_running": 0,
    "jobs_total": 1,
-   "repo": "patuh",
-   "run": 449,
-   "started_at": "2027-01-01T08:24:22Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53112738151",
-   "workflow": "patuh report page"
+   "repo": "sahut",
+   "run": 109,
+   "started_at": "2027-01-01T09:02:52Z",
+   "url": "https://github.com/irvan-putra/sahut/actions/runs/53116677705",
+   "workflow": "browser coverage"
   }
  ],
  "summary": {
   "failure_repos": 72,
-  "failures": 784,
-  "in_use": 5,
+  "failures": 772,
+  "in_use": 2,
   "limit": 20,
   "queued": 1,
-  "running": 5
+  "running": 3
  }
 }
