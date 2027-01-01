@@ -859,6 +859,18 @@ class PushGuardTests(unittest.TestCase):
         self.assertIn("ci/install-hooks.sh", paths)
         self.assertIn("ci/hooks.pin", paths)
 
+    def test_the_identity_guard_is_a_guard_copy_too(self):
+        """The guard the installer runs lives in patuh and every repository carries it,
+        so the refusal is installed wherever the hook is, not only where someone
+        remembered to add the script (Irvan, 1 January 2027)."""
+        self.assertIn("ci/pre-push-identity.sh", patuh.DEFAULT_COMMIT_IDENTITY["guard_paths"])
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "conventions.json"), encoding="utf-8") as f:
+            self.assertIn("ci/pre-push-identity.sh",
+                          json.load(f)["commit_identity"]["guard_paths"])
+        with open(os.path.join(root, "ci", "pre-push-identity.sh"), encoding="utf-8") as f:
+            self.assertIn("refusing the push", f.read())
+
     def test_a_missing_hook_pin_fails(self):
         bodies = self.canonical()
         del bodies["ci/hooks.pin"]
@@ -12009,3 +12021,74 @@ if __name__ == "__main__":
     # Last in the file on purpose: a guard in the middle leaves every class below
     # it silently unrun, which is how the coverage tests went unrun on 2026-12-26.
     unittest.main(verbosity=2)
+
+
+class InstallHooksTests(unittest.TestCase):
+    """The installer puts cetakan's hook and this repository's identity guard in one place."""
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def installer(self):
+        with open(os.path.join(self.ROOT, "ci", "install-hooks.sh"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_pre_push_wrapper_runs_the_identity_guard_after_cetakan(self):
+        text = self.installer()
+        self.assertIn('cp "$tmp/pre-push" "$dest/cetakan-pre-push"', text)
+        self.assertIn('"$dir/cetakan-pre-push" "$@" < "$tmp" || exit $?', text)
+        self.assertIn("ci/pre-push-identity.sh", text)
+
+    def test_the_ref_lines_are_kept_and_handed_to_both_hooks(self):
+        text = self.installer()
+        self.assertIn('cat > "$tmp"', text)
+        self.assertIn('< "$tmp"', text)
+
+    def test_a_clone_without_the_guard_still_gets_a_working_push_hook(self):
+        self.assertIn('[ -f "$guard" ] || exit 0', self.installer())
+
+
+class PrePushGuardTests(unittest.TestCase):
+    """The identity guard patuh ships refuses a commit carrying an address no repository records.
+
+    It runs as a real pre-push hook here, because the hook is what a plain `git push` obeys: a
+    rule only ci/push.sh applies is a rule an agent can walk around by not using ci/push.sh.
+    """
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ZERO = "0" * 40
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        repo = os.path.join(self.dir, "r")
+        os.makedirs(os.path.join(repo, "ci"))
+        for name in ("ci/git-identity.sh", "ci/pre-push-identity.sh"):
+            shutil.copyfile(os.path.join(self.ROOT, name), os.path.join(repo, name))
+        pathlib.Path(repo, "MAINTAINERS").write_text(
+            "M:\tIrvan Putra <irvan.putra@gmail.com>\n")
+        pathlib.Path(repo, "CONTRIBUTORS").write_text("")
+        pathlib.Path(repo, "a.txt").write_text("one\n")
+        subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
+        self.repo = repo
+
+    def commit(self, name, email):
+        subprocess.run(["git", "add", "a.txt"], cwd=self.repo, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=" + name, "-c", "user.email=" + email,
+             "commit", "-q", "-m", "a change"],
+            cwd=self.repo, check=True)
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo,
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def hook(self, sha):
+        lines = "refs/heads/main %s refs/heads/main %s\n" % (sha, self.ZERO)
+        return subprocess.run(["sh", "ci/pre-push-identity.sh"], cwd=self.repo,
+                              input=lines, capture_output=True, text=True)
+
+    def test_it_refuses_a_commit_carrying_an_address_no_repository_records(self):
+        result = self.hook(self.commit("Instinct Agent", "agent@instinct.test"))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("refusing the push", result.stderr)
+
+    def test_it_passes_the_maintainers_own_commit(self):
+        result = self.hook(self.commit("irvan-putra", "irvan.putra@gmail.com"))
+        self.assertEqual(result.returncode, 0, result.stderr)

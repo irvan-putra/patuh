@@ -33,6 +33,7 @@
     "guard_paths": [
       "ci/git-identity.sh",
       "ci/push.sh",
+      "ci/pre-push-identity.sh",
       "ci/record-contributor.py",
       ".github/workflows/contributors.yml",
       "MAINTAINERS",
