@@ -7304,6 +7304,83 @@ class CoverageHistoryTests(unittest.TestCase):
                         "the credit sits under the chart")
         self.assertNotIn("tol-colors", page.lower(), "the Kaji page is the reference, not the PDF")
 
+    def slice_point(self, repo="bidik", run_id="2", when="2027-01-01T14:40:00Z",
+                    lines=100.0, lines_total=5148, name="jvm", whole=False):
+        entry = {"slice": name, "scope": name, "lines": lines,
+                 "counts": {"lines": [lines_total, lines_total]}}
+        if whole:
+            entry["whole"] = True
+        return {"repo": repo, "run_id": run_id, "run_at": when,
+                "statements": lines, "branches": lines, "functions": lines, "lines": lines,
+                "lines_total": lines_total, "slices": [entry]}
+
+    def whole_point(self, repo="bidik", run_id="1", when="2027-01-01T12:52:00Z",
+                    lines=97.58, lines_total=7558):
+        return {"repo": repo, "run_id": run_id, "run_at": when,
+                "statements": lines, "branches": lines, "functions": lines, "lines": lines,
+                "lines_total": lines_total}
+
+    def row_for(self, page, repo="bidik"):
+        start = page.index('href="https://github.com/irvan-putra/%s"' % repo)
+        return page[start:page.index("</tr>", start)]
+
+    def test_a_slice_point_after_a_whole_point_does_not_become_the_row_figure(self):
+        """bidik's JVM half ran after its merged report and the page reported the half.
+
+        The JVM report cannot contain the classes only a device runs, so its 100.0 is measured
+        over 5148 of the app's 7558 lines. The row read 100.0% on the page built 1 January 2027
+        22:46 while the repository was at 97.58 (main, same day).
+        """
+        self.history["points"] = [
+            self.slice_point(run_id="1", when="2027-01-01T12:52:00Z", name="merged",
+                             lines=97.58, lines_total=7558, whole=True),
+            self.slice_point(run_id="2", when="2027-01-01T14:40:00Z"),
+        ]
+        page = self.mod.render(self.history)
+        row = self.row_for(page)
+        self.assertIn("97.58%", row)
+        self.assertNotIn("100.0%", row, "the half that ran last is not the repository's figure")
+
+    def test_a_repository_whose_points_all_measured_a_slice_has_no_figure(self):
+        """No whole point is not a number, and it is not the same as no point at all."""
+        self.history["points"] = [self.slice_point()]
+        page = self.mod.render(self.history)
+        row = self.row_for(page)
+        self.assertIn("no whole-repository point yet", row)
+        self.assertNotIn("100.0%", row, "half the app is not a figure for the repository")
+        self.assertNotIn("no point recorded", row, "it did record a point, just not a whole one")
+
+    def test_a_point_that_marks_its_slice_whole_is_the_repository_figure(self):
+        """A repository that records its halves says which one covers everything."""
+        self.history["points"] = [self.whole_point(run_id="0", when="2027-01-01T09:00:00Z"),
+                                  self.slice_point(run_id="1", name="merged", lines=97.58,
+                                                   lines_total=7558, whole=True),
+                                  self.slice_point(run_id="2", when="2027-01-01T14:40:00Z")]
+        page = self.mod.render(self.history)
+        row = self.row_for(page)
+        self.assertIn("97.58%", row, "the marked slice is the repository's figure")
+        self.assertNotIn("100.0%", row)
+
+    def test_a_repository_that_records_slices_does_not_fall_back_to_a_pre_split_point(self):
+        """bidik's pre-split points were its JVM half at 74.3, and they carry no slices.
+
+        Falling back to one of those would put a stale figure in the row where the honest answer
+        is that no whole-repository point exists yet (1 January 2027).
+        """
+        old = self.whole_point(run_id="0", when="2027-01-01T06:00:00Z", lines=74.3,
+                               lines_total=7558)
+        self.history["points"] = [old, self.slice_point(run_id="1")]
+        page = self.mod.render(self.history)
+        row = self.row_for(page)
+        self.assertIn("no whole-repository point yet", row)
+        self.assertNotIn("74.3%", row, "a pre-split point is a different measurement")
+
+    def test_a_point_with_no_slices_is_still_the_repository_figure(self):
+        """Every repository that recorded before the split writes no slices, and keeps working."""
+        self.history["points"] = [self.whole_point(run_id="1", lines=88.0)]
+        page = self.mod.render(self.history)
+        self.assertIn("88.0%", self.row_for(page))
+
     def test_every_row_has_a_cell_for_every_column(self):
         # Found 2026-12-27 00:10 on the served page: the rank and the point count shared one
         # cell, so the table promised six columns and drew five. The two columns that carried

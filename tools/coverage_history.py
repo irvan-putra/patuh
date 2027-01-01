@@ -467,6 +467,30 @@ def _probe_stamp(value):
                                        when.hour, when.minute)
 
 
+def whole_repository_point(point, records_slices=False):
+    """True when this point measured the whole repository rather than one slice of it.
+
+    A repository that records its halves separately writes a point per slice: bidik's JVM report
+    cannot contain the classes only a device runs, so it records a jvm point and a merged point
+    (1 January 2027). Only the point that covers every class is the repository's figure. A half at
+    100.0 over 5148 lines sitting where the whole-app figure belongs reads as "this repository is
+    fully covered" when it is at 97.58 over 7558.
+
+    The point says which it is: a slice marked whole covers the repository, and any other slice
+    covers a part of it and is never the row's figure.
+
+    A point with no slices at all is the whole report, which is how every repository recorded
+    before the split - unless this repository records slices at all, in which case its no-slice
+    points come from before the split and are a different measurement of a different set. Falling
+    back to one of those would report a stale figure (bidik's pre-split points were its JVM half
+    at 74.3, and the row would have said 74.3 rather than "no whole-repository point yet").
+    """
+    slices = point.get("slices") or []
+    if slices:
+        return any(entry.get("whole") for entry in slices)
+    return not records_slices
+
+
 def render(history, generated_at=None, judged=None, scheduled=None, registry=None):
     points = history.get("points", [])
     by_repo = {}
@@ -474,8 +498,21 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
         by_repo.setdefault(p["repo"], []).append(p)
     for rows in by_repo.values():
         rows.sort(key=lambda p: p["run_at"])
-    latest = {repo: [p for p in rows if p.get("lines") is not None][-1]
-              for repo, rows in by_repo.items() if any(p.get("lines") is not None for p in rows)}
+    # Only a point that measured the whole repository is the row's figure: a repository that
+    # records its halves separately has points for each, and the half that ran last is not what
+    # the repository covers (1 January 2027).
+    records_slices = {repo: any(p.get("slices") for p in rows)
+                      for repo, rows in by_repo.items()}
+    whole = {repo: [p for p in rows
+                    if p.get("lines") is not None
+                    and whole_repository_point(p, records_slices[repo])]
+             for repo, rows in by_repo.items()}
+    latest = {repo: rows[-1] for repo, rows in whole.items() if rows}
+    # A repository whose points all measured a slice has no figure yet: it is not the same as a
+    # repository that never recorded a point, and the cell says which.
+    halves_only = sorted(repo for repo, rows in by_repo.items()
+                         if repo not in latest
+                         and any(p.get("lines") is not None for p in rows))
     # The count comes from the gate answer, not from the repositories that happen to write a
     # point: a gated repository with no point yet is still gated (Irvan, 2026-12-26 21:26). The
     # answer is the probe's, recorded by the collect pass that ran with --check-gates; the
@@ -586,6 +623,10 @@ def render(history, generated_at=None, judged=None, scheduled=None, registry=Non
         def latest_cell(repo, p):
             """The Latest cell: a figure, or what stands where the figure would be."""
             if p is None:
+                if repo in halves_only:
+                    # A number from half the app is worse than no number: the row says what it
+                    # has rather than reporting the half that ran last (1 January 2027).
+                    return '<span class="muted">no whole-repository point yet</span>'
                 if repo in unasked:
                     return '<span class="muted">not yet checked</span>'
                 if repo in gate_unread:
