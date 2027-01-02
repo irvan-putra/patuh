@@ -97,6 +97,24 @@ class Ratchet(unittest.TestCase):
         # held and the step says so rather than reading green.
         self.assertEqual(3, code)
 
+    def test_a_not_measured_run_writes_the_marker_with_its_own_state(self):
+        """The marker is how a run that held nothing is told apart from a run that passed and
+        from a run that never happened: present and passed, present and not measured, or absent."""
+        path = os.path.join(self.dir, "nm.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"points": [{"run_id": "1", "slices": [
+                {"slice": "jacoco", "statements": 95.0, "branches": 100.0, "functions": 100.0,
+                 "lines": 100.0}]}]}, handle)
+        marker = os.path.join(self.dir, "marker.txt")
+        code = ratchet.main(["--format", "jacoco", "--slice", "jacoco",
+                             "--report", self.report(90, 10), "--history", path,
+                             "--marker", marker])
+        self.assertEqual(3, code)
+        with open(marker, encoding="utf-8") as handle:
+            written = handle.read()
+        self.assertIn("NOT MEASURED", written)
+        self.assertIn("no floor is held", written)
+
     def test_a_best_figure_that_stops_counting_is_named_with_the_run_that_recorded_it(self):
         """A floor that comes down because a rule changed which points count is still a floor
         coming down: the run names the figure it dropped, the run that recorded it, the day and

@@ -496,6 +496,12 @@ def main(argv=None):
                      (point.get("run_at") or "a day it did not record")[:10],
                      why_skipped(point, entry)))
         print("coverage ratchet: this is not a pass. It clears when a point names its source.")
+        if args.marker:
+            # The same file the passing path writes, carrying the other state, so a reader can
+            # tell a run that held nothing from a run that was never made: the collector reads
+            # this file, not the log, and absent means the step did not run.
+            with open(args.marker, "w", encoding="utf-8") as handle:
+                handle.write("coverage ratchet NOT MEASURED for %s: no floor is held\n" % slice_name)
         return 3
     if args.totals:
         missing = [m for m in best if m not in current]
