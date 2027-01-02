@@ -24,6 +24,7 @@ Exit codes: 0 no repository would red, 1 at least one would (a finding), 2 nothi
 """
 import argparse
 import importlib.util
+import inspect
 import json
 import os
 import sys
@@ -119,6 +120,7 @@ def replay(ratchet, document, path, scope="coverage-gate"):
     for slice_name in slices_of(document):
         prefix = []
         reds = []
+        skipped = 0
         worst = (0.0, None)
         for point in points:
             entries = point.get("slices") or [point]
@@ -133,19 +135,31 @@ def replay(ratchet, document, path, scope="coverage-gate"):
                 ratchet.slice_entries({"points": prefix}, slice_name), scope)
             if others or not comparable:
                 continue
+            # Only a point the gate itself would have judged is replayed. A point naming no scope or
+            # no source sets no floor and is never held to one, so judging it here would invent a
+            # red no run could have produced - which is what a first version of this tool did.
+            if not any(seen is point and entry is seen_entry for seen, seen_entry in comparable):
+                skipped += 1
+                continue
             best = ratchet.floors(path, slice_name, scope)
             noise = {m: found[0] for m, found in
                      ratchet.tolerance_sources(path, slice_name, scope).items()}
             current = {m: entry[m] for m in MEASURES if isinstance(entry.get(m), (int, float))}
             totals = {m: entry.get("%s_total" % m) for m in MEASURES
                       if isinstance(entry.get("%s_total" % m), int)}
-            _rows, short = ratchet.judge(current, best, noise, totals)
+            # An older candidate's judge takes no counts; this tool still has to be able to replay
+            # one, or it cannot be used to compare a change against what is running now.
+            if len(inspect.signature(ratchet.judge).parameters) >= 4:
+                _rows, short = ratchet.judge(current, best, noise, totals)
+            else:
+                _rows, short = ratchet.judge(current, best, noise)
             if short:
                 reds.append((point.get("run_id"), short))
                 for measure, shown, floor in short:
                     if floor - shown > worst[0]:
                         worst = (floor - shown, (measure, shown, floor, point.get("run_id")))
-        results.append({"slice": slice_name, "runs": len(prefix), "reds": reds, "worst": worst})
+        results.append({"slice": slice_name, "runs": len(prefix) - skipped, "reds": reds,
+                        "worst": worst, "skipped": skipped})
     return results
 
 

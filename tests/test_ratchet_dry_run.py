@@ -109,6 +109,20 @@ class DryRun(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("nothing can be judged", err)
 
+    def test_a_point_the_gate_would_not_judge_is_not_replayed(self):
+        """A point naming no scope sets no floor and is never held to one. Judging it anyway invents
+        a red no run could have produced, and this tool did exactly that once."""
+        self.history("one", [
+            {"run_id": "1", "scope": "coverage-gate", "source": "s1", "statements": 60.0,
+             "branches": 50.0, "functions": 70.0, "lines": 80.0},
+            {"run_id": "2", "statements": 10.0, "branches": 5.0, "functions": 10.0, "lines": 10.0},
+        ])
+        code, said, _err = self.run_dry()
+        self.assertEqual(0, code)
+        self.assertIn("PASS", said)
+        self.assertNotIn("RED", said)
+        self.assertIn("1 run(s) replayed", said)
+
 
 if __name__ == "__main__":
     unittest.main()
