@@ -79,7 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 104
+   "runs": 103
   },
   {
    "cause": "the pin check",
@@ -158,23 +158,7 @@
     "dinding",
     "fantasi"
    ],
-   "runs": 10
-  },
-  {
-   "cause": "the linter",
-   "newest": {
-    "finished_at": "2027-01-02T03:18:01Z",
-    "repo": "cetakan",
-    "run": 230,
-    "step": "actionlint",
-    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53240844083",
-    "workflow": "Code checks"
-   },
-   "note": "the lint check failed",
-   "repos": [
-    "cetakan"
-   ],
-   "runs": 7
+   "runs": 8
   },
   {
    "cause": "an emulator or device test",
@@ -208,6 +192,22 @@
    "repos": [
     "denting",
     "senyap"
+   ],
+   "runs": 3
+  },
+  {
+   "cause": "the linter",
+   "newest": {
+    "finished_at": "2027-01-02T03:18:01Z",
+    "repo": "cetakan",
+    "run": 230,
+    "step": "actionlint",
+    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53240844083",
+    "workflow": "Code checks"
+   },
+   "note": "the lint check failed",
+   "repos": [
+    "cetakan"
    ],
    "runs": 3
   },
@@ -1165,7 +1165,7 @@
    "titles": null
   }
  },
- "collected_at": "2027-01-02T15:29:00Z",
+ "collected_at": "2027-01-02T16:14:30Z",
  "failures": [
   {
    "branch": "main",
@@ -3135,83 +3135,6 @@
    "run": 70,
    "url": "https://github.com/irvan-putra/onda/actions/runs/53168014124",
    "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:39:11Z",
-   "id": 53152719767,
-   "repo": "cetakan",
-   "run": 227,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53152719767",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:38:36Z",
-   "id": 53151786382,
-   "repo": "cetakan",
-   "run": 225,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53151786382",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:38:34Z",
-   "id": 53152296048,
-   "repo": "cetakan",
-   "run": 226,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53152296048",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:38:12Z",
-   "id": 53150582853,
-   "repo": "cetakan",
-   "run": 224,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53150582853",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:35:19Z",
-   "id": 53152900167,
-   "repo": "tangkai",
-   "run": 84,
-   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53152900167",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:31:40Z",
-   "id": 53152735131,
-   "repo": "dinding",
-   "run": 56,
-   "url": "https://github.com/irvan-putra/dinding/actions/runs/53152735131",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T15:31:05Z",
-   "id": 53152310249,
-   "repo": "dinding",
-   "run": 55,
-   "url": "https://github.com/irvan-putra/dinding/actions/runs/53152310249",
-   "workflow": "Code checks"
   }
  ],
  "notes": [],
@@ -3221,11 +3144,11 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.0,
+    "elapsed_minutes": 42.2,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 296,
+    "run": 297,
     "workflow": "queue snapshot"
    }
   ]
@@ -3240,20 +3163,20 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.0,
+   "elapsed_minutes": 42.2,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 296,
-   "started_at": "2027-01-02T14:47:01Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53312766493",
+   "run": 297,
+   "started_at": "2027-01-02T15:32:18Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53318064366",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 70,
-  "failures": 186,
+  "failures": 179,
   "in_use": 1,
   "limit": 20,
   "queued": 0,
