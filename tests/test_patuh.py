@@ -2325,8 +2325,23 @@ class PushRouteTests(unittest.TestCase):
         out = subprocess.run(["sh", "ci/push.sh", "origin", "main"], cwd=self.repo(),
                              capture_output=True, text=True)
         self.assertNotEqual(out.returncode, 0)
-        self.assertIn("no installed guard", out.stderr)
         self.assertIn("ci/install-push-guard.sh", out.stderr)
+        self.assertIn("would go out unchecked", out.stderr)
+
+    def test_the_refusal_is_one_line_carrying_the_command_and_the_reason(self):
+        """A reader mid-push needs what to run and why, not a diagnosis in two lines.
+
+        On 1 January 2027 several pushes were refused in a row by the two-line version: the first
+        line said what was missing and the second said what to run, and neither said it was once
+        per clone or what skipping it costs (main, 2 January 2027).
+        """
+        out = subprocess.run(["sh", "ci/push.sh", "origin", "main"], cwd=self.repo(),
+                             capture_output=True, text=True)
+        lines = [line for line in out.stderr.strip().splitlines() if line.strip()]
+        self.assertEqual(1, len(lines), out.stderr)
+        self.assertIn("ci/install-push-guard.sh", lines[0])
+        self.assertIn("once", lines[0], "it says the command is once per clone")
+        self.assertIn("unchecked", lines[0], "it says what skipping it costs")
 
     def test_the_route_runs_the_guard_rather_than_carrying_its_own_rules(self):
         with open(os.path.join(self.ROOT, "ci", "push.sh"), encoding="utf-8") as f:
