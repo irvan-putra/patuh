@@ -37,7 +37,10 @@ import json
 import math
 import os
 import re
+import json
 import subprocess
+import urllib.error
+import urllib.request
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -183,29 +186,52 @@ def head_tree():
     return done.stdout.strip() or None
 
 
-def behind(doc, point):
-    """True when the history already holds a point for a commit this one is behind.
+def placement(doc, point, token=None, repo=None, api_url="https://api.github.com"):
+    """(verdict, note): where this point belongs against the newest one already recorded.
 
     A run can be queued behind others and check out a commit that is no longer the tip, so its
     point arrives after points for newer commits. Recording it as the newest would report a
-    figure for a tree that is not the head. The check is local: the recorder runs inside the
-    checkout, so git already knows both commits. When it cannot tell - a shallow clone, a
-    rewritten history, no commit on either side - the point is recorded, because a point that is
-    written by mistake is visible and removable, and one never written leaves no trace.
+    figure for a tree that is not the head. The verdict is "behind" when the newest recorded
+    commit already contains this one, "ahead" when it does not, and "unknown" when neither git nor
+    the API can say - a shallow clone, a rewritten history, no commit on either side. A caller
+    records an unknown point rather than dropping it: a point written by mistake is visible and
+    removable, and one never written leaves no trace.
+
+    This is the one implementation of that rule. The recorder calls it with git in front of it;
+    the appender, which has no checkout of the commit, passes a token so it can ask the API.
     """
     commit = point.get("commit")
     newest = max(doc["points"], key=lambda p: p.get("run_at") or "", default=None)
     head = (newest or {}).get("commit")
     if not commit or not head or commit == head:
-        return False
+        return "ahead", ""
     try:
         done = subprocess.run(
             ["git", "merge-base", "--is-ancestor", commit, head],
             cwd=ROOT, capture_output=True, text=True, timeout=30,
         )
+        if done.returncode == 0:
+            return "behind", ""
+        if done.returncode == 1:
+            return "ahead", ""
     except (OSError, subprocess.SubprocessError):
-        return False
-    return done.returncode == 0
+        pass
+    if not (token and repo):
+        return "unknown", "git could not tell and there was no token to ask"
+    url = "%s/repos/%s/compare/%s...%s" % (api_url, repo, head, commit)
+    req = urllib.request.Request(url, method="GET")
+    req.add_header("Authorization", "Bearer " + token)
+    req.add_header("Accept", "application/vnd.github+json")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            status = json.loads(r.read().decode("utf-8")).get("status")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return "unknown", str(exc)
+    if status == "behind":
+        return "behind", ""
+    if status in ("ahead", "identical", "diverged"):
+        return "ahead", ""
+    return "unknown", "compare said %r" % (status,)
 
 
 def append(doc, point):
@@ -219,7 +245,7 @@ def append(doc, point):
         for existing in doc["points"]:
             if measured(existing) == seen:
                 return False, "this commit, tree and these figures are already recorded"
-    if behind(doc, point):
+    if placement(doc, point)[0] == "behind":
         return False, (
             "%s is behind %s, the newest point recorded: a queued run that built an older "
             "commit has no figure for the head" % (str(point.get("commit"))[:7],

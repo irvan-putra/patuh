@@ -36,6 +36,11 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+try:  # fetched beside the recorder, or run from tools/ in a checkout
+    from coverage_point import placement
+except ImportError:  # imported as part of the tools package by the tests
+    from tools.coverage_point import placement
+
 HISTORY = "coverage-history.json"
 
 
@@ -90,44 +95,6 @@ def api(method: str, url: str, token: str, body: dict[str, Any] | None = None) -
         raise SystemExit(
             f"record_coverage_point: {method} {url} failed: {e.reason}"
         ) from None
-
-
-def place(points, recorded, token, api_url, repo):
-    """Split the points into the ones to write and the ones a newer commit has overtaken.
-
-    A point names the commit its measurement belongs to. The newest recorded point names another.
-    When the incoming commit is behind that one, the incoming point describes an older tree and
-    is dropped, with the reason returned so the run's log can say it. Everything that cannot be
-    decided - no commit on either side, an API that will not answer, a compare that reports the
-    histories diverged - keeps the point: a point written by mistake is visible and removable, a
-    point never written is a run that measured and left no trace.
-    """
-    newest = None
-    for p in recorded:
-        if newest is None or (p.get("run_at") or "") > (newest.get("run_at") or ""):
-            newest = p
-    keep, dropped, notes = [], [], []
-    for p in points:
-        commit = p.get("commit")
-        head = (newest or {}).get("commit")
-        if not commit or not head or commit == head:
-            keep.append(p)
-            continue
-        try:
-            cmp = api("GET", f"{api_url}/repos/{repo}/compare/{head}...{commit}", token)
-            status = cmp.get("status")
-        except (SystemExit, KeyError, ValueError) as exc:
-            notes.append(f"could not place {commit[:7]}: {exc}; writing it")
-            keep.append(p)
-            continue
-        if status == "behind":
-            dropped.append((commit, head))
-        elif status in ("ahead", "identical", "diverged"):
-            keep.append(p)
-        else:
-            notes.append(f"could not place {commit[:7]}: compare said {status!r}; writing it")
-            keep.append(p)
-    return keep, dropped, notes
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -193,7 +160,16 @@ def main(argv: list[str] | None = None) -> int:
     recorded: list[dict[str, Any]] = doc.get("points", [])
     have = {p.get("run_id") for p in recorded}
     fresh = [p for p in points if p.get("run_id") not in have]
-    added, dropped, notes = place(fresh, recorded, token, api_url, repo)
+    added, dropped, notes = [], [], []
+    for p in fresh:
+        verdict, note = placement(recorded + added, p, token, repo, api_url)
+        if verdict == "behind":
+            newest = max(recorded + added, key=lambda q: q.get("run_at") or "")
+            dropped.append((p.get("commit"), newest.get("commit")))
+        else:
+            if verdict == "unknown":
+                notes.append("could not place %s: %s; writing it" % (str(p.get("commit"))[:7], note))
+            added.append(p)
     for line in notes:
         print(f"record_coverage_point: {line}", file=sys.stderr)
     for commit, head in dropped:
