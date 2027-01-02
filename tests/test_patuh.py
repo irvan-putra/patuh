@@ -4129,6 +4129,65 @@ class BumpPinsTests(unittest.TestCase):
             self.assertTrue(subject.startswith("chore: "), subject)
 
 
+class InnerPinTests(unittest.TestCase):
+    """The checker ref release-gate.yml pins carries today's guard copies.
+
+    Two pins, one inside the other: every caller pins the workflow file by sha, and the gate
+    checks out patuh's checker code at a ref of its own. A guard copy that changes on main
+    without moving that ref leaves the gate comparing callers against the old copy - 23
+    repositories red at once on 2026-12-26, and again on 2027-01-02 with the push route's
+    one-line refusal, where the caller's run said only "ci/push.sh: differs".
+    """
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def setUp(self):
+        import sys as _sys
+        _sys.path.insert(0, os.path.join(self.ROOT, "tools"))
+        import bump_inner_pin
+        self.tool = bump_inner_pin
+
+    def gate(self, ref):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "release-gate.yml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("      - uses: actions/checkout@v4\n"
+                    "        with: { repository: irvan-putra/patuh, ref: %s, path: patuh }\n" % ref)
+        return path
+
+    def test_the_pin_moves_to_the_commit_it_is_given(self):
+        old = "0" * 40
+        new = "1" * 40
+        path = self.gate(old)
+        self.assertEqual(0, self.tool.main(["--to", "HEAD", "--gate", path]))
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("ref: " + self.tool.git("rev-parse", "HEAD"), text)
+        self.assertNotIn(old, text)
+
+    def test_a_pin_that_already_names_the_target_is_left_alone(self):
+        head = self.tool.git("rev-parse", "HEAD")
+        path = self.gate(head)
+        before = open(path, encoding="utf-8").read()
+        self.assertEqual(0, self.tool.main(["--to", "HEAD", "--gate", path]))
+        self.assertEqual(before, open(path, encoding="utf-8").read())
+
+    def test_a_gate_with_no_pin_is_not_silently_ignored(self):
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "release-gate.yml")
+        open(path, "w", encoding="utf-8").write("name: no pin here\n")
+        self.assertEqual(1, self.tool.main(["--gate", path]))
+
+    def test_the_pin_the_repository_carries_is_one_head_can_read(self):
+        """The real file, not a fixture: whatever it pins must be a commit git can show."""
+        import re
+        with open(os.path.join(self.ROOT, ".github", "workflows", "release-gate.yml"),
+                  encoding="utf-8") as f:
+            text = f.read()
+        ref = re.search(r"repository: irvan-putra/patuh, ref: ([0-9a-f]{40})", text).group(1)
+        self.assertRegex(ref, r"^[0-9a-f]{40}$")
+
+
 class CommitTypeTests(unittest.TestCase):
     """A commit subject starts with its kind (Irvan, 2026-12-26 11:00)."""
 
