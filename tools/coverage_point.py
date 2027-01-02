@@ -183,6 +183,31 @@ def head_tree():
     return done.stdout.strip() or None
 
 
+def behind(doc, point):
+    """True when the history already holds a point for a commit this one is behind.
+
+    A run can be queued behind others and check out a commit that is no longer the tip, so its
+    point arrives after points for newer commits. Recording it as the newest would report a
+    figure for a tree that is not the head. The check is local: the recorder runs inside the
+    checkout, so git already knows both commits. When it cannot tell - a shallow clone, a
+    rewritten history, no commit on either side - the point is recorded, because a point that is
+    written by mistake is visible and removable, and one never written leaves no trace.
+    """
+    commit = point.get("commit")
+    newest = max(doc["points"], key=lambda p: p.get("run_at") or "", default=None)
+    head = (newest or {}).get("commit")
+    if not commit or not head or commit == head:
+        return False
+    try:
+        done = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", commit, head],
+            cwd=ROOT, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
 def append(doc, point):
     """(added, why not): a point is recorded once per run and once per measurement."""
     key = str(point.get("run_id"))
@@ -194,6 +219,12 @@ def append(doc, point):
         for existing in doc["points"]:
             if measured(existing) == seen:
                 return False, "this commit, tree and these figures are already recorded"
+    if behind(doc, point):
+        return False, (
+            "%s is behind %s, the newest point recorded: a queued run that built an older "
+            "commit has no figure for the head" % (str(point.get("commit"))[:7],
+                                                   str(max(doc["points"], key=lambda p: p.get("run_at") or "").get("commit"))[:7])
+        )
     doc["points"].append(point)
     doc["points"].sort(key=lambda p: p.get("run_at") or "")
     return True, ""

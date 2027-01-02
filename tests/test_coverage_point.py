@@ -20,6 +20,63 @@ JACOCO = """<report name="t">
 </report>"""
 
 
+class Placement(unittest.TestCase):
+    """A point for a commit the history has already overtaken is not recorded."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.first = self.commit("one")
+        self.second = self.commit("two")
+        self.real_root = recorder.ROOT
+        recorder.ROOT = self.dir
+        self.addCleanup(setattr, recorder, "ROOT", self.real_root)
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, capture_output=True,
+                              text=True, check=True).stdout.strip()
+
+    def commit(self, name):
+        with open(os.path.join(self.dir, name), "w", encoding="utf-8") as fh:
+            fh.write(name)
+        self.git("add", name)
+        self.git("commit", "-q", "-m", name)
+        return self.git("rev-parse", "HEAD")
+
+    def doc(self, commit, run_id="1", run_at="2027-01-02T09:00:00Z"):
+        return {"started": "2027-01-01", "points": [{"run_id": run_id, "run_at": run_at,
+                                                     "commit": commit, "lines": 90.0}]}
+
+    def point(self, commit, run_id="2", run_at="2027-01-02T10:00:00Z"):
+        return {"run_id": run_id, "run_at": run_at, "commit": commit, "lines": 91.0}
+
+    def test_a_point_behind_the_newest_recorded_commit_is_not_recorded(self):
+        added, why = recorder.append(self.doc(self.second), self.point(self.first))
+        self.assertFalse(added)
+        self.assertIn("is behind", why)
+        self.assertIn(self.first[:7], why)
+        self.assertIn(self.second[:7], why)
+
+    def test_a_point_ahead_of_the_newest_recorded_commit_is_recorded(self):
+        added, why = recorder.append(self.doc(self.first), self.point(self.second))
+        self.assertTrue(added, why)
+
+    def test_a_point_for_the_same_commit_is_recorded(self):
+        added, why = recorder.append(self.doc(self.second), self.point(self.second))
+        self.assertTrue(added, why)
+
+    def test_a_point_with_no_commit_is_recorded(self):
+        added, why = recorder.append(self.doc(self.second), self.point(None))
+        self.assertTrue(added, why)
+
+    def test_a_point_that_cannot_be_placed_is_recorded(self):
+        recorder.ROOT = self.dir + "-not-a-repository"
+        added, why = recorder.append(self.doc(self.second), self.point(self.first))
+        self.assertTrue(added, why)
+
+
 class Recorder(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
