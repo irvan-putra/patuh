@@ -93,7 +93,9 @@ class Ratchet(unittest.TestCase):
                  "lines": 100.0}]}]}, handle)
         code = ratchet.main(["--format", "jacoco", "--slice", "jacoco",
                              "--report", self.report(90, 10), "--history", path])
-        self.assertEqual(0, code)
+        # Not a pass: the history has a point and not one of them is comparable, so nothing is
+        # held and the step says so rather than reading green.
+        self.assertEqual(3, code)
 
     def test_a_best_figure_that_stops_counting_is_named_with_the_run_that_recorded_it(self):
         """A floor that comes down because a rule changed which points count is still a floor
@@ -169,9 +171,10 @@ class Ratchet(unittest.TestCase):
         with contextlib.redirect_stdout(captured):
             code = ratchet.main(["--format", "jacoco", "--slice", "jacoco",
                                  "--report", self.report(90, 10), "--history", path])
-        self.assertEqual(0, code)
+        self.assertEqual(3, code)
         self.assertIn("not comparable and set no floor", captured.getvalue())
         self.assertIn("no figures", captured.getvalue())
+        self.assertIn("NOT MEASURED", captured.getvalue())
 
     def test_a_missing_report_is_not_a_pass(self):
         self.assertEqual(ratchet.main(["--format", "jacoco", "--report", os.path.join(self.dir, "no.xml"),

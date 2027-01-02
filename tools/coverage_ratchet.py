@@ -480,6 +480,23 @@ def main(argv=None):
     except (OSError, ValueError) as exc:
         print("coverage ratchet: no readable history (%s), so nothing can be held" % exc, file=sys.stderr)
         return 2
+    if not entries and skipped:
+        # A history with points and no comparable one is not a pass: nothing is held, so nothing
+        # can be defended, and a green run here would be a guarantee that quietly is not there.
+        # The state names itself and clears the moment one point carries a source.
+        print("coverage ratchet: NOT MEASURED - %s has %d point(s) recorded and not one is "
+              "comparable, so no floor is held and the figures below are not being defended"
+              % (slice_name, len(entries) + len(skipped)))
+        for line in skipped_note(skipped, slice_name):
+            print(line)
+        for measure, value, point, entry in dropped_bests(skipped, best):
+            print("coverage ratchet: %s is not held to %.2f, the best it has ever recorded - run "
+                  "%s on %s names %s, so it sets no floor; no floor is left for it"
+                  % (measure, value, point.get("run_id"),
+                     (point.get("run_at") or "a day it did not record")[:10],
+                     why_skipped(point, entry)))
+        print("coverage ratchet: this is not a pass. It clears when a point names its source.")
+        return 3
     if args.totals:
         missing = [m for m in best if m not in current]
         if missing:
