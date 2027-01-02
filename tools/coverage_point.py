@@ -21,9 +21,18 @@ run unable to chain (sahut, 31 December 2026):
 Run id and time come from GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT when the script
 runs in Actions; outside Actions they come from --run-id and --now, so a local
 run can be recorded honestly instead of pretending to be a workflow.
+
+Every point records the scope it was measured in, coverage-gate unless the caller
+names another. A point naming no scope sets no floor and is skipped by the ratchet,
+so the scope is written rather than left to a flag a caller may forget. A point also
+records the hash of the paths this run measured when the caller passes --source-path,
+and that hash is what makes two points comparable for the tolerance: without it the
+point still sets a floor, but no tolerance is read from it and it is not counted as
+evidence of how far the measurement moves by itself.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import math
 import os
@@ -32,8 +41,40 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+# The repository this point belongs to. The script is fetched from patuh and run from a temporary
+# directory, so its own location says nothing about the repository it is recording; COVERAGE_ROOT
+# names it, and a run inside a checkout falls back to the directory above this file.
+ROOT = os.path.abspath(os.environ.get("COVERAGE_ROOT") or os.path.dirname(HERE))
 DEFAULT = os.path.join(ROOT, "coverage-history.json")
+
+
+def source_hash(commit, paths):
+    """The hash of the code this measurement covers: the tree at each measured path, combined.
+
+    Two points are comparable for noise when they measured the same code, and the whole-repo tree
+    is not that: a docs commit or a record commit moves the tree without touching a line the
+    coverage tool measured. So a point carries the hash of the paths its measurement actually read.
+    One path is its git tree hash; several are combined in a stable order, which is one
+    implementation rather than a special case.
+
+    Returns None when the commit or a path cannot be resolved. A point with no source is not
+    comparable: the ratchet gives it no tolerance and reads no tolerance from it, though it can
+    still set a floor, because a floor is the best figure recorded and needs no comparison.
+    """
+    if not commit or not paths:
+        return None
+    resolved = []
+    for path in sorted(set(paths)):
+        try:
+            done = subprocess.run(["git", "rev-parse", "%s:%s" % (commit, path)], cwd=ROOT,
+                                  capture_output=True, text=True, check=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        resolved.append((path, done.stdout.strip()))
+    if len(resolved) == 1:
+        return resolved[0][1]
+    joined = "\n".join("%s %s" % (path, sha) for path, sha in resolved)
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
 def parse_jacoco(xml):
@@ -194,6 +235,15 @@ def main(argv=None):
         "more than one repository's points, which is the case for patuh itself: its own "
         "coverage-history.json is also the aggregate every other repository is read into.",
     )
+    ap.add_argument("--scope", default="coverage-gate",
+                    help="the scope these figures were measured in (default: coverage-gate). Every "
+                         "point records one: a point naming no scope sets no floor, and a flag a "
+                         "caller may forget is how two shapes of the same history started")
+    ap.add_argument("--source-path", action="append", default=[],
+                    help="a path this measurement covers, relative to the repository root. Repeat "
+                         "for several. The point records the hash of these paths at the commit, "
+                         "which is what makes two points comparable for the tolerance; without it "
+                         "the point still sets a floor but no tolerance is read from it")
     ap.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID"))
     ap.add_argument("--commit", default=None, help="the commit this measurement belongs to "
                     "(default: GITHUB_SHA)")
@@ -235,6 +285,10 @@ def main(argv=None):
         point["tree"] = tree
     if args.repo:
         point["repo"] = args.repo
+    point["scope"] = args.scope or "coverage-gate"
+    source = source_hash(commit, args.source_path)
+    if source:
+        point["source"] = source
     added, why = append(doc, point)
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)
