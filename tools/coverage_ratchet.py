@@ -397,9 +397,10 @@ def tolerance_sources(history, slice_name, scope=None):
                                            scope or "coverage-gate")
     at_source = {}
     for point, entry in entries:
+        # Every entry here came through comparable(), which is the one place that decides what is
+        # comparable and puts anything without a source in skipped. A second guard here would be a
+        # second rule for the same fact, and it could never fire (main, 2 January 2027).
         source = entry.get("source") or point.get("source")
-        if not source:
-            continue
         for measure in MEASURES:
             value = entry.get(measure)
             if isinstance(value, (int, float)):
