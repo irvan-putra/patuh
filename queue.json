@@ -79,7 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 363
+   "runs": 361
   },
   {
    "cause": "the pin check",
@@ -151,7 +151,7 @@
     "fantasi",
     "sahut"
    ],
-   "runs": 26
+   "runs": 25
   },
   {
    "cause": "the local checks",
@@ -179,22 +179,6 @@
     "tampung"
    ],
    "runs": 19
-  },
-  {
-   "cause": "the linter",
-   "newest": {
-    "finished_at": "2027-01-02T03:18:01Z",
-    "repo": "cetakan",
-    "run": 230,
-    "step": "actionlint",
-    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53240844083",
-    "workflow": "Code checks"
-   },
-   "note": "the lint check failed",
-   "repos": [
-    "cetakan"
-   ],
-   "runs": 12
   },
   {
    "cause": "the tests",
@@ -231,6 +215,22 @@
     "denyut",
     "jumpa",
     "tengok"
+   ],
+   "runs": 10
+  },
+  {
+   "cause": "the linter",
+   "newest": {
+    "finished_at": "2027-01-02T03:18:01Z",
+    "repo": "cetakan",
+    "run": 230,
+    "step": "actionlint",
+    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53240844083",
+    "workflow": "Code checks"
+   },
+   "note": "the lint check failed",
+   "repos": [
+    "cetakan"
    ],
    "runs": 10
   },
@@ -1538,7 +1538,7 @@
    ]
   }
  },
- "collected_at": "2027-01-02T04:06:28Z",
+ "collected_at": "2027-01-02T04:51:59Z",
  "failures": [
   {
    "branch": "main",
@@ -7875,107 +7875,44 @@
    "run": 214,
    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53090826702",
    "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T04:40:22Z",
-   "id": 53089314488,
-   "repo": "pantau",
-   "run": 59,
-   "url": "https://github.com/irvan-putra/pantau/actions/runs/53089314488",
-   "workflow": "Coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T04:39:52Z",
-   "id": 53089555772,
-   "repo": "cetakan",
-   "run": 213,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53089555772",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T04:36:03Z",
-   "id": 53089104252,
-   "repo": "cetakan",
-   "run": 212,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53089104252",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T04:26:40Z",
-   "id": 53087956635,
-   "repo": "sahut",
-   "run": 206,
-   "url": "https://github.com/irvan-putra/sahut/actions/runs/53087956635",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T04:13:11Z",
-   "id": 53086890513,
-   "repo": "tuju",
-   "run": 272,
-   "url": "https://github.com/irvan-putra/tuju/actions/runs/53086890513",
-   "workflow": "patuh consistency gate"
   }
  ],
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 5,
+  "in_use": 3,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 2.3,
-    "jobs_running": 3,
+    "elapsed_minutes": 4.5,
+    "jobs_running": 2,
     "jobs_total": 12,
     "repo": "bendang",
-    "run": 2017,
+    "run": 2019,
     "workflow": "Code checks"
    },
    {
-    "elapsed_minutes": 42.1,
+    "elapsed_minutes": 41.4,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 187,
+    "run": 204,
     "workflow": "queue snapshot"
-   },
-   {
-    "elapsed_minutes": 2.3,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "bendang",
-    "run": 52,
-    "workflow": "Parity"
    }
   ]
  },
  "queued": [
   {
-   "behind": "run 187 of the same workflow, 42 minutes in",
+   "behind": "run 204 of the same workflow, 41 minutes in",
    "branch": "main",
-   "created_at": "2027-01-02T03:54:45Z",
+   "created_at": "2027-01-02T04:15:06Z",
    "event": "workflow_run",
    "reason": "same workflow",
    "repo": "patuh",
-   "run": 203,
+   "run": 205,
    "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53244805708",
-   "waiting_minutes": 11.7,
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53246865703",
+   "waiting_minutes": 36.9,
    "workflow": "queue snapshot"
   }
  ],
@@ -7988,47 +7925,35 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.1,
+   "elapsed_minutes": 41.4,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 187,
-   "started_at": "2027-01-02T03:24:24Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53241703508",
+   "run": 204,
+   "started_at": "2027-01-02T04:10:38Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53246409108",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 2.3,
+   "elapsed_minutes": 4.5,
    "event": "push",
-   "jobs_running": 3,
+   "jobs_running": 2,
    "jobs_total": 12,
    "repo": "bendang",
-   "run": 2017,
-   "started_at": "2027-01-02T04:04:08Z",
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/53245741118",
+   "run": 2019,
+   "started_at": "2027-01-02T04:47:27Z",
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53250145698",
    "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 2.3,
-   "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "bendang",
-   "run": 52,
-   "started_at": "2027-01-02T04:04:08Z",
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/53245741108",
-   "workflow": "Parity"
   }
  ],
  "summary": {
   "failure_repos": 85,
-  "failures": 581,
-  "in_use": 5,
+  "failures": 576,
+  "in_use": 3,
   "limit": 20,
   "queued": 1,
-  "running": 3
+  "running": 2
  }
 }
