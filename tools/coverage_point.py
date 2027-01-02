@@ -202,6 +202,24 @@ def head_commit():
     return done.stdout.strip() or None
 
 
+def tree_of(commit):
+    """The tree of the commit a point names, or None when it cannot be read.
+
+    A retry can leave the checkout somewhere else - jin's record script resets the branch to the
+    remote's head and runs the recorder again - so the tree has to come from the commit the point
+    names rather than from whatever HEAD happens to be (2026-01-02: a point named 1e2f2b0 with the
+    tree of the record commit the reset moved to).
+    """
+    if not commit:
+        return None
+    try:
+        done = subprocess.run(["git", "rev-parse", "%s^{tree}" % commit], cwd=ROOT,
+                              capture_output=True, text=True, check=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def placement(doc, point, token=None, repo=None, api_url="https://api.github.com"):
     """(verdict, note): where this point belongs against the newest one already recorded.
 
@@ -362,7 +380,7 @@ def main(argv=None):
     github_sha = os.environ.get("GITHUB_SHA")
     if github_sha and github_sha != commit:
         point["github_sha"] = github_sha
-    tree = args.tree or head_tree()
+    tree = args.tree or tree_of(commit) or head_tree()
     if tree:
         point["tree"] = tree
     if args.repo:

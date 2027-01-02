@@ -147,6 +147,15 @@ class SourceAndTree(unittest.TestCase):
         with mock.patch.object(cp.subprocess, "run", return_value=done(0, "\n")):
             self.assertIsNone(cp.head_commit())
 
+    def test_the_tree_is_the_named_commits_own_tree(self):
+        with mock.patch.object(cp.subprocess, "run", return_value=done(0, "abc123\n")):
+            self.assertEqual(cp.tree_of("1e2f2b0"), "abc123")
+
+    def test_a_tree_that_cannot_be_read_is_none(self):
+        self.assertIsNone(cp.tree_of(None))
+        with mock.patch.object(cp.subprocess, "run", side_effect=OSError("no git")):
+            self.assertIsNone(cp.tree_of("1e2f2b0"))
+
     def test_a_point_with_no_commit_or_no_path_has_no_source(self):
         self.assertIsNone(cp.source_hash(None, ["a"]))
         self.assertIsNone(cp.source_hash("c", []))
@@ -336,6 +345,17 @@ class CommandLine(unittest.TestCase):
         self.run_main(["--jacoco", jacoco, "--history", self.history, "--run-id", "8",
                        "--commit", "abd", "--tree", "t", "--repo", "irvan-putra/patuh"])
         self.assertEqual(self.recorded()["points"][1]["repo"], "irvan-putra/patuh")
+
+    def test_the_tree_comes_from_the_named_commit_not_from_the_checkout(self):
+        """jin's retry resets HEAD to the remote head and runs the recorder again: the point named
+        its run's commit and the record commit's tree until the tree came from the commit."""
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "head_commit", return_value="named"), \
+                mock.patch.object(cp, "tree_of", return_value="tree-of-named"), \
+                mock.patch.object(cp, "head_tree", return_value="tree-of-head"):
+            self.run_main(["--jacoco", jacoco, "--history", self.history, "--run-id", "7",
+                           "--commit", "named"])
+        self.assertEqual(self.recorded()["points"][0]["tree"], "tree-of-named")
 
     def test_a_point_with_no_tree_and_no_source_is_still_recorded(self):
         jacoco = self.write("jacoco.xml", JACOCO)
