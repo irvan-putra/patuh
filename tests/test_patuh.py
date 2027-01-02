@@ -11660,6 +11660,37 @@ class QueuePageTests(unittest.TestCase):
         self.assertNotIn("cannot run", self.mod.classify([])[1])
         self.assertEqual("other: something new", self.mod.classify(["something new"])[0])
 
+    def test_a_run_that_held_no_floor_is_its_own_cause_and_not_a_failure(self):
+        """The ratchet exits 3 on purpose when its history has no comparable point. Counting that
+        as a real failure is what makes a red stop meaning anything, so it is classified apart,
+        from the annotation title the step leaves rather than from its log."""
+        cause, note, step = self.mod.classify(
+            ["Coverage ratchet"], ["coverage ratchet NOT MEASURED"])
+        self.assertEqual("not measured", cause)
+        self.assertIn("no floor", note)
+        self.assertIn("nothing was being defended", note)
+        self.assertEqual("Coverage ratchet", step)
+        # Any other title, or none at all, leaves the ordinary reading alone.
+        self.assertEqual("the coverage gate",
+                         self.mod.classify(["Coverage gate"], ["some other annotation"])[0])
+        self.assertEqual("the coverage gate", self.mod.classify(["Coverage gate"], None)[0])
+
+    def test_the_annotation_is_read_only_for_the_pairs_that_can_carry_one(self):
+        """The titles cost a jobs read and a read per failed job, so they are read where the
+        question is: a pair whose failing step is the coverage gate or the ratchet."""
+        reads = []
+
+        def get(url):
+            reads.append(url)
+            if "/jobs" in url:
+                return {"jobs": [{"conclusion": "failure", "check_run_url": "https://api/check-runs/1",
+                                  "steps": [{"name": "Coverage ratchet", "conclusion": "failure"}]}]}
+            return [{"title": "coverage ratchet NOT MEASURED"}]
+
+        titles = self.mod.annotation_titles("irvan-putra", "x", 7, get)
+        self.assertEqual(["coverage ratchet NOT MEASURED"], titles)
+        self.assertEqual(2, len(reads), "one jobs read and one annotations read")
+
     def test_the_step_shown_under_a_cause_is_the_step_that_produced_it(self):
         # kokok run 52995300149 failed at a test and then at "Keep the unit test report", and the
         # page showed the test under the report's cause. The two have to be the same step.

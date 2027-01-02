@@ -602,7 +602,43 @@ FAMILIES = (
 )
 
 
-def classify(steps):
+NOT_MEASURED_TITLE = "coverage ratchet NOT MEASURED"
+
+
+def annotation_titles(owner, repo, run_id, get, sleep=time.sleep, attempts=3):
+    """The annotation titles a run's failed jobs carry, or None when they cannot be read.
+
+    A step that fails with `::error title=...::` leaves a title that is a summary in its own
+    right, and the queue reads it rather than fetching an artifact or grepping a step's log: a
+    log line that is reworded stops matching and nothing says so, while a title is data. One jobs
+    read, then one read per failed job, and only for the pairs whose failing step is the coverage
+    ratchet or gate - the cost is paid where the question is.
+    """
+    doc = None
+    for attempt in range(1, attempts + 1):
+        try:
+            doc = get(jobs_url(owner, repo, run_id))
+            break
+        except (urllib.error.URLError, OSError, ValueError):
+            if attempt == attempts:
+                return None
+            sleep(2.0 * attempt)
+    titles = []
+    for job in doc.get("jobs") or []:
+        if job.get("conclusion") not in ("failure", "timed_out"):
+            continue
+        url = job.get("check_run_url")
+        if not url:
+            continue
+        try:
+            for found in get(url + "/annotations") or []:
+                titles.append(found.get("title") or "")
+        except (urllib.error.URLError, OSError, ValueError):
+            return None
+    return titles
+
+
+def classify(steps, titles=None):
     """(cause, what it is) from the failing step names of one run.
 
     The named causes come first, then the kind of work the step is, and only then the step's own
@@ -617,6 +653,13 @@ def classify(steps):
         return ("no failing step recorded",
                 "no job in the run failed: most often every job was cancelled by its own "
                 "concurrency group when a newer run superseded it", "")
+    if titles and any(t.startswith(NOT_MEASURED_TITLE) for t in titles):
+        # The step exited 3 on purpose: the history has points and not one of them is comparable,
+        # so no floor is held. That is a state to fix by naming a source, not a run that broke,
+        # and counting it as a failure is what makes a red stop meaning anything.
+        return ("not measured",
+                "the coverage ratchet held no floor: no point in this repository's history names "
+                "the code it measured, so nothing was being defended", steps[0])
     # The earliest failing step decides, and the cause names that step. A later failure is usually
     # a consequence: kokok run 52995300149 failed at "cold-start public-key regression in a fresh
     # worker" and then at "Keep the unit test report" only because there was no report to keep, and
@@ -677,12 +720,16 @@ def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sl
         if pause and reads > 1:
             sleep(pause)
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
+        titles = None
+        if steps and any("coverage" in (name or "").lower() or "ratchet" in (name or "").lower()
+                         for name in steps):
+            titles = annotation_titles(owner, failure["repo"], failure.get("id"), get)
         if steps is None and old and old.get("run") == failure.get("id"):
             # The read failed, which says nothing about the run: keep the steps the last snapshot
             # had for the same run rather than replacing them with "unread".
             classified[key] = old
             continue
-        classified[key] = {"run": failure.get("id"), "steps": steps}
+        classified[key] = {"run": failure.get("id"), "steps": steps, "titles": titles}
     return classified
 
 
@@ -702,7 +749,7 @@ def summarise_causes(failures, classified):
                                     "this run's jobs could not be read, so its cause is unknown",
                                     "")
         else:
-            cause, note, matched = classify(steps)
+            cause, note, matched = classify(steps, entry.get("titles"))
         row = rows.setdefault(cause, {"cause": cause, "note": note,
                                       "runs": 0, "repos": set(), "newest": None})
         row["runs"] += 1
