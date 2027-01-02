@@ -115,6 +115,26 @@ class Ratchet(unittest.TestCase):
         self.assertIn("NOT MEASURED", written)
         self.assertIn("no floor is held", written)
 
+    def test_a_not_measured_run_emits_an_annotation_the_queue_can_classify(self):
+        """In Actions the run also prints an error annotation with its own title, so the queue
+        reads a summary line rather than fetching an artifact or grepping a log."""
+        path = os.path.join(self.dir, "ann.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"points": [{"run_id": "1", "slices": [
+                {"slice": "jacoco", "statements": 95.0, "branches": 100.0, "functions": 100.0,
+                 "lines": 100.0}]}]}, handle)
+        captured = io.StringIO()
+        os.environ["GITHUB_ACTIONS"] = "true"
+        try:
+            with contextlib.redirect_stdout(captured):
+                code = ratchet.main(["--format", "jacoco", "--slice", "jacoco",
+                                     "--report", self.report(90, 10), "--history", path])
+        finally:
+            del os.environ["GITHUB_ACTIONS"]
+        self.assertEqual(3, code)
+        self.assertIn("::error title=coverage ratchet NOT MEASURED::", captured.getvalue())
+        self.assertIn("no floor is held for jacoco", captured.getvalue())
+
     def test_a_best_figure_that_stops_counting_is_named_with_the_run_that_recorded_it(self):
         """A floor that comes down because a rule changed which points count is still a floor
         coming down: the run names the figure it dropped, the run that recorded it, the day and

@@ -36,6 +36,7 @@ Exit codes: 0 every measure at or above its floor, 1 a measure fell below it,
 import argparse
 import json
 import math
+import os
 import sys
 
 import re
@@ -496,6 +497,11 @@ def main(argv=None):
                      (point.get("run_at") or "a day it did not record")[:10],
                      why_skipped(point, entry)))
         print("coverage ratchet: this is not a pass. It clears when a point names its source.")
+        if os.environ.get("GITHUB_ACTIONS"):
+            # The queue reads this line, not the log: an annotation with its own title is a
+            # summary the collector can classify without fetching an artifact or grepping a step.
+            print("::error title=coverage ratchet NOT MEASURED::no floor is held for %s: %d point(s) "
+                  "recorded and not one is comparable" % (slice_name, len(entries) + len(skipped)))
         if args.marker:
             # The same file the passing path writes, carrying the other state, so a reader can
             # tell a run that held nothing from a run that was never made: the collector reads
