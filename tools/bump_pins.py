@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Move every repo's pins of patuh's own files to patuh's current reviewed commit.
+"""Move every repo's pin of patuh's own release gate to the commit that carries today's gate.
 
-Two things a repository pins by full sha, moved here in one sweep:
+The release gate is pinned by full sha in every caller:
+`irvan-putra/patuh/.github/workflows/release-gate.yml@<full sha>`. The sha stays a full
+commit (a branch or tag can move under a workflow that holds a signing key), and it names
+the commit where release-gate.yml last changed, never patuh's HEAD: a coverage point
+landing on main does not change the gate, and a pin that follows HEAD churns on every one.
 
-- the release gate: `irvan-putra/patuh/.github/workflows/release-gate.yml@<full sha>`;
-- the coverage ratchet: `RATCHET_REF: <full sha>` in the workflow that fetches
-  `tools/coverage_ratchet.py` with ci/fetch-ratchet.sh.
+The coverage ratchet's `RATCHET_REF` is the other pin this tool once moved, and it is now
+left alone unless `--with-ratchet` is given, for the same reason: it names the commit where
+tools/coverage_ratchet.py last changed, not patuh's HEAD.
 
-Both stay full commit SHAs (a branch or tag can move under a workflow that holds a signing
-key, or under a file a gate is judged by). This script is the one controlled way to move
-all of them at once, so a version moves in one place rather than by hand in eight
-repositories.
+Every commit names the issue it answers: `--apply` refuses without `--issue N`.
 
-    python3 tools/bump_pins.py            # dry run: lists what would change
-    python3 tools/bump_pins.py --apply    # edits, commits as irvan-putra, pushes to main
+    python3 tools/bump_pins.py --issue 47                      # dry run: lists what would change
+    python3 tools/bump_pins.py --issue 47 --apply              # edits, commits as irvan-putra, pushes to main
+    python3 tools/bump_pins.py --issue 47 --to <sha> --apply   # move to a named commit instead of HEAD
 
 Needs `gh` and `git` with GH_TOKEN set (repo write on the owner's repos).
-Target = patuh's main HEAD. Refused unless the checker code HEAD would run (the commit named in
+Target = `--to <sha>`, or patuh's main HEAD when it is omitted. Refused unless the checker code HEAD would run (the commit named in
 release-gate.yml's own `ref:`) has the same patuh.py and conventions.json as HEAD (the registry is read live at run time); otherwise bump that inner ref in a patuh commit first. Repos that already use the
 target are left alone. Does not touch release assets, tags or app code.
 """
+import argparse
 import json
 import os
 import re
@@ -42,43 +45,67 @@ def gh(path):
     return json.loads(run("gh", "api", path))
 
 
-def bump(text, head):
-    """Move both pins in one workflow file. Returns (text, moved_gate, moved_ratchet)."""
+def bump(text, target, ratchet=False):
+    """Move the gate pin, and the ratchet pin only when asked.
+
+    Returns (text, moved_gate, moved_ratchet). The ratchet is off by default: its pin names
+    the commit where the ratchet last changed, and a sweep for the gate has no business
+    moving it.
+    """
     moved_gate = PIN.search(text) is not None
-    moved_ratchet = RATCHET.search(text) is not None
-    text = PIN.sub(lambda m: m.group(1) + head, text)
-    text = RATCHET.sub(lambda m: m.group(1) + head, text)
+    moved_ratchet = bool(ratchet) and RATCHET.search(text) is not None
+    text = PIN.sub(lambda m: m.group(1) + target, text)
+    if ratchet:
+        text = RATCHET.sub(lambda m: m.group(1) + target, text)
     return text, moved_gate, moved_ratchet
 
 
-def subject(head, moved_gate, moved_ratchet):
-    """The commit subject, saying which pin moved. A chore, so it passes the kind rule."""
+def subject(target, moved_gate, moved_ratchet, issue=None):
+    """The commit subject: which pin moved, and the issue it answers. A chore, so it passes the kind rule."""
     if moved_gate and moved_ratchet:
-        return "chore: move the patuh gate pin and RATCHET_REF to patuh %s" % head[:7]
-    if moved_ratchet:
-        return "chore: move RATCHET_REF to patuh %s" % head[:7]
-    return "chore: move the patuh gate pin to patuh %s" % head[:7]
+        line = "chore: move the patuh gate pin and RATCHET_REF to patuh %s" % target[:7]
+    elif moved_ratchet:
+        line = "chore: move RATCHET_REF to patuh %s" % target[:7]
+    else:
+        line = "chore: move the patuh gate pin to patuh %s" % target[:7]
+    return line + (" (#%d)" % issue if issue else "")
 
 
-def main():
-    apply = "--apply" in sys.argv
-    head = gh("repos/%s/commits/main" % PATUH)["sha"]
-    gate = run("gh", "api", "repos/%s/contents/.github/workflows/release-gate.yml?ref=%s" % (PATUH, head),
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Move every caller's release-gate pin to patuh's current gate.")
+    ap.add_argument("--apply", action="store_true",
+                    help="edit, commit and push; without it, list what would change")
+    ap.add_argument("--issue", type=int, default=None,
+                    help="the patuh issue this sweep answers; every commit names it, and --apply requires it")
+    ap.add_argument("--to", default=None,
+                    help="the patuh commit the pins move to (default: patuh's main HEAD). Name the commit where "
+                         "release-gate.yml last changed, not HEAD, or the pins churn on every coverage point")
+    ap.add_argument("--with-ratchet", action="store_true",
+                    help="also move RATCHET_REF; off by default, because that pin names the commit where "
+                         "tools/coverage_ratchet.py last changed")
+    args = ap.parse_args(argv)
+    if args.apply and not args.issue:
+        sys.exit("refused: --apply needs --issue N, because every commit names the issue it answers")
+    target = args.to or gh("repos/%s/commits/main" % PATUH)["sha"]
+    gate = run("gh", "api", "repos/%s/contents/.github/workflows/release-gate.yml?ref=%s" % (PATUH, target),
                "-H", "Accept: application/vnd.github.raw")
     inner = re.search(r"repository: irvan-putra/patuh, ref: ([0-9a-f]{40})", gate).group(1)
     for f in ("patuh.py", "conventions.json"):
         a = run("gh", "api", "repos/%s/contents/%s?ref=%s" % (PATUH, f, inner), "-H", "Accept: application/vnd.github.raw")
-        b = run("gh", "api", "repos/%s/contents/%s?ref=%s" % (PATUH, f, head), "-H", "Accept: application/vnd.github.raw")
+        b = run("gh", "api", "repos/%s/contents/%s?ref=%s" % (PATUH, f, target), "-H", "Accept: application/vnd.github.raw")
         if a != b:
-            sys.exit("refused: %s differs between the gate's inner ref %s and HEAD %s; bump the inner ref first" % (f, inner[:7], head[:7]))
-    # The ratchet a RATCHET_REF pin fetches has to exist at the commit the pin names, or the
-    # sweep would point eight workflows at a file that is not there.
-    try:
-        run("gh", "api", "repos/%s/contents/tools/coverage_ratchet.py?ref=%s" % (PATUH, head),
-            "-H", "Accept: application/vnd.github.raw")
-    except subprocess.CalledProcessError:
-        sys.exit("refused: tools/coverage_ratchet.py is not at %s, so RATCHET_REF cannot point there" % head[:7])
-    print("target pin: %s (checker code at %s, ratchet present)" % (head, inner[:7]))
+            sys.exit("refused: %s differs between the gate's inner ref %s and the target %s; bump the inner ref first"
+                     % (f, inner[:7], target[:7]))
+    if args.with_ratchet:
+        # The ratchet a RATCHET_REF pin fetches has to exist at the commit the pin names, or the
+        # sweep would point a workflow at a file that is not there.
+        try:
+            run("gh", "api", "repos/%s/contents/tools/coverage_ratchet.py?ref=%s" % (PATUH, target),
+                "-H", "Accept: application/vnd.github.raw")
+        except subprocess.CalledProcessError:
+            sys.exit("refused: tools/coverage_ratchet.py is not at %s, so RATCHET_REF cannot point there" % target[:7])
+    print("target pin: %s (checker code at %s%s)" % (target, inner[:7],
+                                                     ", ratchet present" if args.with_ratchet else ", ratchet pin left alone"))
     repos = [r["name"] for r in json.loads(run("gh", "repo", "list", OWNER, "--limit", "300", "--no-archived",
                                                "--json", "name"))]
     changed = []
@@ -97,21 +124,21 @@ def main():
                 if not fn.endswith((".yml", ".yaml")):
                     continue
                 s = open(p).read()
-                n, moved_gate, moved_ratchet = bump(s, head)
+                n, moved_gate, moved_ratchet = bump(s, target, args.with_ratchet)
                 if n != s:
                     edited.append(fn)
                     gate_moved = gate_moved or moved_gate
                     ratchet_moved = ratchet_moved or moved_ratchet
-                    if apply:
+                    if args.apply:
                         open(p, "w").write(n)
             if not edited:
                 continue
             print("%s: %s" % (name, ", ".join(edited)))
             changed.append(name)
-            if apply:
-                run("git", *AUTHOR, "commit", "-qam", subject(head, gate_moved, ratchet_moved), cwd=tmp + "/r")
+            if args.apply:
+                run("git", *AUTHOR, "commit", "-qam", subject(target, gate_moved, ratchet_moved, args.issue), cwd=tmp + "/r")
                 run("git", "push", "-q", "origin", "HEAD:main", cwd=tmp + "/r")
-    print("%s %d repos" % ("moved" if apply else "would move", len(changed)))
+    print("%s %d repos" % ("moved" if args.apply else "would move", len(changed)))
 
 
 if __name__ == "__main__":

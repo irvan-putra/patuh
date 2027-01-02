@@ -271,7 +271,7 @@ and after publishing. Pin it by full commit SHA, not a tag.
 ```yaml
 jobs:
   consistency:
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@5790e934361c918657a50a22633200ca3baeb5e3
     with:
       app: myapp
       published: false   # pre-publish gate on the exact tree being released
@@ -280,7 +280,7 @@ jobs:
     # ... build and sign the APK, upload it as an artifact named candidate-apk ...
   candidate-bytes:
     needs: build
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@5790e934361c918657a50a22633200ca3baeb5e3
     with:
       app: myapp
       published: false
@@ -290,7 +290,7 @@ jobs:
     # ... gh release create ...
   verify:
     needs: publish
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@bf8240db4905516bcbbb67c3d41798f4869d7fbe
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@5790e934361c918657a50a22633200ca3baeb5e3
     with:
       app: myapp
       published: true    # post-publish: verifies the live release + gallery

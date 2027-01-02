@@ -4083,11 +4083,12 @@ class CloneCommitMessagesTests(unittest.TestCase):
 
 
 class BumpPinsTests(unittest.TestCase):
-    """One sweep moves every pin a repository keeps of patuh's own files.
+    """One sweep moves every caller's pin of patuh's own release gate.
 
-    The release gate was the only one until 2027-01-02, when the coverage ratchet became a file
-    fetched at RATCHET_REF. Eight workflows say the pin "is moved by patuh's tools/bump_pins.py in
-    the same run that moves the guard pins", which was not true until this tool learned it.
+    The release gate was the only pin until 2027-01-02, when the coverage ratchet became a file
+    fetched at RATCHET_REF. On 2 January the sweep was told to leave RATCHET_REF alone: a pin
+    names the commit where the pinned thing last changed, and patuh records a coverage point on
+    most runs, so a pin that followed patuh's HEAD would churn every time.
     """
 
     HEAD = "18b01ec4bd64f8216ed91e663b3586d8a187b87b"
@@ -4100,17 +4101,31 @@ class BumpPinsTests(unittest.TestCase):
         from tools import bump_pins
         self.mod = bump_pins
 
-    def test_both_pins_move_in_one_file(self):
+    def test_both_pins_move_in_one_file_when_the_ratchet_is_asked_for(self):
         text = "RATCHET_REF: %s\nuses: %s%s\n" % (self.OLD, self.GATE, self.OLD)
-        new, gate, ratchet = self.mod.bump(text, self.HEAD)
+        new, gate, ratchet = self.mod.bump(text, self.HEAD, ratchet=True)
         self.assertEqual("RATCHET_REF: %s\nuses: %s%s\n" % (self.HEAD, self.GATE, self.HEAD), new)
         self.assertTrue(gate and ratchet)
 
+    def test_the_ratchet_is_left_alone_unless_it_is_asked_for(self):
+        """The gate sweep must not drag the ratchet pin with it (Irvan, 2027-01-02)."""
+        text = "RATCHET_REF: %s\nuses: %s%s\n" % (self.OLD, self.GATE, self.OLD)
+        new, gate, ratchet = self.mod.bump(text, self.HEAD)
+        self.assertEqual("RATCHET_REF: %s\nuses: %s%s\n" % (self.OLD, self.GATE, self.HEAD), new)
+        self.assertTrue(gate)
+        self.assertFalse(ratchet)
+
     def test_a_repository_with_only_the_ratchet_moves_only_that(self):
-        new, gate, ratchet = self.mod.bump("env:\n  RATCHET_REF: %s\n" % self.OLD, self.HEAD)
+        new, gate, ratchet = self.mod.bump("env:\n  RATCHET_REF: %s\n" % self.OLD, self.HEAD, ratchet=True)
         self.assertIn(self.HEAD, new)
         self.assertFalse(gate)
         self.assertTrue(ratchet)
+
+    def test_a_repository_with_only_the_ratchet_is_untouched_by_a_gate_sweep(self):
+        text = "env:\n  RATCHET_REF: %s\n" % self.OLD
+        new, gate, ratchet = self.mod.bump(text, self.HEAD)
+        self.assertEqual(text, new)
+        self.assertFalse(gate or ratchet)
 
     def test_a_file_with_no_pin_is_untouched(self):
         text = "name: whatever\n"
@@ -4127,6 +4142,23 @@ class BumpPinsTests(unittest.TestCase):
         self.assertEqual("chore: move the patuh gate pin to patuh 18b01ec", only_gate)
         for subject in (both, only_ratchet, only_gate):
             self.assertTrue(subject.startswith("chore: "), subject)
+
+    def test_the_subject_names_the_issue_the_sweep_answers(self):
+        """Every one of those commits names one existing issue, not sixty-two (Irvan, 2027-01-02)."""
+        self.assertEqual("chore: move the patuh gate pin to patuh 18b01ec (#47)",
+                         self.mod.subject(self.HEAD, True, False, 47))
+
+    def test_apply_without_an_issue_is_refused_before_anything_is_read(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.mod.main(["--apply"])
+        self.assertNotEqual(0, caught.exception.code)
+        self.assertIn("--issue", str(caught.exception.code))
+
+    def test_a_dry_run_needs_no_issue(self):
+        """The dry run only lists, so it must not demand the issue it would name."""
+        import inspect
+        source = inspect.getsource(self.mod.main)
+        self.assertIn("if args.apply and not args.issue", source)
 
 
 class InnerPinTests(unittest.TestCase):
