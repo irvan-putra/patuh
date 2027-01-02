@@ -3,12 +3,12 @@
   {
    "cause": "the coverage gate",
    "newest": {
-    "finished_at": "2027-01-02T13:42:07Z",
-    "repo": "tengok",
-    "run": 521,
-    "step": "Coverage gate",
-    "url": "https://github.com/irvan-putra/tengok/actions/runs/53304844265",
-    "workflow": "coverage gate"
+    "finished_at": "2027-01-02T19:29:28Z",
+    "repo": "unggun",
+    "run": 28,
+    "step": "Gate coverage at 100",
+    "url": "https://github.com/irvan-putra/unggun/actions/runs/53346529611",
+    "workflow": "unggun native ci"
    },
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, not more tests",
    "repos": [
@@ -79,7 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 96
+   "runs": 98
   },
   {
    "cause": "the coverage recorder",
@@ -106,6 +106,26 @@
    "runs": 13
   },
   {
+   "cause": "the tests",
+   "newest": {
+    "finished_at": "2027-01-02T19:32:02Z",
+    "repo": "semestanya",
+    "run": 112,
+    "step": "Unit tests under coverage",
+    "url": "https://github.com/irvan-putra/semestanya/actions/runs/53346538923",
+    "workflow": "coverage"
+   },
+   "note": "the test suite failed",
+   "repos": [
+    "kokok",
+    "sanggup",
+    "semestanya",
+    "tengok",
+    "tumbuh"
+   ],
+   "runs": 13
+  },
+  {
    "cause": "the pin check",
    "newest": {
     "finished_at": "2027-01-02T11:26:55Z",
@@ -120,25 +140,6 @@
     "patuh",
     "senyap",
     "tembung"
-   ],
-   "runs": 12
-  },
-  {
-   "cause": "the tests",
-   "newest": {
-    "finished_at": "2027-01-02T13:28:06Z",
-    "repo": "sanggup",
-    "run": 232,
-    "step": "Unit tests under coverage",
-    "url": "https://github.com/irvan-putra/sanggup/actions/runs/53303736242",
-    "workflow": "coverage"
-   },
-   "note": "the test suite failed",
-   "repos": [
-    "kokok",
-    "sanggup",
-    "tengok",
-    "tumbuh"
    ],
    "runs": 12
   },
@@ -162,11 +163,11 @@
   {
    "cause": "an emulator or device test",
    "newest": {
-    "finished_at": "2027-01-02T13:49:54Z",
+    "finished_at": "2027-01-02T19:25:44Z",
     "repo": "jumpa",
-    "run": 153,
+    "run": 154,
     "step": "Run the app on an emulator and capture screenshots",
-    "url": "https://github.com/irvan-putra/jumpa/actions/runs/53304531986",
+    "url": "https://github.com/irvan-putra/jumpa/actions/runs/53345654213",
     "workflow": "jumpa emulator smoke test (synthetic data)"
    },
    "note": "the test needs a device or emulator and failed there",
@@ -175,7 +176,7 @@
     "sambung",
     "tumbuh"
    ],
-   "runs": 6
+   "runs": 7
   },
   {
    "cause": "no failing step recorded",
@@ -476,7 +477,7 @@
    ]
   },
   "cabang|test": {
-   "run": 53304824888,
+   "run": 53345898289,
    "steps": [
     "Coverage gate"
    ],
@@ -621,7 +622,7 @@
    "titles": null
   },
   "jumpa|jumpa emulator smoke test (synthetic data)": {
-   "run": 53304531986,
+   "run": 53345654213,
    "steps": [
     "Run the app on an emulator and capture screenshots"
    ],
@@ -897,6 +898,23 @@
     "pre-publish source gate"
    ]
   },
+  "semestanya|coverage": {
+   "run": 53346538923,
+   "steps": [
+    "Unit tests under coverage",
+    "Coverage gate",
+    "The floor this repository holds",
+    "The floor was judged"
+   ],
+   "titles": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
   "semestanya|patuh consistency gate": {
    "run": 53221627909,
    "steps": [
@@ -1108,7 +1126,7 @@
    ]
   },
   "unggun|unggun native ci": {
-   "run": 53304822760,
+   "run": 53346529611,
    "steps": [
     "Gate coverage at 100"
    ],
@@ -1133,8 +1151,52 @@
    "titles": null
   }
  },
- "collected_at": "2027-01-02T19:16:30Z",
+ "collected_at": "2027-01-02T20:02:00Z",
  "failures": [
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T19:32:02Z",
+   "id": 53346538923,
+   "repo": "semestanya",
+   "run": 112,
+   "url": "https://github.com/irvan-putra/semestanya/actions/runs/53346538923",
+   "workflow": "coverage"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T19:29:28Z",
+   "id": 53346529611,
+   "repo": "unggun",
+   "run": 28,
+   "url": "https://github.com/irvan-putra/unggun/actions/runs/53346529611",
+   "workflow": "unggun native ci"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T19:25:44Z",
+   "id": 53345654213,
+   "repo": "jumpa",
+   "run": 154,
+   "url": "https://github.com/irvan-putra/jumpa/actions/runs/53345654213",
+   "workflow": "jumpa emulator smoke test (synthetic data)"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T19:24:27Z",
+   "id": 53345898289,
+   "repo": "cabang",
+   "run": 199,
+   "url": "https://github.com/irvan-putra/cabang/actions/runs/53345898289",
+   "workflow": "test"
+  },
   {
    "branch": "main",
    "conclusion": "failure",
@@ -2980,11 +3042,11 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.2,
+    "elapsed_minutes": 42.6,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 302,
+    "run": 303,
     "workflow": "queue snapshot"
    }
   ]
@@ -2999,20 +3061,20 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.2,
+   "elapsed_minutes": 42.6,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 302,
-   "started_at": "2027-01-02T18:34:16Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53340046892",
+   "run": 303,
+   "started_at": "2027-01-02T19:19:27Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53345480290",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 70,
-  "failures": 167,
+  "failures": 171,
   "in_use": 1,
   "limit": 20,
   "queued": 0,
