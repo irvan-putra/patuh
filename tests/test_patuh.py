@@ -4148,6 +4148,14 @@ class BumpPinsTests(unittest.TestCase):
         self.assertEqual("chore: move the patuh gate pin to patuh 18b01ec (#47)",
                          self.mod.subject(self.HEAD, True, False, 47))
 
+    def test_a_ratchet_only_sweep_leaves_the_gate_pin_where_it_is(self):
+        """A commit that changes the ratchet did not change the gate, so the gate pin stays."""
+        text = "RATCHET_REF: %s\nuses: %s%s\n" % (self.OLD, self.GATE, self.OLD)
+        new, gate, ratchet = self.mod.bump(text, self.HEAD, ratchet=True, gate=False)
+        self.assertEqual("RATCHET_REF: %s\nuses: %s%s\n" % (self.HEAD, self.GATE, self.OLD), new)
+        self.assertFalse(gate)
+        self.assertTrue(ratchet)
+
     def test_apply_without_an_issue_is_refused_before_anything_is_read(self):
         with self.assertRaises(SystemExit) as caught:
             self.mod.main(["--apply"])

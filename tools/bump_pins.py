@@ -45,16 +45,17 @@ def gh(path):
     return json.loads(run("gh", "api", path))
 
 
-def bump(text, target, ratchet=False):
+def bump(text, target, ratchet=False, gate=True):
     """Move the gate pin, and the ratchet pin only when asked.
 
     Returns (text, moved_gate, moved_ratchet). The ratchet is off by default: its pin names
     the commit where the ratchet last changed, and a sweep for the gate has no business
     moving it.
     """
-    moved_gate = PIN.search(text) is not None
+    moved_gate = bool(gate) and PIN.search(text) is not None
     moved_ratchet = bool(ratchet) and RATCHET.search(text) is not None
-    text = PIN.sub(lambda m: m.group(1) + target, text)
+    if gate:
+        text = PIN.sub(lambda m: m.group(1) + target, text)
     if ratchet:
         text = RATCHET.sub(lambda m: m.group(1) + target, text)
     return text, moved_gate, moved_ratchet
@@ -88,6 +89,9 @@ def main(argv=None):
     ap.add_argument("--with-ratchet", action="store_true",
                     help="also move RATCHET_REF; off by default, because that pin names the commit where "
                          "tools/coverage_ratchet.py last changed")
+    ap.add_argument("--ratchet-only", action="store_true",
+                    help="move RATCHET_REF and leave the release-gate pin alone, for a sweep whose target "
+                         "changed the ratchet but not the gate")
     args = ap.parse_args(argv)
     if args.apply and not args.issue:
         sys.exit("refused: --apply needs --issue N, because every commit names the issue it answers")
@@ -101,7 +105,8 @@ def main(argv=None):
         if a != b:
             sys.exit("refused: %s differs between the gate's inner ref %s and the target %s; bump the inner ref first"
                      % (f, inner[:7], target[:7]))
-    if args.with_ratchet:
+    ratchet = args.with_ratchet or args.ratchet_only
+    if ratchet:
         # The ratchet a RATCHET_REF pin fetches has to exist at the commit the pin names, or the
         # sweep would point a workflow at a file that is not there.
         try:
@@ -136,7 +141,9 @@ def main(argv=None):
                 if not fn.endswith((".yml", ".yaml")):
                     continue
                 s = open(p).read()
-                n, moved_gate, moved_ratchet = bump(s, target, args.with_ratchet)
+                n, moved_gate, moved_ratchet = bump(
+                    s, target, ratchet=ratchet, gate=not args.ratchet_only
+                )
                 if n != s:
                     edited.append(fn)
                     gate_moved = gate_moved or moved_gate
