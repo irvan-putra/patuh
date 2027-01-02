@@ -201,7 +201,10 @@ def placement(doc, point, token=None, repo=None, api_url="https://api.github.com
     the appender, which has no checkout of the commit, passes a token so it can ask the API.
     """
     commit = point.get("commit")
-    newest = max(doc["points"], key=lambda p: p.get("run_at") or "", default=None)
+    # The recorder holds the history document; the appender holds the list of points it has
+    # already accepted. One rule, so it takes either rather than making the caller wrap a list.
+    points = doc.get("points") if isinstance(doc, dict) else doc
+    newest = max(points or [], key=lambda p: p.get("run_at") or "", default=None)
     head = (newest or {}).get("commit")
     if not commit or not head or commit == head:
         return "ahead", ""

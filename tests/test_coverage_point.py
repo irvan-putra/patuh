@@ -71,6 +71,15 @@ class Placement(unittest.TestCase):
         added, why = recorder.append(self.doc(self.second), self.point(None))
         self.assertTrue(added, why)
 
+    def test_placement_takes_the_history_document_or_the_list_of_points(self):
+        """The recorder holds the document and the appender holds a list; one rule serves both."""
+        doc = {"points": [{"run_id": "2", "run_at": "2027-01-02T09:30:00Z", "commit": self.second}]}
+        as_doc, _ = recorder.placement(doc, self.point(self.first))
+        as_list, _ = recorder.placement(doc["points"], self.point(self.first))
+        self.assertEqual("behind", as_doc)
+        self.assertEqual("behind", as_list)
+        self.assertEqual("ahead", recorder.placement([], self.point(self.first))[0])
+
     def test_a_point_that_cannot_be_placed_is_recorded(self):
         recorder.ROOT = self.dir + "-not-a-repository"
         added, why = recorder.append(self.doc(self.second), self.point(self.first))
