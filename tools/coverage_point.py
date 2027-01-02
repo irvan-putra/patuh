@@ -186,6 +186,22 @@ def head_tree():
     return done.stdout.strip() or None
 
 
+def head_commit():
+    """The commit this checkout is at: the tree a measurement actually read.
+
+    GITHUB_SHA is not that commit. In a workflow_run-triggered workflow it is the default
+    branch's head while the job has checked out the run that triggered it, so a point built
+    from it names a commit whose tree it never saw - and the source hash cannot resolve its
+    paths at that commit, so the point silently carried none (kokok and jin, 2026-01-02).
+    """
+    try:
+        done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def placement(doc, point, token=None, repo=None, api_url="https://api.github.com"):
     """(verdict, note): where this point belongs against the newest one already recorded.
 
@@ -337,9 +353,15 @@ def main(argv=None):
 
     doc = load(args.history)
     point = dict(run_id=run_id, run_at=now, **counts)
-    commit = args.commit or os.environ.get("GITHUB_SHA")
+    # The point names the tree it measured: the checkout first, and GITHUB_SHA only when the
+    # checkout cannot be read. When the two differ, both are carried, so a reader can see that
+    # the run was told about one commit and measured another.
+    commit = args.commit or head_commit() or os.environ.get("GITHUB_SHA")
     if commit:
         point["commit"] = commit
+    github_sha = os.environ.get("GITHUB_SHA")
+    if github_sha and github_sha != commit:
+        point["github_sha"] = github_sha
     tree = args.tree or head_tree()
     if tree:
         point["tree"] = tree
@@ -349,6 +371,13 @@ def main(argv=None):
     source = source_hash(commit, args.source_path)
     if source:
         point["source"] = source
+    elif args.source_path:
+        # A point that cannot say what it measured is not comparable, and leaving the field off
+        # made two repositories look like they had never passed the flag (2026-01-02). Loud.
+        print("coverage_point: cannot resolve %s at commit %s, so this point would carry no "
+              "source and nothing was recorded"
+              % (", ".join(args.source_path), str(commit)[:7] or "(no commit)"), file=sys.stderr)
+        return 1
     added, why = append(doc, point)
     with open(args.history, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)

@@ -137,6 +137,16 @@ class SourceAndTree(unittest.TestCase):
         with mock.patch.object(cp.subprocess, "run", return_value=done(0, "abc\n")):
             self.assertEqual(cp.head_tree(), "abc")
 
+    def test_the_commit_is_the_one_the_checkout_is_at(self):
+        with mock.patch.object(cp.subprocess, "run", return_value=done(0, "abc\n")):
+            self.assertEqual(cp.head_commit(), "abc")
+
+    def test_the_checkout_names_no_commit_when_git_cannot_be_run_or_says_nothing(self):
+        with mock.patch.object(cp.subprocess, "run", side_effect=OSError("no git")):
+            self.assertIsNone(cp.head_commit())
+        with mock.patch.object(cp.subprocess, "run", return_value=done(0, "\n")):
+            self.assertIsNone(cp.head_commit())
+
     def test_a_point_with_no_commit_or_no_path_has_no_source(self):
         self.assertIsNone(cp.source_hash(None, ["a"]))
         self.assertIsNone(cp.source_hash("c", []))
@@ -338,11 +348,59 @@ class CommandLine(unittest.TestCase):
     def test_a_point_with_no_commit_is_recorded_without_one(self):
         jacoco = self.write("jacoco.xml", JACOCO)
         env = {k: v for k, v in os.environ.items() if k != "GITHUB_SHA"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.object(cp, "head_commit", return_value=None), \
+                mock.patch.dict(os.environ, env, clear=True):
             code, _, _ = self.run_main(["--jacoco", jacoco, "--history", self.history,
                                         "--run-id", "7", "--tree", "t"])
         self.assertEqual(code, 0)
         self.assertNotIn("commit", self.recorded()["points"][0])
+
+    def test_the_point_names_the_tree_it_measured_not_the_branch_head(self):
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "head_commit", return_value="measured"), \
+                mock.patch.dict(os.environ, {"GITHUB_SHA": "branchhead"}, clear=False):
+            code, _, _ = self.run_main(["--jacoco", jacoco, "--history", self.history,
+                                        "--run-id", "7", "--tree", "t"])
+        self.assertEqual(code, 0)
+        recorded = self.recorded()["points"][0]
+        self.assertEqual(recorded["commit"], "measured")
+        self.assertEqual(recorded["github_sha"], "branchhead")
+
+    def test_the_branch_head_is_not_carried_when_it_is_the_measured_commit(self):
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "head_commit", return_value="same"), \
+                mock.patch.dict(os.environ, {"GITHUB_SHA": "same"}, clear=False):
+            self.run_main(["--jacoco", jacoco, "--history", self.history, "--run-id", "7",
+                           "--tree", "t"])
+        self.assertNotIn("github_sha", self.recorded()["points"][0])
+
+    def test_the_branch_head_names_the_commit_when_the_checkout_cannot_be_read(self):
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "head_commit", return_value=None), \
+                mock.patch.dict(os.environ, {"GITHUB_SHA": "branchhead"}, clear=False):
+            self.run_main(["--jacoco", jacoco, "--history", self.history, "--run-id", "7",
+                           "--tree", "t"])
+        self.assertEqual(self.recorded()["points"][0]["commit"], "branchhead")
+
+    def test_an_explicit_commit_wins_and_the_branch_head_is_carried_beside_it(self):
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "head_commit", return_value="measured"), \
+                mock.patch.dict(os.environ, {"GITHUB_SHA": "branchhead"}, clear=False):
+            self.run_main(["--jacoco", jacoco, "--history", self.history, "--run-id", "7",
+                           "--commit", "named", "--tree", "t"])
+        recorded = self.recorded()["points"][0]
+        self.assertEqual((recorded["commit"], recorded["github_sha"]), ("named", "branchhead"))
+
+    def test_a_source_path_that_cannot_be_resolved_records_nothing_and_names_both(self):
+        jacoco = self.write("jacoco.xml", JACOCO)
+        with mock.patch.object(cp, "source_hash", return_value=None):
+            code, _, err = self.run_main(["--jacoco", jacoco, "--history", self.history,
+                                          "--run-id", "7", "--commit", "abc", "--tree", "t",
+                                          "--source-path", "app/src"])
+        self.assertEqual(code, 1)
+        self.assertIn("app/src", err)
+        self.assertIn("abc", err)
+        self.assertFalse(os.path.exists(self.history))
 
     def test_a_source_path_is_recorded_as_the_hash_of_that_path_at_the_commit(self):
         jacoco = self.write("jacoco.xml", JACOCO)

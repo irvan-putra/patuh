@@ -136,9 +136,18 @@ class Recorder(unittest.TestCase):
                             subprocess.run(["git", "rev-parse", "HEAD:tools"], cwd=recorder.ROOT,
                                            capture_output=True, text=True, check=True).stdout.strip())
 
-    def test_an_unresolvable_path_records_no_source_rather_than_a_wrong_one(self):
-        point = self.record("--commit", "0" * 40, "--source-path", "tools")
-        self.assertNotIn("source", point)
+    def test_an_unresolvable_path_records_nothing_rather_than_a_point_with_no_source(self):
+        """A point that cannot say what it measured is not comparable, and leaving the field off
+        made two repositories look like they had never passed the flag (main, 2026-01-02): the
+        recorder now refuses instead of writing a point the ratchet must skip."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = recorder.main(["--jacoco", self.report, "--history", self.history,
+                                  "--run-id", "1", "--commit", "0" * 40,
+                                  "--source-path", "tools"])
+        self.assertEqual(1, code)
+        self.assertIn("tools", err.getvalue())
+        self.assertFalse(os.path.exists(self.history))
 
     def test_coverage_root_names_the_repository_the_point_belongs_to(self):
         """The script is fetched from patuh and run from a temporary directory, so its own location
