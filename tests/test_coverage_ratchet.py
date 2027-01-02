@@ -488,3 +488,61 @@ class Resolution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Lcov(unittest.TestCase):
+    """The fourth format: an lcov tracefile, summed over its records, and loud when it cannot be read."""
+
+    FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "lcov.info")
+    TRUNCATED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                             "lcov-truncated.info")
+    EMPTY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "lcov-empty.info")
+
+    def read(self, path):
+        with open(path, encoding="utf-8") as handle:
+            return ratchet.lcov(handle.read())
+
+    def test_the_counts_are_summed_over_every_record(self):
+        counts = self.read(self.FIXTURE)
+        self.assertEqual(counts["lines"], (4, 5))
+        self.assertEqual(counts["branches"], (1, 2))
+        self.assertEqual(counts["functions"], (2, 3))
+        self.assertEqual(counts["statements"], counts["lines"])
+
+    def test_a_truncated_file_is_unreadable_rather_than_small(self):
+        with self.assertRaises(ValueError) as raised:
+            self.read(self.TRUNCATED)
+        self.assertIn("never reached end_of_record", str(raised.exception))
+
+    def test_a_file_with_no_records_is_unreadable_rather_than_zero(self):
+        with self.assertRaises(ValueError) as raised:
+            self.read(self.EMPTY)
+        self.assertIn("no records", str(raised.exception))
+
+    def test_the_ratchet_judges_an_lcov_report_against_the_floor(self):
+        import json as _json
+        import tempfile
+        directory = tempfile.mkdtemp()
+        history = os.path.join(directory, "coverage-history.json")
+        with open(history, "w", encoding="utf-8") as handle:
+            _json.dump({"points": [{"run_id": "1", "run_at": "2027-01-01T00:00:00Z",
+                                    "commit": "a", "tree": "t", "scope": "coverage-gate",
+                                    "source": "s", "lines": 80.0, "lines_total": 5,
+                                    "statements": 80.0, "statements_total": 5,
+                                    "branches": 50.0, "branches_total": 2,
+                                    "functions": 66.67, "functions_total": 3}]}, handle)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = ratchet.main(["--report", self.FIXTURE, "--format", "lcov",
+                                 "--slice", "coverage-gate", "--scope", "coverage-gate",
+                                 "--history", history])
+        self.assertEqual(0, code, out.getvalue())
+        self.assertIn("held to the best this slice has recorded", out.getvalue())
+
+    def test_an_unreadable_lcov_report_fails_the_step_rather_than_recording_zero(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ratchet.main(["--report", self.TRUNCATED, "--format", "lcov",
+                                 "--history", self.TRUNCATED])
+        self.assertEqual(2, code)
+        self.assertIn("no usable report", err.getvalue())

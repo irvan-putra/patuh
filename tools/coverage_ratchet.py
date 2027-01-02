@@ -177,6 +177,55 @@ def load_json(path):
         return json.load(handle)
 
 
+LCOV = {"lines": ("LH", "LF"), "branches": ("BRH", "BRF"), "functions": ("FNH", "FNF")}
+
+
+def lcov(text):
+    """An lcov tracefile, summed over its records.
+
+    A record that starts and never reaches end_of_record is an unreadable file, not a small
+    measurement, and so is a file with no records at all: both raise rather than report zero,
+    because a zero here would be a figure the ratchet would hold a repository to. lcov carries no
+    statement counter of its own, and the recorder names lines as statements for this format, so
+    the two agree about what the point says.
+    """
+    records = []
+    current = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("SF:"):
+            if current is not None:
+                raise ValueError("record %s never reached end_of_record" % current.get("SF"))
+            current = {"SF": line[3:]}
+        elif line == "end_of_record":
+            if current is None:
+                raise ValueError("end_of_record with no record open")
+            records.append(current)
+            current = None
+        elif current is not None and ":" in line:
+            key, value = line.split(":", 1)
+            if value.isdigit():
+                current[key] = int(value)
+    if current is not None:
+        raise ValueError("record %s never reached end_of_record" % current.get("SF"))
+    if not records:
+        raise ValueError("no records")
+    out = {}
+    for name, (hit_key, found_key) in LCOV.items():
+        hit = sum(record.get(hit_key, 0) for record in records)
+        found = sum(record.get(found_key, 0) for record in records)
+        if found:
+            out[name] = (hit, found)
+    if "lines" in out:
+        out.setdefault("statements", out["lines"])
+    return out
+
+
+def totals_lcov(path):
+    with open(path, encoding="utf-8") as handle:
+        return percentages(lcov(handle.read()))
+
+
 def totals_jacoco(path):
     """The figures this run is judged on, read by the one jacoco reader in this file."""
     return percentages(jacoco(path))
@@ -190,12 +239,14 @@ def totals_istanbul(path):
     return percentages(istanbul(load_json(path)))
 
 
-LOADERS = {"jacoco": totals_jacoco, "llvm-cov": totals_llvm_cov, "istanbul": totals_istanbul}
+LOADERS = {"jacoco": totals_jacoco, "lcov": totals_lcov, "llvm-cov": totals_llvm_cov,
+           "istanbul": totals_istanbul}
 
 # The same readers, returning the counts rather than the percentages: the ratchet needs the count
 # behind each figure to know what one unit of it is worth.
 COUNTERS = {
     "jacoco": lambda path: jacoco(path),
+    "lcov": lambda path: lcov(open(path, encoding="utf-8").read()),
     "llvm-cov": lambda path: llvm_cov(load_json(path)),
     "istanbul": lambda path: istanbul(load_json(path)),
 }

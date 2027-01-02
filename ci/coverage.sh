@@ -27,7 +27,8 @@ python3 -m coverage report --fail-under=100 --show-missing
 COVERAGE_FILE=.coverage.tools python3 -m coverage run --branch \
     --include='tools/coverage_point.py,tools/record_coverage_point.py' \
     -m pytest -q tests/test_coverage_point.py tests/test_coverage_point_cli.py \
-    tests/test_record_coverage_point.py tests/test_record_coverage_api.py
+    tests/test_record_coverage_point.py tests/test_record_coverage_api.py \
+    tests/test_coverage_ratchet.py tests/test_ratchet_dry_run.py
 COVERAGE_FILE=.coverage.tools python3 -m coverage report --fail-under=100 --show-missing \
     --include='tools/coverage_point.py,tools/record_coverage_point.py'
 
