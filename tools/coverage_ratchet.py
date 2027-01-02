@@ -35,6 +35,7 @@ Exit codes: 0 every measure at or above its floor, 1 a measure fell below it,
 
 import argparse
 import json
+import math
 import sys
 
 import re
@@ -63,6 +64,27 @@ def percentages(counts):
         if total:
             out[measure] = 100.0 * covered / total
     return out
+
+
+def resolution(total):
+    """What one unit of a measure is worth, in percentage points.
+
+    A tolerance is computed from counts, so it inherits their resolution: 0.41 points of a 1955-branch
+    run is eight branches, and a hundredth of a point is a fifth of one. An allowance claiming that
+    precision is not a measurement, so it is rounded up to the smallest step the counts can express.
+    Irvan, 2 January 2027: "a tolerance computed from counts of 1955 branches cannot claim a hundredth
+    of a percent of precision".
+    """
+    if not total or total <= 0:
+        return None
+    return 100.0 / float(total)
+
+
+def rounded_up(value, step):
+    """The smallest multiple of step at or above value. Rounding up only: an allowance never shrinks."""
+    if not step or step <= 0:
+        return value
+    return math.ceil(value / step - 1e-9) * step
 
 
 def jacoco_text(text):
@@ -168,6 +190,19 @@ def totals_istanbul(path):
 
 
 LOADERS = {"jacoco": totals_jacoco, "llvm-cov": totals_llvm_cov, "istanbul": totals_istanbul}
+
+# The same readers, returning the counts rather than the percentages: the ratchet needs the count
+# behind each figure to know what one unit of it is worth.
+COUNTERS = {
+    "jacoco": lambda path: jacoco(path),
+    "llvm-cov": lambda path: llvm_cov(load_json(path)),
+    "istanbul": lambda path: istanbul(load_json(path)),
+}
+
+
+def counts_totals(counts):
+    """{measure: total} from a reader's {measure: (covered, total)}."""
+    return {measure: pair[1] for measure, pair in counts.items() if pair and pair[1]}
 
 def load_totals(path):
     """(figures, scope): the measures a gate wrote with its --totals-json, and the scope it judged
@@ -334,12 +369,15 @@ def tolerances(history, slice_name):
     return {measure: found[0] for measure, found in tolerance_sources(history, slice_name).items()}
 
 
-def judge(current, best, noise):
+def judge(current, best, noise, totals=None):
     """One line per measure: the figure, its floor, and what the measurement's own noise allows.
 
     The floor only rises. A run above it raises it through the history, and a run below it that
     is inside the noise passes without lowering anything. A run further below than the noise can
     explain fails, and the line says by how much.
+
+    The allowance is the noise rounded up to one unit of the thing counted, and the line says so:
+    a tolerance read from 1955 branches is worth whole branches, not fractions of one.
     """
     rows = []
     short = []
@@ -352,14 +390,21 @@ def judge(current, best, noise):
             rows.append((measure, shown, None, "no floor recorded yet"))
             continue
         floor_shown = round(floor, 2)
-        allowed = round(noise.get(measure, 0.0), 2)
+        measured = noise.get(measure, 0.0)
+        total = (totals or {}).get(measure)
+        step = resolution(total)
+        allowed = round(rounded_up(measured, step), 2)
+        rounded = "%.2f measured, rounded up to one of %d" % (round(measured, 2), total) \
+            if step and allowed > round(measured, 2) else ""
         shortfall = round(floor_shown - shown, 2)
         if shortfall <= 0:
             state = "at or above"
         elif shortfall <= allowed:
-            state = "within the noise of it (%.2f allowed)" % allowed
+            state = ("within the noise of it (%.2f allowed: %s)" % (allowed, rounded) if rounded
+                     else "within the noise of it (%.2f allowed)" % allowed)
         else:
-            state = "BELOW by %.2f (noise %.2f)" % (shortfall, allowed)
+            state = ("BELOW by %.2f (%.2f allowed: %s)" % (shortfall, allowed, rounded) if rounded
+                     else "BELOW by %.2f (noise %.2f)" % (shortfall, allowed))
             short.append((measure, shown, floor_shown))
         rows.append((measure, shown, floor_shown, state))
     return rows, short
@@ -394,16 +439,23 @@ def main(argv=None):
         if not current:
             print("coverage ratchet: the totals carried no measure", file=sys.stderr)
             return 2
+        with open(args.totals, encoding="utf-8") as handle:
+            document = json.load(handle)
+        totals = {m: document.get("%s_total" % m) for m in MEASURES
+                  if isinstance(document.get("%s_total" % m), int)}
         slice_name = args.slice or "totals"
     else:
         try:
-            current = LOADERS[args.format](args.report)
+            counts = COUNTERS[args.format](args.report)
+            current = percentages(counts)
+            totals = counts_totals(counts)
         except (OSError, ValueError, ET.ParseError) as exc:
             print("coverage ratchet: no usable report (%s)" % exc, file=sys.stderr)
             return 2
         if not current:
             print("coverage ratchet: the report carried no figures", file=sys.stderr)
             return 2
+        totals = counts_totals(counts)
         slice_name = args.slice or args.format
         scope = args.scope
     # The scope of a figure here is the measurement the gate judges: the report a job parsed, held
@@ -452,11 +504,14 @@ def main(argv=None):
     for measure in MEASURES:
         if measure in sources:
             gap, tree, low, high = sources[measure]
-            print("  %-11s %5.2f  source %s  %.2f and %.2f" % (measure, round(gap, 2), tree, low, high))
+            step = resolution(totals.get(measure))
+            worth = ("   one of %d is %.2f" % (totals[measure], step)) if step else ""
+            print("  %-11s %5.2f  source %s  %.2f and %.2f%s"
+                  % (measure, round(gap, 2), tree, low, high, worth))
         else:
             print("  %-11s  0.00  no same-source pair, so nothing is allowed" % measure)
     print()
-    rows, short = judge(current, best, noise)
+    rows, short = judge(current, best, noise, totals)
     for measure, shown, floor_shown, state in rows:
         if floor_shown is None:
             print("  %-11s %6.2f%%   %s" % (measure, shown, state))

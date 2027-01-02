@@ -137,7 +137,9 @@ def replay(ratchet, document, path, scope="coverage-gate"):
             noise = {m: found[0] for m, found in
                      ratchet.tolerance_sources(path, slice_name, scope).items()}
             current = {m: entry[m] for m in MEASURES if isinstance(entry.get(m), (int, float))}
-            _rows, short = ratchet.judge(current, best, noise)
+            totals = {m: entry.get("%s_total" % m) for m in MEASURES
+                      if isinstance(entry.get("%s_total" % m), int)}
+            _rows, short = ratchet.judge(current, best, noise, totals)
             if short:
                 reds.append((point.get("run_id"), short))
                 for measure, shown, floor in short:

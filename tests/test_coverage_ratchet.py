@@ -416,6 +416,34 @@ class Tolerance(unittest.TestCase):
         self.assertEqual(1, ratchet.main(["--format", "jacoco", "--report", self.report,
                                           "--history", self.history, "--slice", "jacoco"]))
 
+class Resolution(unittest.TestCase):
+    """The allowance is the noise rounded up to one unit of the thing counted, and it says so."""
+
+    def test_one_unit_of_a_measure_is_a_hundredth_of_its_count(self):
+        self.assertAlmostEqual(ratchet.resolution(1955), 100.0 / 1955)
+        self.assertIsNone(ratchet.resolution(0))
+        self.assertIsNone(ratchet.resolution(None))
+
+    def test_rounding_up_never_shrinks_an_allowance(self):
+        self.assertAlmostEqual(ratchet.rounded_up(0.41, 100.0 / 1955), 0.4603, places=3)
+        self.assertAlmostEqual(ratchet.rounded_up(0.46, 100.0 / 1955), 0.4603, places=3)
+        self.assertEqual(ratchet.rounded_up(0.41, None), 0.41)
+
+    def test_a_shortfall_inside_one_unit_of_the_counts_passes_and_the_line_says_why(self):
+        """0.46 below a floor, 0.41 of measured noise, 1955 branches: the noise is worth whole
+        branches, so the allowance is 0.46 and the run passes - and the line names the count."""
+        current = {"branches": 72.58}
+        best = {"branches": 73.04}
+        noise = {"branches": 0.41}
+        rows, short = ratchet.judge(current, best, noise, {"branches": 1955})
+        self.assertEqual([], short)
+        self.assertIn("0.46 allowed: 0.41 measured, rounded up to one of 1955", rows[0][3])
+
+    def test_without_a_count_the_allowance_is_the_measured_noise_unchanged(self):
+        rows, short = ratchet.judge({"branches": 72.58}, {"branches": 73.04}, {"branches": 0.41})
+        self.assertEqual(1, len(short))
+        self.assertIn("BELOW by 0.46 (noise 0.41)", rows[0][3])
+
 
 if __name__ == "__main__":
     unittest.main()
