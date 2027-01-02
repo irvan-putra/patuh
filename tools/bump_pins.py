@@ -80,6 +80,11 @@ def main(argv=None):
     ap.add_argument("--to", default=None,
                     help="the patuh commit the pins move to (default: patuh's main HEAD). Name the commit where "
                          "release-gate.yml last changed, not HEAD, or the pins churn on every coverage point")
+    ap.add_argument("--repo", action="append", default=[],
+                    help="only these repositories (repeatable); the sweep is idempotent, so a run that ran out "
+                         "of time is continued by running it again on the rest")
+    ap.add_argument("--repos-file", default=None,
+                    help="read the repository names from this file, one per line, instead of asking GitHub for the list")
     ap.add_argument("--with-ratchet", action="store_true",
                     help="also move RATCHET_REF; off by default, because that pin names the commit where "
                          "tools/coverage_ratchet.py last changed")
@@ -106,8 +111,15 @@ def main(argv=None):
             sys.exit("refused: tools/coverage_ratchet.py is not at %s, so RATCHET_REF cannot point there" % target[:7])
     print("target pin: %s (checker code at %s%s)" % (target, inner[:7],
                                                      ", ratchet present" if args.with_ratchet else ", ratchet pin left alone"))
-    repos = [r["name"] for r in json.loads(run("gh", "repo", "list", OWNER, "--limit", "300", "--no-archived",
-                                               "--json", "name"))]
+    if args.repos_file:
+        with open(args.repos_file, encoding="utf-8") as f:
+            repos = [line.strip() for line in f if line.strip()]
+    else:
+        repos = [r["name"] for r in json.loads(run("gh", "repo", "list", OWNER, "--limit", "300", "--no-archived",
+                                                   "--json", "name"))]
+    if args.repo:
+        wanted = set(args.repo)
+        repos = [r for r in repos if r in wanted]
     changed = []
     for name in sorted(repos):
         if name == "patuh":
