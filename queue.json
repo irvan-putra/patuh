@@ -79,45 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 103
-  },
-  {
-   "cause": "the pin check",
-   "newest": {
-    "finished_at": "2027-01-02T11:26:55Z",
-    "repo": "patuh",
-    "run": 383,
-    "step": "every caller pins a canonical that carries HEAD's guard copies",
-    "url": "https://github.com/irvan-putra/patuh/actions/runs/53289547233",
-    "workflow": "gate pin"
-   },
-   "note": "a pinned reference does not match what it points at",
-   "repos": [
-    "patuh",
-    "senyap",
-    "tembung"
-   ],
-   "runs": 14
-  },
-  {
-   "cause": "the tests",
-   "newest": {
-    "finished_at": "2027-01-02T13:28:06Z",
-    "repo": "sanggup",
-    "run": 232,
-    "step": "Unit tests under coverage",
-    "url": "https://github.com/irvan-putra/sanggup/actions/runs/53303736242",
-    "workflow": "coverage"
-   },
-   "note": "the test suite failed",
-   "repos": [
-    "kokok",
-    "onda",
-    "sanggup",
-    "tengok",
-    "tumbuh"
-   ],
-   "runs": 14
+   "runs": 100
   },
   {
    "cause": "the coverage recorder",
@@ -142,6 +104,43 @@
     "tumbuh"
    ],
    "runs": 13
+  },
+  {
+   "cause": "the pin check",
+   "newest": {
+    "finished_at": "2027-01-02T11:26:55Z",
+    "repo": "patuh",
+    "run": 383,
+    "step": "every caller pins a canonical that carries HEAD's guard copies",
+    "url": "https://github.com/irvan-putra/patuh/actions/runs/53289547233",
+    "workflow": "gate pin"
+   },
+   "note": "a pinned reference does not match what it points at",
+   "repos": [
+    "patuh",
+    "senyap",
+    "tembung"
+   ],
+   "runs": 13
+  },
+  {
+   "cause": "the tests",
+   "newest": {
+    "finished_at": "2027-01-02T13:28:06Z",
+    "repo": "sanggup",
+    "run": 232,
+    "step": "Unit tests under coverage",
+    "url": "https://github.com/irvan-putra/sanggup/actions/runs/53303736242",
+    "workflow": "coverage"
+   },
+   "note": "the test suite failed",
+   "repos": [
+    "kokok",
+    "sanggup",
+    "tengok",
+    "tumbuh"
+   ],
+   "runs": 12
   },
   {
    "cause": "a combined check step",
@@ -666,12 +665,6 @@
    ],
    "titles": null
   },
-  "kemas|coverage gate": {
-   "run": 53168579495,
-   "steps": [
-    "Gate coverage at the recorded best"
-   ]
-  },
   "kemas|patuh consistency gate": {
    "run": 53221427411,
    "steps": [
@@ -780,18 +773,6 @@
     "pre-publish source gate"
    ]
   },
-  "onda|coverage": {
-   "run": 53169140409,
-   "steps": [
-    "Unit tests under coverage"
-   ]
-  },
-  "onda|coverage gate": {
-   "run": 53168212497,
-   "steps": [
-    "Gate coverage at the recorded best"
-   ]
-  },
   "onda|patuh consistency gate": {
    "run": 53221511831,
    "steps": [
@@ -855,12 +836,6 @@
    "run": 53221555124,
    "steps": [
     "pre-publish source gate"
-   ]
-  },
-  "saku|coverage gate": {
-   "run": 53168243371,
-   "steps": [
-    "Gate coverage at the recorded best"
    ]
   },
   "saku|patuh consistency gate": {
@@ -1165,7 +1140,7 @@
    "titles": null
   }
  },
- "collected_at": "2027-01-02T16:14:30Z",
+ "collected_at": "2027-01-02T17:00:00Z",
  "failures": [
   {
    "branch": "main",
@@ -3030,17 +3005,6 @@
    "branch": "main",
    "conclusion": "failure",
    "event": "push",
-   "finished_at": "2027-01-01T17:15:09Z",
-   "id": 53171010102,
-   "repo": "patuh",
-   "run": 360,
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53171010102",
-   "workflow": "gate pin"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
    "finished_at": "2027-01-01T17:15:08Z",
    "id": 53171574667,
    "repo": "patuh",
@@ -3080,61 +3044,6 @@
    "run": 85,
    "url": "https://github.com/irvan-putra/tangkai/actions/runs/53169418368",
    "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T16:55:57Z",
-   "id": 53169140409,
-   "repo": "onda",
-   "run": 71,
-   "url": "https://github.com/irvan-putra/onda/actions/runs/53169140409",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2027-01-01T16:51:12Z",
-   "id": 53168579495,
-   "repo": "kemas",
-   "run": 37,
-   "url": "https://github.com/irvan-putra/kemas/actions/runs/53168579495",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2027-01-01T16:47:04Z",
-   "id": 53168243371,
-   "repo": "saku",
-   "run": 35,
-   "url": "https://github.com/irvan-putra/saku/actions/runs/53168243371",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2027-01-01T16:46:50Z",
-   "id": 53168212497,
-   "repo": "onda",
-   "run": 36,
-   "url": "https://github.com/irvan-putra/onda/actions/runs/53168212497",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T16:46:34Z",
-   "id": 53168014124,
-   "repo": "onda",
-   "run": 70,
-   "url": "https://github.com/irvan-putra/onda/actions/runs/53168014124",
-   "workflow": "coverage"
   }
  ],
  "notes": [],
@@ -3144,11 +3053,11 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.2,
+    "elapsed_minutes": 42.1,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 297,
+    "run": 298,
     "workflow": "queue snapshot"
    }
   ]
@@ -3163,20 +3072,20 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.2,
+   "elapsed_minutes": 42.1,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 297,
-   "started_at": "2027-01-02T15:32:18Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53318064366",
+   "run": 298,
+   "started_at": "2027-01-02T16:17:55Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53323485766",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 70,
-  "failures": 179,
+  "failures": 173,
   "in_use": 1,
   "limit": 20,
   "queued": 0,
