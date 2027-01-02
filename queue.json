@@ -3,12 +3,12 @@
   {
    "cause": "the coverage gate",
    "newest": {
-    "finished_at": "2027-01-02T11:30:45Z",
-    "repo": "tengok",
-    "run": 520,
-    "step": "Coverage gate",
-    "url": "https://github.com/irvan-putra/tengok/actions/runs/53290719328",
-    "workflow": "coverage gate"
+    "finished_at": "2027-01-02T12:12:32Z",
+    "repo": "bendang",
+    "run": 2053,
+    "step": "Merge the coverage slices into one report, and run the gate over it",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53294555602",
+    "workflow": "Code checks"
    },
    "note": "the step that checks coverage failed: the figure the run measured is under the floor this repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, not more tests",
    "repos": [
@@ -16,6 +16,7 @@
     "anyam",
     "bakat",
     "bedah",
+    "bendang",
     "bidik",
     "bingkai",
     "buat",
@@ -78,7 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 247
+   "runs": 244
   },
   {
    "cause": "the pin check",
@@ -132,24 +133,6 @@
    "runs": 69
   },
   {
-   "cause": "a combined check step",
-   "newest": {
-    "finished_at": "2027-01-02T08:04:41Z",
-    "repo": "bendang",
-    "run": 2031,
-    "step": "Every check, in order",
-    "url": "https://github.com/irvan-putra/bendang/actions/runs/53268538956",
-    "workflow": "Code checks"
-   },
-   "note": "one step runs several checks together, so the run says the step failed rather than which check did",
-   "repos": [
-    "bendang",
-    "dinding",
-    "fantasi"
-   ],
-   "runs": 21
-  },
-  {
    "cause": "the coverage recorder",
    "newest": {
     "finished_at": "2027-01-02T10:32:55Z",
@@ -175,6 +158,23 @@
    "runs": 18
   },
   {
+   "cause": "a combined check step",
+   "newest": {
+    "finished_at": "2027-01-02T03:41:58Z",
+    "repo": "fantasi",
+    "run": 95,
+    "step": "Lint, format, duplication, types, coverage",
+    "url": "https://github.com/irvan-putra/fantasi/actions/runs/53243204586",
+    "workflow": "Code checks"
+   },
+   "note": "one step runs several checks together, so the run says the step failed rather than which check did",
+   "repos": [
+    "dinding",
+    "fantasi"
+   ],
+   "runs": 16
+  },
+  {
    "cause": "the tests",
    "newest": {
     "finished_at": "2027-01-02T10:31:26Z",
@@ -193,7 +193,7 @@
     "tengok",
     "tumbuh"
    ],
-   "runs": 16
+   "runs": 14
   },
   {
    "cause": "an emulator or device test",
@@ -212,7 +212,7 @@
     "tengok",
     "tumbuh"
    ],
-   "runs": 11
+   "runs": 9
   },
   {
    "cause": "the linter",
@@ -246,23 +246,6 @@
     "kaji"
    ],
    "runs": 7
-  },
-  {
-   "cause": "the unit-test report was not kept",
-   "newest": {
-    "finished_at": "2027-01-02T11:13:42Z",
-    "repo": "kokok",
-    "run": 39,
-    "step": "Keep the unit test report",
-    "url": "https://github.com/irvan-putra/kokok/actions/runs/53289298691",
-    "workflow": "coverage gate"
-   },
-   "note": "the tests, the gate and the record all passed; only the step that keeps the XML failed",
-   "repos": [
-    "dinding",
-    "kokok"
-   ],
-   "runs": 5
   },
   {
    "cause": "no failing step recorded",
@@ -299,6 +282,23 @@
    "runs": 4
   },
   {
+   "cause": "the unit-test report was not kept",
+   "newest": {
+    "finished_at": "2027-01-02T11:13:42Z",
+    "repo": "kokok",
+    "run": 39,
+    "step": "Keep the unit test report",
+    "url": "https://github.com/irvan-putra/kokok/actions/runs/53289298691",
+    "workflow": "coverage gate"
+   },
+   "note": "the tests, the gate and the record all passed; only the step that keeps the XML failed",
+   "repos": [
+    "dinding",
+    "kokok"
+   ],
+   "runs": 4
+  },
+  {
    "cause": "other: The floor this repository holds",
    "newest": {
     "finished_at": "2027-01-02T11:27:19Z",
@@ -331,6 +331,23 @@
     "kokok",
     "saku",
     "suguh"
+   ],
+   "runs": 3
+  },
+  {
+   "cause": "the identity guard",
+   "newest": {
+    "finished_at": "2027-01-02T12:22:47Z",
+    "repo": "bendang",
+    "run": 882,
+    "step": "The commits being pushed carry a recorded identity",
+    "url": "https://github.com/irvan-putra/bendang/actions/runs/53296775302",
+    "workflow": "patuh consistency gate"
+   },
+   "note": "a pushed commit carries an identity this repository does not record",
+   "repos": [
+    "ambang",
+    "bendang"
    ],
    "runs": 3
   },
@@ -379,22 +396,6 @@
    "note": "the fork's table of upstream differences failed",
    "repos": [
     "senyap"
-   ],
-   "runs": 2
-  },
-  {
-   "cause": "the identity guard",
-   "newest": {
-    "finished_at": "2027-01-01T13:41:05Z",
-    "repo": "ambang",
-    "run": 3,
-    "step": "The commits being pushed carry a recorded identity",
-    "url": "https://github.com/irvan-putra/ambang/actions/runs/53146495359",
-    "workflow": "identity guard"
-   },
-   "note": "a pushed commit carries an identity this repository does not record",
-   "repos": [
-    "ambang"
    ],
    "runs": 2
   },
@@ -515,9 +516,13 @@
    ]
   },
   "bendang|Code checks": {
-   "run": 53268538956,
+   "run": 53294555602,
    "steps": [
-    "Every check, in order"
+    "Merge the coverage slices into one report, and run the gate over it"
+   ],
+   "titles": [
+    "",
+    ""
    ]
   },
   "bendang|Parity": {
@@ -525,6 +530,14 @@
    "steps": [
     "Play the same games twice"
    ]
+  },
+  "bendang|patuh consistency gate": {
+   "run": 53296775302,
+   "steps": [
+    "The commits being pushed carry a recorded identity",
+    "pre-publish source gate"
+   ],
+   "titles": null
   },
   "bendang|record-coverage": {
    "run": 53261089836,
@@ -1465,8 +1478,30 @@
    ]
   }
  },
- "collected_at": "2027-01-02T11:41:30Z",
+ "collected_at": "2027-01-02T12:27:00Z",
  "failures": [
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T12:22:47Z",
+   "id": 53296775302,
+   "repo": "bendang",
+   "run": 882,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53296775302",
+   "workflow": "patuh consistency gate"
+  },
+  {
+   "branch": "main",
+   "conclusion": "failure",
+   "event": "push",
+   "finished_at": "2027-01-02T12:12:32Z",
+   "id": 53294555602,
+   "repo": "bendang",
+   "run": 2053,
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53294555602",
+   "workflow": "Code checks"
+  },
   {
    "branch": "main",
    "conclusion": "failure",
@@ -2048,17 +2083,6 @@
    "repo": "bendang",
    "run": 2025,
    "url": "https://github.com/irvan-putra/bendang/actions/runs/53259880564",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-02T05:30:44Z",
-   "id": 53253541226,
-   "repo": "bendang",
-   "run": 2021,
-   "url": "https://github.com/irvan-putra/bendang/actions/runs/53253541226",
    "workflow": "Code checks"
   },
   {
@@ -3314,17 +3338,6 @@
    "run": 359,
    "url": "https://github.com/irvan-putra/patuh/actions/runs/53167687708",
    "workflow": "gate pin"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_dispatch",
-   "finished_at": "2027-01-01T16:22:57Z",
-   "id": 53164358462,
-   "repo": "patuh",
-   "run": 134,
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53164358462",
-   "workflow": "patuh consistency check"
   },
   {
    "branch": "main",
@@ -6042,192 +6055,65 @@
    "run": 140,
    "url": "https://github.com/irvan-putra/cetakan/actions/runs/53138457870",
    "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:26:26Z",
-   "id": 53135581193,
-   "repo": "tengok",
-   "run": 327,
-   "url": "https://github.com/irvan-putra/tengok/actions/runs/53135581193",
-   "workflow": "tengok emulator smoke test (synthetic data)"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:25:49Z",
-   "id": 53135530313,
-   "repo": "dinding",
-   "run": 52,
-   "url": "https://github.com/irvan-putra/dinding/actions/runs/53135530313",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:20:47Z",
-   "id": 53135537490,
-   "repo": "fantasi",
-   "run": 85,
-   "url": "https://github.com/irvan-putra/fantasi/actions/runs/53135537490",
-   "workflow": "Code checks"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:17:10Z",
-   "id": 53135543186,
-   "repo": "jumpa",
-   "run": 140,
-   "url": "https://github.com/irvan-putra/jumpa/actions/runs/53135543186",
-   "workflow": "jumpa emulator smoke test (synthetic data)"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:16:56Z",
-   "id": 53135581374,
-   "repo": "tengok",
-   "run": 739,
-   "url": "https://github.com/irvan-putra/tengok/actions/runs/53135581374",
-   "workflow": "tengok qualification"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:14:27Z",
-   "id": 53135532157,
-   "repo": "denyut",
-   "run": 95,
-   "url": "https://github.com/irvan-putra/denyut/actions/runs/53135532157",
-   "workflow": "coverage-device"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:12:10Z",
-   "id": 53135577402,
-   "repo": "tangkai",
-   "run": 79,
-   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53135577402",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "workflow_run",
-   "finished_at": "2027-01-01T12:10:37Z",
-   "id": 53136479033,
-   "repo": "onda",
-   "run": 30,
-   "url": "https://github.com/irvan-putra/onda/actions/runs/53136479033",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:10:11Z",
-   "id": 53135484212,
-   "repo": "onda",
-   "run": 64,
-   "url": "https://github.com/irvan-putra/onda/actions/runs/53135484212",
-   "workflow": "coverage"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:10:08Z",
-   "id": 53135524472,
-   "repo": "cabang",
-   "run": 185,
-   "url": "https://github.com/irvan-putra/cabang/actions/runs/53135524472",
-   "workflow": "test"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:04:18Z",
-   "id": 53135530814,
-   "repo": "dinding",
-   "run": 8,
-   "url": "https://github.com/irvan-putra/dinding/actions/runs/53135530814",
-   "workflow": "Android build"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T12:00:56Z",
-   "id": 53135444698,
-   "repo": "cetakan",
-   "run": 138,
-   "url": "https://github.com/irvan-putra/cetakan/actions/runs/53135444698",
-   "workflow": "patuh consistency gate"
   }
  ],
  "notes": [],
  "owner": "irvan-putra",
  "pool": {
-  "in_use": 3,
+  "in_use": 4,
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 45.1,
+    "elapsed_minutes": 4.4,
+    "jobs_running": 2,
+    "jobs_total": 12,
+    "repo": "bendang",
+    "run": 2054,
+    "workflow": "Code checks"
+   },
+   {
+    "elapsed_minutes": 41.5,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 257,
+    "run": 279,
     "workflow": "queue snapshot"
    },
    {
-    "elapsed_minutes": 25.6,
-    "jobs_running": 1,
-    "jobs_total": 1,
-    "repo": "jin",
-    "run": 145,
-    "workflow": "coverage-device"
-   },
-   {
-    "elapsed_minutes": 15.0,
+    "elapsed_minutes": -0.0,
     "jobs_running": 1,
     "jobs_total": 2,
     "repo": "patuh",
-    "run": 519,
+    "run": 520,
     "workflow": "patuh report page"
-   },
-   {
-    "elapsed_minutes": 15.6,
-    "jobs_running": 0,
-    "jobs_total": 1,
-    "repo": "tengok",
-    "run": 338,
-    "workflow": "tengok emulator smoke test (synthetic data)"
    }
   ]
  },
  "queued": [
   {
-   "behind": "run 257 of the same workflow, 45 minutes in",
+   "behind": "GitHub's queue: 4 of 20 in use",
    "branch": "main",
-   "created_at": "2027-01-02T11:26:56Z",
+   "created_at": "2027-01-02T12:27:49Z",
+   "event": "schedule",
+   "reason": "GitHub's queue",
+   "repo": "kaji",
+   "run": 59,
+   "status": "queued",
+   "url": "https://github.com/irvan-putra/kaji/actions/runs/53297337283",
+   "waiting_minutes": -0.8,
+   "workflow": "sync cards from releases"
+  },
+  {
+   "behind": "run 279 of the same workflow, 41 minutes in",
+   "branch": "main",
+   "created_at": "2027-01-02T12:27:53Z",
    "event": "workflow_run",
    "reason": "same workflow",
    "repo": "patuh",
-   "run": 278,
+   "run": 284,
    "status": "pending",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53290825082",
-   "waiting_minutes": 14.6,
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53297343631",
+   "waiting_minutes": -0.9,
    "workflow": "queue snapshot"
   }
  ],
@@ -6240,59 +6126,47 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 45.1,
+   "elapsed_minutes": 41.5,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 257,
-   "started_at": "2027-01-02T10:56:27Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53287587409",
+   "run": 279,
+   "started_at": "2027-01-02T11:45:28Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53292773436",
    "workflow": "queue snapshot"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 25.6,
+   "elapsed_minutes": 4.4,
    "event": "push",
-   "jobs_running": 1,
-   "jobs_total": 1,
-   "repo": "jin",
-   "run": 145,
-   "started_at": "2027-01-02T11:15:54Z",
-   "url": "https://github.com/irvan-putra/jin/actions/runs/53289648903",
-   "workflow": "coverage-device"
+   "jobs_running": 2,
+   "jobs_total": 12,
+   "repo": "bendang",
+   "run": 2054,
+   "started_at": "2027-01-02T12:22:36Z",
+   "url": "https://github.com/irvan-putra/bendang/actions/runs/53296774818",
+   "workflow": "Code checks"
   },
   {
    "branch": "main",
-   "elapsed_minutes": 15.6,
-   "event": "push",
-   "jobs_running": 0,
-   "jobs_total": 1,
-   "repo": "tengok",
-   "run": 338,
-   "started_at": "2027-01-02T11:25:54Z",
-   "url": "https://github.com/irvan-putra/tengok/actions/runs/53290719395",
-   "workflow": "tengok emulator smoke test (synthetic data)"
-  },
-  {
-   "branch": "main",
-   "elapsed_minutes": 15.0,
+   "elapsed_minutes": -0.0,
    "event": "workflow_run",
    "jobs_running": 1,
    "jobs_total": 2,
    "repo": "patuh",
-   "run": 519,
-   "started_at": "2027-01-02T11:26:32Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53290785574",
+   "run": 520,
+   "started_at": "2027-01-02T12:27:01Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53297253077",
    "workflow": "patuh report page"
   }
  ],
  "summary": {
   "failure_repos": 85,
-  "failures": 428,
-  "in_use": 3,
+  "failures": 416,
+  "in_use": 4,
   "limit": 20,
-  "queued": 1,
-  "running": 4
+  "queued": 2,
+  "running": 3
  }
 }
