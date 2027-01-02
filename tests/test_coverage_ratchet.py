@@ -47,6 +47,40 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(ratchet.main(["--format", "jacoco", "--report", self.report(4000, 6000),
                                        "--history", self.history, "--slice", "jacoco"]), 1)
 
+    def test_a_fallen_floor_says_so_in_a_title_the_queue_can_classify(self):
+        """A real drop is the code changing, and the queue files it beside the coverage-gate reds.
+        The title is what tells the queue that, rather than a log line somebody would have to grep
+        (main, 2 January 2027)."""
+        captured = io.StringIO()
+        os.environ["GITHUB_ACTIONS"] = "true"
+        try:
+            with contextlib.redirect_stdout(captured):
+                code = ratchet.main(["--format", "jacoco", "--report", self.report(4000, 6000),
+                                     "--history", self.history, "--slice", "jacoco"])
+        finally:
+            del os.environ["GITHUB_ACTIONS"]
+        self.assertEqual(1, code)
+        self.assertIn("::error title=coverage ratchet BELOW FLOOR::", captured.getvalue())
+        self.assertIn("fell below the best this repository has recorded", captured.getvalue())
+
+    def test_a_report_it_cannot_read_says_that_instead_of_claiming_a_drop(self):
+        """Exit 2 is the measurement failing, not a figure that fell. The queue has to be able to
+        tell those apart, and it reads the title rather than the log."""
+        captured = io.StringIO()
+        said = io.StringIO()
+        os.environ["GITHUB_ACTIONS"] = "true"
+        try:
+            with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(said):
+                code = ratchet.main(["--format", "jacoco",
+                                     "--report", os.path.join(self.dir, "absent.xml"),
+                                     "--history", self.history, "--slice", "jacoco"])
+        finally:
+            del os.environ["GITHUB_ACTIONS"]
+        self.assertEqual(2, code)
+        self.assertIn("::error title=coverage ratchet NO USABLE REPORT::", captured.getvalue())
+        self.assertIn("no usable report", captured.getvalue())
+        self.assertIn("no usable report", said.getvalue())
+
     def test_the_floor_is_the_best_ever_recorded_not_the_last(self):
         # 44.0 then 50.0: the last is higher, the best is 50.0, and 46.0 is below it.
         self.assertEqual(ratchet.main(["--format", "jacoco", "--report", self.report(4600, 5400),

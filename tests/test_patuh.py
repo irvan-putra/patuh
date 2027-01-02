@@ -11675,6 +11675,24 @@ class QueuePageTests(unittest.TestCase):
                          self.mod.classify(["Coverage gate"], ["some other annotation"])[0])
         self.assertEqual("the coverage gate", self.mod.classify(["Coverage gate"], None)[0])
 
+    def test_a_fallen_floor_and_a_report_it_could_not_read_are_two_causes(self):
+        """A drop is the code; an unreadable report is the measurement failing. They share a step
+        and they do not share a fix, so they do not share a cause (main, 2 January 2027)."""
+        cause, note, step = self.mod.classify(
+            ["The floor this repository holds"], ["coverage ratchet BELOW FLOOR"])
+        self.assertEqual("the ratchet floor", cause)
+        self.assertIn("fell below the best this repository has recorded", note)
+        self.assertEqual("The floor this repository holds", step)
+        cause, note, step = self.mod.classify(
+            ["The floor this repository holds"], ["coverage ratchet NO USABLE REPORT"])
+        self.assertEqual("the ratchet could not measure", cause)
+        self.assertIn("could not read a report", note)
+        self.assertIn("not a figure that fell", note)
+        # With no title at all - every run recorded before these titles existed - the step is
+        # still the ratchet's floor rather than a one-off, because that is what it is.
+        self.assertEqual("the ratchet floor",
+                         self.mod.classify(["The floor this repository holds"])[0])
+
     def test_the_annotation_is_read_only_for_the_pairs_that_can_carry_one(self):
         """The titles cost a jobs read and a read per failed job, so they are read where the
         question is: a pair whose failing step is the coverage gate or the ratchet."""

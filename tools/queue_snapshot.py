@@ -598,11 +598,19 @@ FAMILIES = (
      "the step that checks coverage failed: the figure the run measured is under the floor this "
      "repository sets. Where the floor is still a flat one, the fix is that repository's ratchet, "
      "not more tests"),
+    # The ratchet's floor step. A run recorded before the titles existed cannot say which of the
+    # two it was, so the step's own name is the cause and the note says what the two are.
+    (("floor",), "the ratchet floor",
+     "the step that holds this repository's coverage floor failed: either a figure fell below the "
+     "best ever recorded, which is a real drop, or the step could not read a report, which is the "
+     "measurement failing - a run with a title says which"),
     (("build",), "the build", "the build failed"),
 )
 
 
 NOT_MEASURED_TITLE = "coverage ratchet NOT MEASURED"
+BELOW_FLOOR_TITLE = "coverage ratchet BELOW FLOOR"
+NO_REPORT_TITLE = "coverage ratchet NO USABLE REPORT"
 
 
 def annotation_titles(owner, repo, run_id, get, sleep=time.sleep, attempts=3):
@@ -653,6 +661,19 @@ def classify(steps, titles=None):
         return ("no failing step recorded",
                 "no job in the run failed: most often every job was cancelled by its own "
                 "concurrency group when a newer run superseded it", "")
+    if titles and any(t.startswith(NO_REPORT_TITLE) for t in titles):
+        # The step could not read what it was asked to judge, so nothing was measured. That is not
+        # a figure that fell and it is not a run that broke: it is the measurement failing, and its
+        # fix is the report or the path to it.
+        return ("the ratchet could not measure",
+                "the step that holds the floor could not read a report, so nothing was judged - "
+                "this is the measurement failing, not a figure that fell", steps[0])
+    if titles and any(t.startswith(BELOW_FLOOR_TITLE) for t in titles):
+        # A real drop: the figure this run measured is under the best the repository has recorded,
+        # by more than the measurement's own noise. It belongs beside the coverage-gate reds.
+        return ("the ratchet floor",
+                "a measure fell below the best this repository has recorded, by more than that "
+                "measurement's own noise - the code changed and coverage went down", steps[0])
     if titles and any(t.startswith(NOT_MEASURED_TITLE) for t in titles):
         # The step exited 3 on purpose: the history has points and not one of them is comparable,
         # so no floor is held. That is a state to fix by naming a source, not a run that broke,
@@ -722,6 +743,7 @@ def classify_pairs(failures, owner, get, previous=None, pause=0.0, sleep=time.sl
         steps = failing_steps(owner, failure["repo"], failure.get("id"), get)
         titles = None
         if steps and any("coverage" in (name or "").lower() or "ratchet" in (name or "").lower()
+                         or "floor" in (name or "").lower()
                          for name in steps):
             titles = annotation_titles(owner, failure["repo"], failure.get("id"), get)
         if steps is None and old and old.get("run") == failure.get("id"):

@@ -463,6 +463,19 @@ def judge(current, best, noise, totals=None):
     return rows, short
 
 
+def unreadable(what):
+    """Say a measurement could not be read, in a form the queue can classify.
+
+    Exit 2 is the ratchet's own "no usable report" state, and the queue reads annotation titles
+    rather than log lines. Without a title, a run that failed to measure is filed beside a run
+    whose figure genuinely fell, which is the one thing the queue must never do (main, 2 Jan 2027).
+    """
+    print("coverage ratchet: " + what, file=sys.stderr)
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::error title=coverage ratchet NO USABLE REPORT::" + what)
+    return 2
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="fail only below the best this repository recorded")
     source = ap.add_mutually_exclusive_group(required=True)
@@ -487,11 +500,9 @@ def main(argv=None):
         try:
             current, scope = load_totals(args.totals)
         except (OSError, ValueError) as exc:
-            print("coverage ratchet: no usable totals (%s)" % exc, file=sys.stderr)
-            return 2
+            return unreadable("no usable totals (%s)" % exc)
         if not current:
-            print("coverage ratchet: the totals carried no measure", file=sys.stderr)
-            return 2
+            return unreadable("the totals carried no measure")
         with open(args.totals, encoding="utf-8") as handle:
             document = json.load(handle)
         totals = {m: document.get("%s_total" % m) for m in MEASURES
@@ -503,11 +514,9 @@ def main(argv=None):
             current = percentages(counts)
             totals = counts_totals(counts)
         except (OSError, ValueError, ET.ParseError) as exc:
-            print("coverage ratchet: no usable report (%s)" % exc, file=sys.stderr)
-            return 2
+            return unreadable("no usable report (%s)" % exc)
         if not current:
-            print("coverage ratchet: the report carried no figures", file=sys.stderr)
-            return 2
+            return unreadable("the report carried no figures")
         totals = counts_totals(counts)
         slice_name = args.slice or args.format
         scope = args.scope
@@ -519,8 +528,7 @@ def main(argv=None):
         with open(args.history, encoding="utf-8") as handle:
             document = json.load(handle)
     except (OSError, ValueError) as exc:
-        print("coverage ratchet: no readable history (%s), so nothing can be held" % exc, file=sys.stderr)
-        return 2
+        return unreadable("no readable history (%s), so nothing can be held" % exc)
     entries, skipped, other_scopes = comparable(slice_entries(document, slice_name), scope)
     if other_scopes:
         print("coverage ratchet: this history records %s in scope %s and this run was judged in "
@@ -531,8 +539,7 @@ def main(argv=None):
         best = floors(args.history, slice_name, scope)
         sources = tolerance_sources(args.history, slice_name, scope)
     except (OSError, ValueError) as exc:
-        print("coverage ratchet: no readable history (%s), so nothing can be held" % exc, file=sys.stderr)
-        return 2
+        return unreadable("no readable history (%s), so nothing can be held" % exc)
     if not entries and skipped:
         # A history with points and no comparable one is not a pass: nothing is held, so nothing
         # can be defended, and a green run here would be a guarantee that quietly is not there.
@@ -564,9 +571,8 @@ def main(argv=None):
     if args.totals:
         missing = [m for m in best if m not in current]
         if missing:
-            print("coverage ratchet: the totals carry no %s, which the history has, so this is not "
-                  "the measurement the floor was recorded for" % ", ".join(missing), file=sys.stderr)
-            return 2
+            return unreadable("the totals carry no %s, which the history has, so this is not the "
+                              "measurement the floor was recorded for" % ", ".join(missing))
     for line in skipped_note(skipped, slice_name):
         print(line)
     for measure, value, point, entry in dropped_bests(skipped, best):
@@ -603,6 +609,11 @@ def main(argv=None):
         print("coverage ratchet: FAILED - %d of %d measures fell below the best this repository "
               "has recorded by more than the measurement's own noise"
               % (len(short), len(current)))
+        if os.environ.get("GITHUB_ACTIONS"):
+            # The queue reads the title, not the log: a real drop belongs beside the coverage-gate
+            # reds, which is not where "no usable report" belongs.
+            print("::error title=coverage ratchet BELOW FLOOR::%d of %d measures fell below the "
+                  "best this repository has recorded" % (len(short), len(current)))
         return 1
     print("coverage ratchet: no measure fell below its floor by more than the measurement's own "
           "noise")
