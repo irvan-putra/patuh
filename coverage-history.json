@@ -40162,6 +40162,26 @@
    "commit": "a0a7228be2c72b6dc86e34a313ce2fa2bee3af22",
    "tree": "fb559e38c5d2bce2d7b6ad02cd488fb03d19bda1",
    "repo": "patuh"
+  },
+  {
+   "run_id": "53244471334",
+   "run_at": "2027-01-02T03:52:13Z",
+   "statements": 100.0,
+   "statements_covered": 2813,
+   "statements_total": 2813,
+   "branches": 100.0,
+   "branches_covered": 1226,
+   "branches_total": 1226,
+   "functions": 100.0,
+   "functions_covered": 126,
+   "functions_total": 126,
+   "lines": 100.0,
+   "lines_covered": 2813,
+   "lines_total": 2813,
+   "commit": "8f09ccc44794ddf09a21d7816cb53a0f30b81229",
+   "tree": "9031a22372aac735c584934eff5c7f7b3919c76f",
+   "repo": "patuh",
+   "scope": "coverage-gate"
   }
  ],
  "ranks": {
