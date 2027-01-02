@@ -79,7 +79,7 @@
     "unggun",
     "utak"
    ],
-   "runs": 100
+   "runs": 96
   },
   {
    "cause": "the coverage recorder",
@@ -121,7 +121,7 @@
     "senyap",
     "tembung"
    ],
-   "runs": 13
+   "runs": 12
   },
   {
    "cause": "the tests",
@@ -246,22 +246,6 @@
    "runs": 2
   },
   {
-   "cause": "the contributor recorder",
-   "newest": {
-    "finished_at": "2027-01-02T11:26:52Z",
-    "repo": "patuh",
-    "run": 417,
-    "step": "Record the authors this repository does not know",
-    "url": "https://github.com/irvan-putra/patuh/actions/runs/53290498104",
-    "workflow": "record contributors"
-   },
-   "note": "the recorder could not write the author it was told to record",
-   "repos": [
-    "patuh"
-   ],
-   "runs": 2
-  },
-  {
    "cause": "an upstream fork's own suites",
    "newest": {
     "finished_at": "2027-01-02T00:46:43Z",
@@ -338,6 +322,22 @@
    "note": "the build failed",
    "repos": [
     "cacah"
+   ],
+   "runs": 1
+  },
+  {
+   "cause": "the contributor recorder",
+   "newest": {
+    "finished_at": "2027-01-02T11:26:52Z",
+    "repo": "patuh",
+    "run": 417,
+    "step": "Record the authors this repository does not know",
+    "url": "https://github.com/irvan-putra/patuh/actions/runs/53290498104",
+    "workflow": "record contributors"
+   },
+   "note": "the recorder could not write the author it was told to record",
+   "repos": [
+    "patuh"
    ],
    "runs": 1
   },
@@ -455,13 +455,6 @@
    "run": 53221219844,
    "steps": [
     "pre-publish source gate"
-   ]
-  },
-  "bidik|unit-check": {
-   "run": 53171134455,
-   "steps": [
-    "Gate coverage at the recorded best",
-    "The ratchet actually ran"
    ]
   },
   "bingkai|patuh consistency gate": {
@@ -1140,7 +1133,7 @@
    "titles": null
   }
  },
- "collected_at": "2027-01-02T17:00:00Z",
+ "collected_at": "2027-01-02T17:45:30Z",
  "failures": [
   {
    "branch": "main",
@@ -2978,72 +2971,6 @@
    "run": 123,
    "url": "https://github.com/irvan-putra/ajuk/actions/runs/53221166194",
    "workflow": "patuh consistency gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:36:52Z",
-   "id": 53171134455,
-   "repo": "bidik",
-   "run": 670,
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53171134455",
-   "workflow": "unit-check"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:19:04Z",
-   "id": 53169383834,
-   "repo": "bidik",
-   "run": 669,
-   "url": "https://github.com/irvan-putra/bidik/actions/runs/53169383834",
-   "workflow": "unit-check"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:15:08Z",
-   "id": 53171574667,
-   "repo": "patuh",
-   "run": 361,
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53171574667",
-   "workflow": "gate pin"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:15:08Z",
-   "id": 53171574451,
-   "repo": "patuh",
-   "run": 394,
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53171574451",
-   "workflow": "record contributors"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:13:24Z",
-   "id": 53171126497,
-   "repo": "tangkai",
-   "run": 86,
-   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53171126497",
-   "workflow": "coverage gate"
-  },
-  {
-   "branch": "main",
-   "conclusion": "failure",
-   "event": "push",
-   "finished_at": "2027-01-01T17:00:08Z",
-   "id": 53169418368,
-   "repo": "tangkai",
-   "run": 85,
-   "url": "https://github.com/irvan-putra/tangkai/actions/runs/53169418368",
-   "workflow": "coverage gate"
   }
  ],
  "notes": [],
@@ -3053,16 +2980,30 @@
   "limit": 20,
   "runs": [
    {
-    "elapsed_minutes": 42.1,
+    "elapsed_minutes": 42.2,
     "jobs_running": 1,
     "jobs_total": 1,
     "repo": "patuh",
-    "run": 298,
+    "run": 299,
     "workflow": "queue snapshot"
    }
   ]
  },
- "queued": [],
+ "queued": [
+  {
+   "behind": "run 299 of the same workflow, 42 minutes in",
+   "branch": "main",
+   "created_at": "2027-01-02T17:13:27Z",
+   "event": "schedule",
+   "reason": "same workflow",
+   "repo": "patuh",
+   "run": 300,
+   "status": "pending",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53330227129",
+   "waiting_minutes": 32.1,
+   "workflow": "queue snapshot"
+  }
+ ],
  "repos": {
   "carried": [],
   "failed": [],
@@ -3072,23 +3013,23 @@
  "running": [
   {
    "branch": "main",
-   "elapsed_minutes": 42.1,
+   "elapsed_minutes": 42.2,
    "event": "workflow_dispatch",
    "jobs_running": 1,
    "jobs_total": 1,
    "repo": "patuh",
-   "run": 298,
-   "started_at": "2027-01-02T16:17:55Z",
-   "url": "https://github.com/irvan-putra/patuh/actions/runs/53323485766",
+   "run": 299,
+   "started_at": "2027-01-02T17:03:20Z",
+   "url": "https://github.com/irvan-putra/patuh/actions/runs/53328975862",
    "workflow": "queue snapshot"
   }
  ],
  "summary": {
   "failure_repos": 70,
-  "failures": 173,
+  "failures": 167,
   "in_use": 1,
   "limit": 20,
-  "queued": 0,
+  "queued": 1,
   "running": 1
  }
 }
